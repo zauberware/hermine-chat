@@ -127,6 +127,20 @@ export const createConversation: (
   return jsonText.conversation_id as string;
 };
 
+// The backend serves an anonymous conversation only to its owner: every
+// per-conversation call carries the ownership token stored on creation
+// (X-Conversation-Token). Conversations without a stored token are sent as
+// before; once the backend requires the token they no longer load and
+// getConversation starts a fresh one.
+const withConversationToken = (
+  fetchConfig: RequestInit = {},
+  conversationId?: string
+): RequestInit => {
+  const token = getOwnershipToken(conversationId);
+  if (!token) return fetchConfig;
+  return { ...fetchConfig, headers: withOwnershipToken(fetchConfig.headers, token) };
+};
+
 export const sendMessage = async (
   message: any,
   conversationId: string,
@@ -135,7 +149,7 @@ export const sendMessage = async (
 ) => {
   const url = `${baseUrl}/conversations/${conversationId}/messages`;
   const response = await fetch(url, {
-    ...fetchConfig,
+    ...withConversationToken(fetchConfig, conversationId),
     body: JSON.stringify({
       message: {
         result: message,
@@ -148,11 +162,12 @@ export const sendMessage = async (
 export const retry = async (
   messageId: any,
   baseUrl: string = DEFAULT_BASE_URL,
-  fetchConfig: RequestInit
+  fetchConfig: RequestInit,
+  conversationId?: string
 ) => {
   const url = `${baseUrl}/chat/conversations/${messageId}/rerun`;
   const response = await fetch(url, {
-    ...fetchConfig,
+    ...withConversationToken(fetchConfig, conversationId),
   });
   return response.text;
 };
@@ -179,7 +194,10 @@ const loadConversation = async (
   fetchConfig: any
 ): Promise<IConversation | undefined> => {
   const url = `${baseUrl}/chat/conversations/${conversationId}`;
-  const response = await fetch(url, { ...fetchConfig, cache: "no-cache" });
+  const response = await fetch(url, {
+    ...withConversationToken(fetchConfig, conversationId),
+    cache: "no-cache",
+  });
   if (response.status !== 200) return undefined;
 
   const conversation = (await response.json()) as IConversation;
@@ -253,7 +271,7 @@ export const submitMessageFeedback = async (
   const response = await fetch(
     `${baseUrl}/chat/conversations/${conversationId}/messages/${messageId}/feedback`,
     {
-      ...fetchConfig,
+      ...withConversationToken(fetchConfig, conversationId),
       method: "POST",
       body: JSON.stringify({
         message: {

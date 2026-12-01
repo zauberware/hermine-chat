@@ -79,10 +79,15 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ close }) => {
 
   const tryAgain = async (messageId: string) => {
     console.debug("Initiating a retry of the latest message.");
-    const response = await retry(messageId, settings.target, {
-      ...fetchConfig,
-      method: "POST",
-    });
+    const response = await retry(
+      messageId,
+      settings.target,
+      {
+        ...fetchConfig,
+        method: "POST",
+      },
+      conversationId as string
+    );
     console.debug("response of rerun api call: ", response);
     fetchConversation();
     setTimeout(scrollToLastMessage, 200);
