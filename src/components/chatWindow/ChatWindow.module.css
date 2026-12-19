@@ -209,6 +209,13 @@
 }
 
 #input {
+  /* Host pages style bare textareas (e.g. margin-bottom, inset shadow, fixed
+     height on frankenberg.de); pin every property they commonly set. */
+  margin: 0;
+  box-shadow: none;
+  height: auto;
+  box-sizing: border-box;
+  color: inherit;
   display: flex;
   width: 100%;
   min-height: 48px;
