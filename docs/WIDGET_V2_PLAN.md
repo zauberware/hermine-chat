@@ -67,9 +67,7 @@ name, action colour. Existing script tags keep working without changes.
 | Stop button while answering | |
 | Sources as chips | `SourceChips` |
 | Voice | see "Voice" |
-| Imprint and privacy policy links | new embed keys `imprintUrl`, `privacyPolicyUrl`; default to the hermine pages |
 | AI notice (EU AI Act Art. 50) | always visible, short: answers come from an AI and can be wrong |
-| Hand-off to a person | optional per agent: link, phone number, later Desk hand-off |
 | Clear messages for limits and outages | instead of a generic error |
 | Attribution in the footer | the usual pattern: small text link "Bereitgestellt von hermine" / "Powered by hermine" with the wordmark, linking to hermine.ai (new tab, `rel="noopener"`). Replaces the preview's "mit" plus the lone owl mark, which reads like an emoji. |
 | Accessibility, BITV 2.0 / WCAG 2.1 AA | keyboard, focus trap in the dialog, live region for streaming, contrast check for customer colours |
@@ -110,13 +108,12 @@ the agent allows. Microphone access is requested on first use only.
 ## Phases
 
 0. **Alignment with Tobias.** Confirm the preview as the target; confirm the
-   colour-key mapping; confirm who provides imprint and privacy policy (city as
-   controller, hermine as processor).
+   colour-key mapping.
 1. **Scaffold.** React 19, Tailwind 4, Shadow DOM mount, tokens and fonts,
    copied components, unchanged public API, build to `dist/esm`.
 2. **Surface.** Button, teaser, splash, header, `ChatThread`, composer, privacy
-   consent and menu, feedback, reset, errors, languages, downloads, links,
-   AI notice. Wired to the existing endpoints and ActionCable.
+   consent and menu, feedback, reset, errors, languages, downloads,
+   AI notice, attribution. Wired to the existing endpoints and ActionCable.
 3. **Progress events.** SaaS broadcast with fixed labels, widget trace, stop
    button, source chips.
 4. **Voice.** Dictation, read aloud, voice call.
@@ -126,11 +123,14 @@ the agent allows. Microphone access is requested on first use only.
    `versions/v2.0.0`, test page and frankenberg.de pinned to v2 by script tag,
    then switch `current/`. Rollback: `current/` back to v1.0.23.
 
+## Decisions (2026-12-20, Simon)
+
+- Imprint and privacy: as in v1, no change. The agent's privacy disclaimer and
+  the privacy menu (copy id, export, delete) stay; no extra links.
+- No hand-off to a person (v1 had none either).
+- Progress steps: one simplified variant for every visitor, no detailed tool
+  trace in the widget.
+
 ## Open questions
 
-- Imprint and privacy policy: links from the embed, from the agent settings in
-  SaaS, or both?
-- Hand-off to a person: which channel first (link, phone, Desk)?
-- Should signed-in internal use get the detailed tool trace, or the same
-  simplified steps as public bots?
 - npm publish fails since 1.0.22 (`E404`); fix or drop the npm step.
