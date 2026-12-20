@@ -239,15 +239,14 @@ hermine-chat with small PRs into it; `main` stays releasable for v1 fixes.
   short cache, rehearsed rollback.
 - `public_tts_enabled` touches a paid feature on public pages (decision 1).
 
-## Open decisions
+## Decisions (2026-12-20, Simon)
 
-1. Read aloud gate: new flag for widget and public page, or widget only (see
-   "Voice gating"). Recommendation: widget only, nothing changes for existing
-   public pages.
-2. Pilot: ask Frankenberg to allow the versioned URL in their CSP, or pilot
-   elsewhere and move Frankenberg with `current/`. Recommendation: pilot on a
-   page of ours plus the route check on frankenberg.de, no CSP change needed.
-3. Build tool: keep Rollup (as v1) or Vite library mode. Recommendation: Vite,
-   single-file output, Vitest comes with it.
-4. Who sets the CDN cache header on cdn.zauberware.com.
-5. Teamwork: one parent task with a subtask per package, estimates as above.
+1. Read aloud: `public_tts_enabled` gates the widget only; public chat pages
+   stay as they are.
+2. Pilot: partners extend their CSP (note and mail text in the Teamwork
+   subtask), then the pilot runs on the versioned URL.
+3. Build tool: Vite library mode, single-file output.
+4. Open: who sets the CDN cache header on cdn.zauberware.com.
+
+Tracking: https://teamwork.zauberware.com/app/tasks/27045996 with one subtask
+per package.
