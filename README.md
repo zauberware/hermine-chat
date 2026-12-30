@@ -63,7 +63,7 @@ The example above always fetches the most recent version (`current`). Be aware t
 
 ### Error reporting
 
-The widget reports its own errors to `sentry.zauberware.com`, so that we can fix them. If your page has a Content Security Policy, allow this host in `connect-src`. A report contains the error, the version of the widget, the address of the page without its query string and the browser. If a conversation could not be loaded, it also contains the id of the conversation. Errors of your page, sessions and performance data are not recorded, and a Sentry of your own is not affected.
+The widget reports its own errors to `sentry.zauberware.com`, so that we can fix them. If your page has a Content Security Policy, allow this host in `connect-src`. A report contains the error, the version of the widget, the address of the page without its query string and the browser. Sentry also stores the IP address the report comes from. If a conversation could not be loaded, the report contains the id of the conversation. Errors of your page, sessions and performance data are not recorded, and a Sentry of your own is not affected.
 
 If you installed the widget via npm, only failed requests to hermine.ai and conversations that could not be loaded are reported.
 
