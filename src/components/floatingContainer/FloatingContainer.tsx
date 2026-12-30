@@ -32,17 +32,14 @@ const FloatingContainer: React.FC<FloatingContainerProps> = ({
     if (!settings.teaserEnabled) return false;
     return sessionStorage.getItem("hermine_teaser_dismissed") !== "true";
   });
-  const searchParams = new URL(document.location.href).searchParams;
+  const pageUrl = new URL(document.location.href);
+  const { searchParams } = pageUrl;
 
   useEffect(() => {
     if (searchParams.get("hermine_chat_open")) {
       setToggled(true);
       searchParams.delete("hermine_chat_open");
-      window.history.replaceState(
-        {},
-        "",
-        `${window.location.pathname}${searchParams.toString()}`
-      );
+      window.history.replaceState({}, "", pageUrl.href);
     }
   }, [searchParams]);
 
