@@ -32,19 +32,17 @@ const FloatingContainer: React.FC<FloatingContainerProps> = ({
     if (!settings.teaserEnabled) return false;
     return sessionStorage.getItem("hermine_teaser_dismissed") !== "true";
   });
-  const searchParams = new URL(document.location.href).searchParams;
 
+  // Runs after every render on purpose: a single page app changes the address
+  // without loading the page. It cannot loop, the first run removes the parameter.
   useEffect(() => {
-    if (searchParams.get("hermine_chat_open")) {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("hermine_chat_open")) {
       setToggled(true);
-      searchParams.delete("hermine_chat_open");
-      window.history.replaceState(
-        {},
-        "",
-        `${window.location.pathname}${searchParams.toString()}`
-      );
+      url.searchParams.delete("hermine_chat_open");
+      window.history.replaceState(window.history.state, "", url.href);
     }
-  }, [searchParams]);
+  });
 
   const { isMobile } = useResponsive();
   const { location } = settings;
