@@ -38,11 +38,40 @@ const send = (key: string, event: Event) => {
   });
 };
 
+// Sentry finds the source map of our bundle through the id that its rollup
+// plugin leaves on the window when the bundle loads.
+const sourceMaps = (event: Event) => {
+  const debugIds: Record<string, string> =
+    (window as any)._sentryDebugIds ?? {};
+  const files = event.exception?.values
+    ?.flatMap(({ stacktrace }) => stacktrace?.frames ?? [])
+    .map(({ filename }) => filename ?? "")
+    .filter((file) => WIDGET_FILE.test(file));
+
+  return Array.from(new Set(files)).flatMap((file) => {
+    const loadedFrom = Object.keys(debugIds).find((stack) =>
+      stack.includes(file)
+    );
+    return loadedFrom
+      ? {
+          type: "sourcemap" as const,
+          code_file: file,
+          debug_id: debugIds[loadedFrom],
+        }
+      : [];
+  });
+};
+
 const captureException = (error: unknown, type: string) => {
   client?.eventFromException(error).then((event) => {
     event.exception?.values?.forEach((value) => {
       value.mechanism = { type, handled: false };
+      value.stacktrace?.frames?.forEach((frame) => {
+        // For an inline script of the page this is the address of the page.
+        frame.filename = frame.filename?.split(/[?#]/)[0];
+      });
     });
+    event.debug_meta = { images: sourceMaps(event) };
     send(`${error}\n${(error as Error | undefined)?.stack}`, event);
   });
 };

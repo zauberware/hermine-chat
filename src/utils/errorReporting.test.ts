@@ -91,9 +91,23 @@ describe("error reporting", () => {
     expect(sent[0]).toContain("Could not load conversation");
   });
 
+  it("names the source map of the widget", async () => {
+    (window as any)._sentryDebugIds = {
+      [errorFrom("", HOST).stack as string]: "host-id",
+      [errorFrom("", WIDGET).stack as string]: "widget-id",
+    };
+    throwOnPage(errorFrom("error with a source map", HOST, WIDGET));
+
+    const [sent] = await reports();
+    expect(sent).toContain('"debug_id":"widget-id"');
+    expect(sent).not.toContain("host-id");
+  });
+
   it("does not send the query string of the page", async () => {
     window.history.replaceState({}, "", "/shop?token=secret");
-    captureMessage("with a query string");
+    // An inline script of the page wraps `fetch`.
+    const inline = `${window.location.href}:20:5`;
+    throwOnPage(errorFrom("with a query string", inline, WIDGET));
 
     const [sent] = await reports();
     expect(sent).toContain("/shop");
