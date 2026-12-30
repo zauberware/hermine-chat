@@ -53,6 +53,7 @@ describe("error reporting", () => {
     // No stack at all, and an error that only names the widget in its text.
     throwOnPage(errorFrom("no stack"));
     throwOnPage(errorFrom(`Unable to fetch ${WIDGET}`, HOST));
+    throwOnPage(errorFrom(`Not loaded\n(${WIDGET.split(":1:")[0]})`, HOST));
     rejectOnPage("a string");
     rejectOnPage(undefined);
 
@@ -104,8 +105,8 @@ describe("error reporting", () => {
     const error = errorFrom(
       `GET https://user:password@hermine.ai${path} failed (${path})`
     );
-    // Sentry's parser takes a second line of the text for a line of the stack.
-    error.stack = `TypeError: failed\n${id} at https://hermine.ai${path} failed`;
+    // Sentry's parser takes a further line of the text for a line of the stack.
+    error.stack = `TypeError: failed\n${id} at https://user:password@hermine.ai${path} failed\n    at call (${HOST})`;
     fetchMock.mockReturnValueOnce(Promise.reject(error));
     await expect(getTheme("agent", "account")).rejects.toBe(error);
 
@@ -114,6 +115,7 @@ describe("error reporting", () => {
     expect(sent[0]).toContain("GET [url] failed (/chat/conversations/[id])");
     expect(sent[0]).not.toContain(id);
     expect(sent[0]).not.toContain("password");
+    expect(sent[0]).toContain("https://www.example.com/app.js");
   });
 
   it("reports messages the widget sends on purpose", async () => {

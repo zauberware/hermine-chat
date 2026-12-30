@@ -17,7 +17,7 @@ it("keeps the address of the page intact when a link opens the chat", async () =
   jest.spyOn(console, "debug").mockImplementation();
   jest.spyOn(console, "error").mockImplementation();
   window.history.replaceState(
-    {},
+    { router: "state of the page" },
     "",
     "/shop?hermine_chat_open=true&email=visitor%40example.com#details"
   );
@@ -33,4 +33,5 @@ it("keeps the address of the page intact when a link opens the chat", async () =
   expect(window.location.pathname).toBe("/shop");
   expect(window.location.search).toBe("?email=visitor%40example.com");
   expect(window.location.hash).toBe("#details");
+  expect(window.history.state).toEqual({ router: "state of the page" });
 });

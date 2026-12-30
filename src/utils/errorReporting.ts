@@ -13,8 +13,19 @@ import packageJson from "../../package.json";
 // the SDK only builds and sends events here, without its capture functions.
 const WIDGET_FILE = /^https:\/\/cdn\.zauberware\.com\/hermine-chat\//;
 const SAMPLE_RATE = 0.5;
-const URLS = /https?:\/\/\S+/gi;
+const URLS = /\b\w+:\/\/\S+/gi;
 const UUIDS = /[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/gi;
+
+// `error.stack` can begin with the text of the error, and Sentry's parser takes
+// lines of a longer text for frames. Only a frame ends with line and column.
+const stackParser: typeof defaultStackParser = (stack, skipFirst) =>
+  defaultStackParser(
+    stack
+      .split("\n")
+      .slice(skipFirst)
+      .filter((line) => /:\d+:\d+\)?$/.test(line))
+      .join("\n")
+  );
 
 let client: BrowserClient | undefined;
 const seen = new Set<string>();
@@ -74,16 +85,12 @@ const captureException = (reason: unknown, type: string) => {
     event.exception?.values?.forEach((value) => {
       value.mechanism = { type, handled: false };
       // The text can name the request, and with it the visitor's conversation.
-      value.value = value.value
-        ?.replace(URLS, "[url]")
+      value.value = String(value.value ?? "")
+        .replace(URLS, "[url]")
         .replace(UUIDS, "[id]");
       value.stacktrace?.frames?.forEach((frame) => {
         // For an inline script of the page this is the address of the page.
-        frame.filename = frame.filename
-          ?.split(/[?#]/)[0]
-          .replace(UUIDS, "[id]");
-        // Sentry's parser takes a further line of the text for a frame.
-        frame.function = frame.function?.replace(UUIDS, "[id]");
+        frame.filename = frame.filename?.split(/[?#]/)[0];
       });
     });
     event.debug_meta = { images: sourceMaps(event) };
@@ -97,7 +104,7 @@ export const captureMessage = (message: string) =>
 const isFromWidget = (error: unknown) => {
   if (!(error instanceof Error)) return false;
   try {
-    return defaultStackParser(error.stack ?? "").some(({ filename }) =>
+    return stackParser(error.stack ?? "").some(({ filename }) =>
       WIDGET_FILE.test(filename ?? "")
     );
   } catch {
@@ -124,7 +131,7 @@ export const startErrorReporting = () => {
   client = new BrowserClient({
     dsn: "https://0792746c0b33b1c795864f17e7fefa45@sentry.zauberware.com/32",
     transport: makeFetchTransport,
-    stackParser: defaultStackParser,
+    stackParser,
     integrations: [],
   });
 
