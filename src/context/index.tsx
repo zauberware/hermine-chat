@@ -219,11 +219,8 @@ const SettingsContextProvider = ({
         // getConversation could neither load the stored conversation nor
         // create a replacement (e.g. the agent is no longer publicly
         // accessible). This is the genuinely actionable case worth reporting.
-        captureMessage(
-          `Could not load or recreate conversation for id: ${
-            conversationId || message?.conversation_id
-          }`
-        );
+        // Without the id: it points to the conversation of one visitor.
+        captureMessage("Could not load or recreate conversation");
       }
     }
   };
