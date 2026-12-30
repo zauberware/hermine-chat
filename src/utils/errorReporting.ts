@@ -1,75 +1,93 @@
 import {
   BrowserClient,
-  Scope,
-  dedupeIntegration,
   defaultStackParser,
-  httpContextIntegration,
-  inboundFiltersIntegration,
-  linkedErrorsIntegration,
   makeFetchTransport,
 } from "@sentry/browser";
+import type { Event } from "@sentry/browser";
+import { uuid4 } from "@sentry/utils";
 import packageJson from "../../package.json";
 
-// The widget runs inside pages we do not own. `Sentry.init()` would attach to
-// the whole page: its errors, requests, clicks and, if it has a Sentry of its
-// own, that one too. So the widget keeps a client to itself and reports only
-// what its own file caused.
+// The widget runs inside pages we do not own. `Sentry.init()` and even a scope
+// of our own share state with a Sentry on the page: its user and tags would end
+// up in our reports, and each side could swallow the errors of the other. So
+// the SDK only builds and sends events here, without its capture functions.
 const WIDGET_FILE = /^https:\/\/cdn\.zauberware\.com\/hermine-chat\//;
+const SAMPLE_RATE = 0.5;
 
-const scope = new Scope();
+let client: BrowserClient | undefined;
+const seen = new Set<string>();
 
-const isFromWidget = (error: unknown) =>
-  error instanceof Error &&
-  defaultStackParser(error.stack ?? "").some(({ filename }) =>
-    WIDGET_FILE.test(filename ?? "")
-  );
+// Sends each distinct error or message once per page view.
+const send = (key: string, event: Event) => {
+  if (!client || seen.has(key)) return;
+  seen.add(key);
+  if (Math.random() >= SAMPLE_RATE) return;
 
-// Checked before Sentry sees the error: capturing marks the error object, and
-// a Sentry of the page would then skip it as already reported.
-const reportUncaught = (type: string, error: unknown) => {
-  if (!isFromWidget(error)) return;
-  scope.captureException(error, { mechanism: { type, handled: false } });
+  client.sendEvent({
+    ...event,
+    event_id: uuid4(),
+    timestamp: Date.now() / 1000,
+    platform: "javascript",
+    environment: "production",
+    release: packageJson.version,
+    request: {
+      // Without the query string, it can hold personal data of the visitor.
+      url: window.location.origin + window.location.pathname,
+      headers: { "User-Agent": window.navigator.userAgent },
+    },
+  });
 };
 
-export const startErrorReporting = () => {
-  if (scope.getClient()) return;
-
-  const client = new BrowserClient({
-    dsn: "https://0792746c0b33b1c795864f17e7fefa45@sentry.zauberware.com/32",
-    release: packageJson.version,
-    sampleRate: 0.5,
-    transport: makeFetchTransport,
-    stackParser: defaultStackParser,
-    integrations: [
-      inboundFiltersIntegration(),
-      linkedErrorsIntegration(),
-      dedupeIntegration(),
-      httpContextIntegration(),
-    ],
+const captureException = (error: unknown, type: string) => {
+  client?.eventFromException(error).then((event) => {
+    event.exception?.values?.forEach((value) => {
+      value.mechanism = { type, handled: false };
+    });
+    send(`${error}\n${(error as Error | undefined)?.stack}`, event);
   });
-  scope.setClient(client);
-  client.init();
+};
 
-  window.addEventListener("error", ({ error }) =>
-    reportUncaught("onerror", error)
-  );
-  window.addEventListener("unhandledrejection", ({ reason }) =>
-    reportUncaught("onunhandledrejection", reason)
-  );
+export const captureMessage = (message: string) =>
+  send(message, { message, level: "info" });
+
+const isFromWidget = (error: unknown) => {
+  if (!(error instanceof Error)) return false;
+  try {
+    return defaultStackParser(error.stack ?? "").some(({ filename }) =>
+      WIDGET_FILE.test(filename ?? "")
+    );
+  } catch {
+    // The parser throws on a stack that only has a frame of a Sentry wrapper.
+    return false;
+  }
 };
 
 // Browsers often give no stack for a failed request or an unreadable answer, so
-// the listeners above cannot tell whose error it is. What the widget waits for
-// itself goes through here. An error reported here is not reported twice.
+// the listeners below cannot tell whose error it is. What the widget waits for
+// itself goes through here.
 export const reported = async <T>(promise: Promise<T>): Promise<T> => {
   try {
     return await promise;
   } catch (error) {
-    scope.captureException(error, {
-      mechanism: { type: "api", handled: false },
-    });
+    captureException(error, "api");
     throw error;
   }
 };
 
-export const captureMessage = (message: string) => scope.captureMessage(message);
+export const startErrorReporting = () => {
+  if (client) return;
+
+  client = new BrowserClient({
+    dsn: "https://0792746c0b33b1c795864f17e7fefa45@sentry.zauberware.com/32",
+    transport: makeFetchTransport,
+    stackParser: defaultStackParser,
+    integrations: [],
+  });
+
+  window.addEventListener("error", ({ error }) => {
+    if (isFromWidget(error)) captureException(error, "onerror");
+  });
+  window.addEventListener("unhandledrejection", ({ reason }) => {
+    if (isFromWidget(reason)) captureException(reason, "onunhandledrejection");
+  });
+};

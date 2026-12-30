@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/browser";
-import { captureMessage, reported, startErrorReporting } from "./errorReporting";
+import { getTheme } from "../api";
+import { captureMessage, startErrorReporting } from "./errorReporting";
 
 const WIDGET =
   "https://cdn.zauberware.com/hermine-chat/current/esm/index.js:1:200";
@@ -72,13 +73,14 @@ describe("error reporting", () => {
     expect(sent[0]).toContain("Failed to fetch");
   });
 
-  it("reports a failed request of the widget once, with or without a stack", async () => {
-    for (const error of [errorFrom("Load failed"), errorFrom("failed", WIDGET)]) {
-      fetchMock.mockClear();
-      await expect(reported(Promise.reject(error))).rejects.toBe(error);
-      rejectOnPage(error);
-      expect(await reports()).toHaveLength(1);
-    }
+  it("reports a failed API call of the widget once, also without a stack", async () => {
+    const error = errorFrom("Load failed");
+    fetchMock.mockReturnValueOnce(Promise.reject(error));
+    await expect(getTheme("agent", "account")).rejects.toBe(error);
+    rejectOnPage(error);
+
+    const sent = await reports();
+    expect(sent.filter((body) => body.includes("Load failed"))).toHaveLength(1);
   });
 
   it("reports messages the widget sends on purpose", async () => {
@@ -89,15 +91,57 @@ describe("error reporting", () => {
     expect(sent[0]).toContain("Could not load conversation");
   });
 
-  it("leaves the Sentry of the host page alone", async () => {
-    const hostError = errorFrom("host error", HOST);
-    throwOnPage(hostError);
-    const captured = jest.fn(() => null);
-    Sentry.init({ dsn: "https://key@host.example/1", beforeSend: captured });
-    Sentry.captureException(hostError);
-    captureMessage("from the widget");
+  it("does not send the query string of the page", async () => {
+    window.history.replaceState({}, "", "/shop?token=secret");
+    captureMessage("with a query string");
 
-    expect(await reports()).toHaveLength(1);
-    expect(captured).toHaveBeenCalledTimes(1);
+    const [sent] = await reports();
+    expect(sent).toContain("/shop");
+    expect(sent).not.toContain("secret");
+  });
+
+  it("adds no error of its own to the page", async () => {
+    const onError = jest.fn();
+    window.addEventListener("error", onError);
+    // Sentry's parser throws on a stack that only has a frame of its wrapper.
+    const error = errorFrom("wrapped host error");
+    error.stack = `TypeError: wrapped host error\n    at sentryWrapped (${HOST})`;
+    throwOnPage(error);
+    window.removeEventListener("error", onError);
+
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(await reports()).toEqual([]);
+  });
+
+  describe("on a page with a Sentry of its own", () => {
+    const hostEvents = jest.fn((_event: Sentry.Event) => null);
+
+    beforeAll(() => {
+      Sentry.init({ dsn: "https://key@host.example/1", beforeSend: hostEvents });
+      Sentry.setUser({ email: "visitor@example.com" });
+      Sentry.setTag("shop", "host-tag");
+    });
+
+    it("keeps the data of the page out of the widget's reports", async () => {
+      captureMessage("next to another Sentry");
+
+      const [sent] = await reports();
+      expect(sent).toContain("next to another Sentry");
+      expect(sent).not.toMatch(/visitor@example\.com|host-tag/);
+    });
+
+    it("lets both sides report their errors", async () => {
+      const hostError = errorFrom("host error next to the widget", HOST);
+      const widgetError = errorFrom("widget error next to the host", WIDGET);
+      throwOnPage(hostError);
+      Sentry.captureException(hostError);
+      Sentry.captureException(widgetError);
+      throwOnPage(widgetError);
+
+      const sent = await reports();
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toContain("widget error next to the host");
+      expect(hostEvents).toHaveBeenCalledTimes(2);
+    });
   });
 });

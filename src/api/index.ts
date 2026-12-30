@@ -341,7 +341,7 @@ export const exportConversation = async (
     return false;
   }
 
-  const blob = await response.blob();
+  const blob = await reported(response.blob());
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;

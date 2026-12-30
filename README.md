@@ -51,7 +51,7 @@ Do not load the widget in the `<head>` if your page uses an import map (`<script
 
 #### Versions
 
-To use a specific version number, load the widget from this address:
+The example above always fetches the most recent version (`current`). Be aware that there might be some breaking changes. To use a specific version number, load the widget from this address instead:
 
 ```html
 <script
@@ -61,11 +61,11 @@ To use a specific version number, load the widget from this address:
 ></script>
 ```
 
-The example above always fetches the most recent version (`current`). Be aware that there might be some breaking changes.
-
 ### Error reporting
 
-The widget reports its own errors to hermine.ai, so that we can fix them. It does not record errors of your page, sessions or performance data, and it does not touch a Sentry of your own. Uncaught errors are only reported if the widget was loaded from `cdn.zauberware.com`.
+The widget reports its own errors to `sentry.zauberware.com`, so that we can fix them. If your page has a Content Security Policy, allow this host in `connect-src`. A report contains the error, the address of the page without its query string and the browser. Errors of your page, sessions and performance data are not recorded, and a Sentry of your own is not affected.
+
+If you installed the widget via npm, only failed requests to hermine.ai are reported.
 
 ## Configuration Options
 
