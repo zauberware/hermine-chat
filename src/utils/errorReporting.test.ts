@@ -30,7 +30,10 @@ describe("error reporting", () => {
 
   const reports = async () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
-    return fetchMock.mock.calls.map(([, request]) => String(request.body));
+    // The API calls of the widget go through the same mock.
+    return fetchMock.mock.calls
+      .filter(([url]) => String(url).includes("sentry.zauberware.com"))
+      .map(([, request]) => String(request.body));
   };
 
   beforeAll(() => {
@@ -80,7 +83,8 @@ describe("error reporting", () => {
     rejectOnPage(error);
 
     const sent = await reports();
-    expect(sent.filter((body) => body.includes("Load failed"))).toHaveLength(1);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("Load failed");
   });
 
   it("does not send the content of an object the page rejects with", async () => {

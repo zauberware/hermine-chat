@@ -62,7 +62,12 @@ const sourceMaps = (event: Event) => {
   });
 };
 
-const captureException = (error: unknown, type: string) => {
+const captureException = (reason: unknown, type: string) => {
+  // A wrapper of the page around `fetch` can reject with any object. The SDK
+  // would send its content, which can hold the message of the visitor.
+  const error =
+    reason instanceof Error ? reason : new Error("Rejected without an error");
+
   client?.eventFromException(error).then((event) => {
     event.exception?.values?.forEach((value) => {
       value.mechanism = { type, handled: false };
@@ -71,11 +76,8 @@ const captureException = (error: unknown, type: string) => {
         frame.filename = frame.filename?.split(/[?#]/)[0];
       });
     });
-    // The SDK puts the content of a rejected object here. It can come from a
-    // wrapper of the page around `fetch` and hold the message of the visitor.
-    delete event.extra;
     event.debug_meta = { images: sourceMaps(event) };
-    send(`${error}\n${(error as Error | undefined)?.stack}`, event);
+    send(`${error}\n${error.stack}`, event);
   });
 };
 
