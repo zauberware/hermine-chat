@@ -28,37 +28,44 @@ HermineChat({
 
 ### Integration via CDN
 
-Add import script tag. To use a specific version number just add the following snippet:
+Put both script tags at the end of the page, right before the closing `</body>` tag:
+
+```html
+    <script
+      type="module"
+      src="https://cdn.zauberware.com/hermine-chat/current/esm/index.js"
+      crossorigin="anonymous"
+    ></script>
+    <script type="module">
+      window.HermineChat({
+        accountId: "<your-account-id>",
+        agentSlug: "<your-agent-slug>",
+        // your settings going in here
+      });
+    </script>
+  </body>
+</html>
+```
+
+Do not load the widget in the `<head>` if your page uses an import map (`<script type="importmap">`), as Rails apps with importmap-rails do. Older browsers ignore an import map that comes after the first module, and the JavaScript of your page then fails there with `Failed to resolve module specifier`. This also applies to loading the widget with `import()`. If the widget has to stay in the `<head>`, put it after the import map.
+
+#### Versions
+
+To use a specific version number, load the widget from this address:
 
 ```html
 <script
   type="module"
-  src="https://cdn.zauberware.com/hermine-chat/versions/v<VERION_NUMBER>/esm/index.js"
+  src="https://cdn.zauberware.com/hermine-chat/versions/v<VERSION_NUMBER>/esm/index.js"
   crossorigin="anonymous"
 ></script>
 ```
 
-If you always want to fetch the most recent version load the data via the following snippet, but be aware that there might be some breaking changes.
+The example above always fetches the most recent version (`current`). Be aware that there might be some breaking changes.
 
-```html
-<script
-  type="module"
-  src="https://cdn.zauberware.com/hermine-chat/current/esm/index.js"
-  crossorigin="anonymous"
-></script>
-```
+### Error reporting
 
-Setup the Chat component by doing this:
-
-```javascript
-window.HermineChat({
-  accountId: "<your-account-id>",
-  agentSlug: "<your-agent-slug>",
-  // your settings going in here
-});
-```
-
-If you put this in your html template file, do not forget to put it inside `<script type="module">`-tags.
+The widget reports its own errors to hermine.ai, so that we can fix them. It does not record errors of your page, sessions or performance data, and it does not touch a Sentry of your own. Uncaught errors are only reported if the widget was loaded from `cdn.zauberware.com`.
 
 ## Configuration Options
 

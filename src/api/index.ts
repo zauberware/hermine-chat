@@ -1,4 +1,5 @@
 import { createFetchConfig } from "../utils";
+import { reported } from "../utils/errorReporting";
 
 export interface ITheme {
   ai_icon?: string;
@@ -30,6 +31,9 @@ export interface IConversation {
 }
 
 const DEFAULT_BASE_URL = "https://hermine.ai";
+
+const request = (url: string, init?: RequestInit) =>
+  reported(fetch(url, init));
 
 const CONVERSATION_KEY = "hermine_conversation_ids";
 // GDPR ownership tokens (map conversationId -> signed token). The token is
@@ -91,7 +95,7 @@ export const createConversation: (
   fetchConfig
 ) => {
   const url = `${baseUrl}/c/${accountId}/${agentSlug}/new`;
-  const response = await fetch(url, {
+  const response = await request(url, {
     ...fetchConfig,
   });
 
@@ -105,7 +109,7 @@ export const createConversation: (
     return undefined as unknown as string;
   }
 
-  const jsonText = await response.json();
+  const jsonText = await reported(response.json());
   storeOwnershipToken(jsonText.conversation_id, jsonText.ownership_token);
   const localConversationIdsString = localStorage.getItem(CONVERSATION_KEY);
   if (localConversationIdsString) {
@@ -148,7 +152,7 @@ export const sendMessage = async (
   fetchConfig: RequestInit
 ) => {
   const url = `${baseUrl}/conversations/${conversationId}/messages`;
-  const response = await fetch(url, {
+  const response = await request(url, {
     ...withConversationToken(fetchConfig, conversationId),
     body: JSON.stringify({
       message: {
@@ -166,7 +170,7 @@ export const retry = async (
   conversationId?: string
 ) => {
   const url = `${baseUrl}/chat/conversations/${messageId}/rerun`;
-  const response = await fetch(url, {
+  const response = await request(url, {
     ...withConversationToken(fetchConfig, conversationId),
   });
   return response.text;
@@ -194,13 +198,13 @@ const loadConversation = async (
   fetchConfig: any
 ): Promise<IConversation | undefined> => {
   const url = `${baseUrl}/chat/conversations/${conversationId}`;
-  const response = await fetch(url, {
+  const response = await request(url, {
     ...withConversationToken(fetchConfig, conversationId),
     cache: "no-cache",
   });
   if (response.status !== 200) return undefined;
 
-  const conversation = (await response.json()) as IConversation;
+  const conversation = (await reported(response.json())) as IConversation;
   // Backend re-issues the GDPR ownership token on load so conversations
   // created before the token feature can also be exported/deleted.
   storeOwnershipToken(conversationId, conversation.ownershipToken);
@@ -246,8 +250,8 @@ export const getTheme = async (
   baseUrl: string = DEFAULT_BASE_URL
 ): Promise<ITheme> => {
   const fetchConfig = createFetchConfig(agentSlug, accountId);
-  const response = await fetch(`${baseUrl}/chat/account_theme`, fetchConfig);
-  const json = await response.json();
+  const response = await request(`${baseUrl}/chat/account_theme`, fetchConfig);
+  const json = await reported(response.json());
   console.debug("response json: ", json);
   return json || {};
 };
@@ -268,7 +272,7 @@ export const submitMessageFeedback = async (
     body: { message: { feedback } }
   });
 
-  const response = await fetch(
+  const response = await request(
     `${baseUrl}/chat/conversations/${conversationId}/messages/${messageId}/feedback`,
     {
       ...withConversationToken(fetchConfig, conversationId),
@@ -293,7 +297,7 @@ export const submitMessageFeedback = async (
     throw new Error(`Failed to submit feedback: ${response.statusText}`);
   }
 
-  const responseData = await response.json();
+  const responseData = await reported(response.json());
   console.log("Feedback response data:", responseData);
 
   return responseData;
@@ -323,7 +327,7 @@ export const exportConversation = async (
     return false;
   }
 
-  const response = await fetch(
+  const response = await request(
     `${baseUrl}/chat/conversations/${conversationId}/export`,
     {
       ...fetchConfig,
@@ -362,7 +366,7 @@ export const deleteConversationRemote = async (
     return false;
   }
 
-  const response = await fetch(`${baseUrl}/chat/conversations/${conversationId}`, {
+  const response = await request(`${baseUrl}/chat/conversations/${conversationId}`, {
     ...fetchConfig,
     method: "DELETE",
     headers: withOwnershipToken(fetchConfig.headers, token),
