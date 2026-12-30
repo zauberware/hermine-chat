@@ -7,8 +7,10 @@ export default defineConfig({
   // Not *.spec.ts, so that v1's jest at the repo root does not pick these up.
   testMatch: "*.e2e.ts",
   fullyParallel: true,
-  workers: 6,
-  timeout: 20_000,
+  // Headless WebKit draws no animation frames when the processor is busy.
+  workers: 3,
+  timeout: 30_000,
+  expect: { timeout: 10_000 },
   reporter: "list",
   use: { baseURL: `http://localhost:${port}` },
   projects: [

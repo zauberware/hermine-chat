@@ -24,6 +24,16 @@ li {
   box-shadow: inset 0 0 12px red !important;
 }
 
+/* Both hit the element the widget hangs in. */
+div:empty {
+  display: none !important;
+}
+
+body > div {
+  margin: 20px;
+  transform: translateZ(0);
+}
+
 /* Variables of the same name, as a page with Tailwind and shadcn has them. */
 *,
 ::before,
@@ -37,6 +47,7 @@ li {
   --background: yellow;
 }
 
-.long {
+.long:empty {
+  display: block !important;
   height: 2000px;
 }

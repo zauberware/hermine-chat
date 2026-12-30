@@ -36,6 +36,12 @@
   --color-destructive: var(--destructive);
 }
 
+/* Host page rules must not hide or move the element the widget hangs in.
+   Only !important wins over them from in here. */
+:host {
+  all: initial !important;
+}
+
 /* A wrapper instead of :host, because host page rules win over :host.
    Fixed, so that it takes no room in the page. */
 .widget-root {

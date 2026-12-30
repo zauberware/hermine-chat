@@ -33,6 +33,8 @@ size, `!important` rules on bare elements and Tailwind variables of its own.
   document and hides the problem. Test on a page without Tailwind.
 - `animate-in`, `fade-in-0` and the like come from `tw-animate-css`. The design
   system uses the classes without importing the package.
+- The page can hide or move the host element itself (`div:empty { display: none }`,
+  a `transform` on `body > div`). `:host { all: initial !important }` prevents it.
 - `:root` does not match in a shadow root, and a `*` rule of the host page wins
   over `:host`. So the colours sit on a wrapper element, and the theme is `inline`:
   Tailwind writes `14px` into the rule instead of `var(--text-sm)`.
@@ -83,12 +85,14 @@ is what visitors load today.
 - Vite leaves the whitespace in when it builds an ES library, which adds about a
   quarter. `rolldownOptions.output.minify: true` removes it.
 - The widget's own code comes on top.
+- The fonts are handed over as bytes. From a `data:` URL, as planned, a page
+  without `font-src data:` refuses them.
 - The fonts hold Latin only, as the design system's files do. Letters such as ł
   come from the system font.
 
 ## For the scaffold
 
-- `src/widgetStyles.ts`, the wrapper and px theme in `src/widget.css`, the font
+- `src/widgetStyles.ts`, host rule, wrapper and px theme in `src/widget.css`, the font
   loading in `src/fonts.ts`, the container for overlays in `src/ui.tsx`.
 - The comparison with a page without shadow DOM in `tests/spike.e2e.ts`.
 - `<dialog>` for confirmations, Radix for menu and tooltip.
@@ -115,6 +119,6 @@ npm test           # needs the browsers: npx playwright install --with-deps
 The tests without installing browsers, after `npm run build`:
 
 ```bash
-docker run --rm --init --ipc=host -v "$PWD":/spike -w /spike \
+docker run --rm --init --ipc=host --ulimit core=0 -v "$PWD":/spike -w /spike \
   mcr.microsoft.com/playwright:v1.66.1-noble npx playwright test
 ```

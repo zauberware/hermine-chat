@@ -31,9 +31,9 @@ function differences(actual: Styles, expected: Styles) {
 async function open(page: Page, path: string) {
   await page.goto(path);
   await expect(page.getByTestId("panel")).toBeVisible();
-  await page.evaluate(() => document.fonts.load("16px 'Plus Jakarta Sans Variable'"));
-  await page.evaluate(() => document.fonts.load("16px 'Onest Variable'"));
-  await page.evaluate(() => document.fonts.ready);
+  await expect
+    .poll(() => page.evaluate(() => [...document.fonts].map((font) => font.status)))
+    .toEqual(["loaded", "loaded"]);
 }
 
 async function openDialog(page: Page, kind: "Radix-Dialog" | "Browser-Dialog" = "Radix-Dialog") {

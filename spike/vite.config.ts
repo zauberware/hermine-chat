@@ -4,9 +4,9 @@ import { defineConfig } from "vite";
 
 const port = Number(process.env.PORT ?? 4173);
 
-// A strict policy: unlike many real pages it allows no inline styles.
+// A strict policy: unlike many real pages it allows neither inline styles nor data: fonts.
 const contentSecurityPolicy =
-  "default-src 'self'; font-src 'self' data:; img-src 'self' data:; style-src 'self'";
+  "default-src 'self'; img-src 'self' data:";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
