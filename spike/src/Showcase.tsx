@@ -88,7 +88,12 @@ export function Showcase({ overlays }: { overlays: HTMLElement }) {
           </p>
         </section>
         <AlertDialog.Root open={radixOpen} onOpenChange={setRadixOpen}>
-          <DialogContent>
+          <DialogContent
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              menuTrigger.current?.focus();
+            }}
+          >
             <AlertDialog.Title className="text-lg font-semibold">Chat endgültig löschen?</AlertDialog.Title>
             <AlertDialog.Description className="text-sm text-muted-foreground">
               Das lässt sich nicht rückgängig machen.

@@ -41,7 +41,7 @@ size, `!important` rules on bare elements and Tailwind variables of its own.
 
 ## Radix
 
-Position, arrow keys, Escape, click outside, focus trap, focus return, scrolling
+Position, arrow keys, Escape, click outside, focus trap, scrolling
 inside a dialog and touch (emulated, Chromium only) work.
 
 | While open | Changes in the host page |
@@ -54,8 +54,9 @@ inside a dialog and touch (emulated, Chromium only) work.
   reports a violation. The dialog itself keeps working, and the wheel still does
   not scroll the page behind it.
 - All of it is removed when the dialog closes.
-- `<dialog>` does not give the focus back when a menu item opened it, because the
-  item is gone by then. The caller has to do it.
+- A dialog opened from a menu item loses the focus when it closes, because the item
+  is gone by then. That holds for both dialogs, and for Radix without shadow DOM
+  too. The caller has to give it back, see `src/Showcase.tsx`.
 - The menu does not reopen when its button is clicked while it is still fading
   out (about 150 ms). Radix compares the trigger with `event.target`, which is the
   host element for listeners outside of the shadow root.
