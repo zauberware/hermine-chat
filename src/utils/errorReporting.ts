@@ -71,6 +71,9 @@ const captureException = (error: unknown, type: string) => {
         frame.filename = frame.filename?.split(/[?#]/)[0];
       });
     });
+    // The SDK puts the content of a rejected object here. It can come from a
+    // wrapper of the page around `fetch` and hold the message of the visitor.
+    delete event.extra;
     event.debug_meta = { images: sourceMaps(event) };
     send(`${error}\n${(error as Error | undefined)?.stack}`, event);
   });

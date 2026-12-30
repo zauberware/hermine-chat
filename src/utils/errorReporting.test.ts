@@ -83,6 +83,17 @@ describe("error reporting", () => {
     expect(sent.filter((body) => body.includes("Load failed"))).toHaveLength(1);
   });
 
+  it("does not send the content of an object the page rejects with", async () => {
+    // A wrapper of the page around `fetch` can reject with anything.
+    const reason = { config: { body: "message of the visitor" } };
+    fetchMock.mockReturnValueOnce(Promise.reject(reason));
+    await expect(getTheme("agent", "account")).rejects.toBe(reason);
+
+    const sent = await reports();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).not.toContain("message of the visitor");
+  });
+
   it("reports messages the widget sends on purpose", async () => {
     captureMessage("Could not load conversation");
 
