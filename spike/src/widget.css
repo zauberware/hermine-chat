@@ -1,0 +1,76 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "tw-animate-css";
+@source "./";
+
+@custom-variant dark (&:is([data-theme="dark"] *));
+
+/* px instead of Tailwind's rem: the host page decides what a rem is. */
+@theme {
+  --spacing: 4px;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --container-xs: 320px;
+  --container-lg: 512px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-card: 18px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-ring-soft: var(--ring-soft);
+  --color-accent: var(--accent);
+  --color-destructive: var(--destructive);
+}
+
+/* A wrapper instead of :host, because host page rules win over :host.
+   Fixed, so that it takes no room in the page. */
+.widget-root {
+  all: initial;
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 2147483647;
+  font: 400 14px/1.5 "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  color: var(--foreground);
+
+  --background: #ffffff;
+  --foreground: #1c1c1c;
+  --popover: #fdfcf8;
+  --muted-foreground: #6b6b66;
+  --border: #eee8de;
+  --primary: #a01f53;
+  --primary-foreground: #ffffff;
+  --primary-hover: #931548;
+  --ring-soft: rgb(160 31 83 / 10%);
+  --accent: #f7f4ef;
+  --destructive: #b3261e;
+  --shadow-menu: 0 22px 60px rgb(76 64 50 / 16%);
+  --shadow-pop: 0 18px 50px rgb(76 64 50 / 14%), 0 2px 8px rgb(76 64 50 / 6%);
+}
+
+.widget-root[data-theme="dark"] {
+  --background: #141413;
+  --foreground: #f2f0ec;
+  --popover: #1e1d1b;
+  --muted-foreground: #a5a19a;
+  --border: #2e2b26;
+  --primary: #c23a6f;
+  --primary-hover: #d24d80;
+  --ring-soft: rgb(194 58 111 / 18%);
+  --accent: #2b2823;
+  --destructive: #e0574d;
+  --shadow-menu: 0 22px 60px rgb(0 0 0 / 55%);
+  --shadow-pop: 0 18px 50px rgb(0 0 0 / 55%), 0 2px 8px rgb(0 0 0 / 35%);
+}
