@@ -33,6 +33,8 @@ const FloatingContainer: React.FC<FloatingContainerProps> = ({
     return sessionStorage.getItem("hermine_teaser_dismissed") !== "true";
   });
 
+  // Runs after every render on purpose: a single page app changes the address
+  // without loading the page. It cannot loop, the first run removes the parameter.
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get("hermine_chat_open")) {

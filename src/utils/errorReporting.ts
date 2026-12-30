@@ -75,17 +75,20 @@ const sourceMaps = (event: Event) => {
   });
 };
 
-const captureException = (reason: unknown, type: string) => {
+const captureException = (reason: unknown, type: string, text?: string) => {
   // A wrapper of the page around `fetch` can reject with any object. The SDK
   // would send its content, which can hold the message of the visitor.
   const error =
     reason instanceof Error ? reason : new Error("Rejected without an error");
+  // A parser quotes what it cannot read, which can be a part of the chat.
+  const fixedText =
+    text ?? (error instanceof SyntaxError ? "Could not read JSON" : undefined);
 
   client?.eventFromException(error).then((event) => {
     event.exception?.values?.forEach((value) => {
       value.mechanism = { type, handled: false };
       // The text can name the request, and with it the visitor's conversation.
-      value.value = String(value.value ?? "")
+      value.value = String(fixedText ?? value.value ?? "")
         .replace(URLS, "[url]")
         .replace(UUIDS, "[id]");
       value.stacktrace?.frames?.forEach((frame) => {
@@ -115,12 +118,15 @@ const isFromWidget = (error: unknown) => {
 
 // Browsers often give no stack for a failed request or an unreadable answer, so
 // the listeners below cannot tell whose error it is. What the widget waits for
-// itself goes through here.
-export const reported = async <T>(promise: Promise<T>): Promise<T> => {
+// itself goes through here. `text` replaces the text of the error.
+export const reported = async <T>(
+  promise: Promise<T>,
+  text?: string
+): Promise<T> => {
   try {
     return await promise;
   } catch (error) {
-    captureException(error, "api");
+    captureException(error, "api", text);
     throw error;
   }
 };

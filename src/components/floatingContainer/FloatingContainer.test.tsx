@@ -1,5 +1,5 @@
 import React from "react";
-import { act, render } from "@testing-library/react";
+import { render, waitFor } from "@testing-library/react";
 import SettingsContextProvider from "../../context";
 import FloatingContainer from "./FloatingContainer";
 
@@ -22,14 +22,15 @@ it("keeps the address of the page intact when a link opens the chat", async () =
     "/shop?hermine_chat_open=true&email=visitor%40example.com#details"
   );
 
-  await act(async () => {
-    render(
-      <SettingsContextProvider settings={{ accountId: "a", agentSlug: "b" }}>
-        <FloatingContainer />
-      </SettingsContextProvider>
-    );
-  });
+  render(
+    <SettingsContextProvider settings={{ accountId: "a", agentSlug: "b" }}>
+      <FloatingContainer />
+    </SettingsContextProvider>
+  );
 
+  await waitFor(() =>
+    expect(window.location.href).not.toContain("hermine_chat_open")
+  );
   expect(window.location.pathname).toBe("/shop");
   expect(window.location.search).toBe("?email=visitor%40example.com");
   expect(window.location.hash).toBe("#details");

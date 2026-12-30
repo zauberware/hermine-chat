@@ -35,6 +35,9 @@ const DEFAULT_BASE_URL = "https://hermine.ai";
 const request = (url: string, init?: RequestInit) =>
   reported(fetch(url, init));
 
+const readJson = (response: Response) =>
+  reported(response.json(), "Could not read the response as JSON");
+
 const CONVERSATION_KEY = "hermine_conversation_ids";
 // GDPR ownership tokens (map conversationId -> signed token). The token is
 // issued by the backend and authorizes export (Art. 15) and deletion
@@ -109,7 +112,7 @@ export const createConversation: (
     return undefined as unknown as string;
   }
 
-  const jsonText = await reported(response.json());
+  const jsonText = await readJson(response);
   storeOwnershipToken(jsonText.conversation_id, jsonText.ownership_token);
   const localConversationIdsString = localStorage.getItem(CONVERSATION_KEY);
   if (localConversationIdsString) {
@@ -204,7 +207,7 @@ const loadConversation = async (
   });
   if (response.status !== 200) return undefined;
 
-  const conversation = (await reported(response.json())) as IConversation;
+  const conversation = (await readJson(response)) as IConversation;
   // Backend re-issues the GDPR ownership token on load so conversations
   // created before the token feature can also be exported/deleted.
   storeOwnershipToken(conversationId, conversation.ownershipToken);
@@ -251,7 +254,7 @@ export const getTheme = async (
 ): Promise<ITheme> => {
   const fetchConfig = createFetchConfig(agentSlug, accountId);
   const response = await request(`${baseUrl}/chat/account_theme`, fetchConfig);
-  const json = await reported(response.json());
+  const json = await readJson(response);
   console.debug("response json: ", json);
   return json || {};
 };
@@ -297,7 +300,7 @@ export const submitMessageFeedback = async (
     throw new Error(`Failed to submit feedback: ${response.statusText}`);
   }
 
-  const responseData = await reported(response.json());
+  const responseData = await readJson(response);
   console.log("Feedback response data:", responseData);
 
   return responseData;
