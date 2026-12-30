@@ -121,11 +121,10 @@ describe("error reporting", () => {
   it("does not quote an answer or a message that is not valid JSON", async () => {
     // Chromium quotes the text it cannot parse, also in the stack.
     const quote = `Unexpected token v, ..."{"result":visitor sa"... is not valid JSON`;
-    const quoting = (...frames: string[]) => {
-      const error = new SyntaxError(quote);
-      error.stack = errorFrom(quote, ...frames).stack;
-      return error;
-    };
+    const quoting = (...frames: string[]) =>
+      Object.assign(new SyntaxError(quote), {
+        stack: errorFrom(quote, ...frames).stack,
+      });
     const unreadable = quoting(WIDGET);
     fetchMock.mockResolvedValueOnce({
       status: 200,

@@ -29,10 +29,9 @@ it("keeps the address of the page intact when a link opens the chat", async () =
   );
 
   await waitFor(() =>
-    expect(window.location.href).not.toContain("hermine_chat_open")
+    expect(window.location.href).toBe(
+      `${window.location.origin}/shop?email=visitor%40example.com#details`
+    )
   );
-  expect(window.location.pathname).toBe("/shop");
-  expect(window.location.search).toBe("?email=visitor%40example.com");
-  expect(window.location.hash).toBe("#details");
   expect(window.history.state).toEqual({ router: "state of the page" });
 });
