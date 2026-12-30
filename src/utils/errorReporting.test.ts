@@ -98,6 +98,24 @@ describe("error reporting", () => {
     expect(sent[0]).not.toContain("message of the visitor");
   });
 
+  it("does not send addresses and ids in the text of an error", async () => {
+    const id = "a585678e-0000-4000-8000-fdca6a1c91c9";
+    const path = `/chat/conversations/${id}`;
+    const error = errorFrom(
+      `GET https://user:password@hermine.ai${path} failed (${path})`
+    );
+    // Sentry's parser takes a second line of the text for a line of the stack.
+    error.stack = `TypeError: failed\n${id} at https://hermine.ai${path} failed`;
+    fetchMock.mockReturnValueOnce(Promise.reject(error));
+    await expect(getTheme("agent", "account")).rejects.toBe(error);
+
+    const sent = await reports();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("GET [url] failed (/chat/conversations/[id])");
+    expect(sent[0]).not.toContain(id);
+    expect(sent[0]).not.toContain("password");
+  });
+
   it("reports messages the widget sends on purpose", async () => {
     captureMessage("Could not load conversation");
 

@@ -13,6 +13,8 @@ import packageJson from "../../package.json";
 // the SDK only builds and sends events here, without its capture functions.
 const WIDGET_FILE = /^https:\/\/cdn\.zauberware\.com\/hermine-chat\//;
 const SAMPLE_RATE = 0.5;
+const URLS = /https?:\/\/\S+/gi;
+const UUIDS = /[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/gi;
 
 let client: BrowserClient | undefined;
 const seen = new Set<string>();
@@ -71,9 +73,17 @@ const captureException = (reason: unknown, type: string) => {
   client?.eventFromException(error).then((event) => {
     event.exception?.values?.forEach((value) => {
       value.mechanism = { type, handled: false };
+      // The text can name the request, and with it the visitor's conversation.
+      value.value = value.value
+        ?.replace(URLS, "[url]")
+        .replace(UUIDS, "[id]");
       value.stacktrace?.frames?.forEach((frame) => {
         // For an inline script of the page this is the address of the page.
-        frame.filename = frame.filename?.split(/[?#]/)[0];
+        frame.filename = frame.filename
+          ?.split(/[?#]/)[0]
+          .replace(UUIDS, "[id]");
+        // Sentry's parser takes a further line of the text for a frame.
+        frame.function = frame.function?.replace(UUIDS, "[id]");
       });
     });
     event.debug_meta = { images: sourceMaps(event) };
