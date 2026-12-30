@@ -47,12 +47,36 @@ function focusedText(page: Page) {
   return page.evaluate(() => document.activeElement?.shadowRoot?.activeElement?.textContent?.trim());
 }
 
+/** Closed, with the menu open and with the dialog open, each after its animation. */
+async function readAllStates(page: Page) {
+  const settle = async () => {
+    await page.mouse.move(0, 0);
+    await page.locator(".widget-root").evaluate((root) =>
+      Promise.all(root.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+    );
+  };
+  await settle();
+  const closed = await readStyles(page);
+  await page.getByRole("button", { name: "Datenschutz" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await settle();
+  const menu = await readStyles(page);
+  await page.getByRole("menuitem", { name: "Löschen mit Radix-Dialog" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await settle();
+  return { closed, menu, dialog: await readStyles(page) };
+}
+
 for (const theme of ["light", "dark"]) {
   test(`looks the same on a hostile page as without shadow DOM, ${theme}`, async ({ page }) => {
     await open(page, `/reference.html?theme=${theme}`);
-    const expected = await readStyles(page);
+    const expected = await readAllStates(page);
     await open(page, `/index.html?theme=${theme}`);
-    expect(differences(await readStyles(page), expected)).toEqual([]);
+    const actual = await readAllStates(page);
+    for (const state of ["closed", "menu", "dialog"] as const) {
+      expect.soft(differences(actual[state], expected[state]), state).toEqual([]);
+    }
   });
 }
 
@@ -126,12 +150,13 @@ test("works the menu with the keyboard and gives the focus back", async ({ page 
 test("closes the menu on a click into the page and into the widget", async ({ page }) => {
   await open(page, "/index.html");
   const trigger = page.getByRole("button", { name: "Datenschutz" });
-  await trigger.click();
-  await page.locator("h1").click();
-  await expect(page.getByRole("menu")).toBeHidden();
-  await trigger.click();
-  await page.getByRole("status").click();
-  await expect(page.getByRole("menu")).toBeHidden();
+  const menu = page.getByRole("menu");
+  for (const outside of [page.locator("h1"), page.getByRole("status")]) {
+    await trigger.click();
+    await expect(menu).toBeVisible();
+    await outside.click();
+    await expect(menu).toHaveCount(0);
+  }
 });
 
 test("keeps the focus in the dialog", async ({ page }) => {
@@ -175,7 +200,8 @@ function readHostPage(page: Page) {
   return page.evaluate(() => ({
     styleTags: document.querySelectorAll("style").length,
     children: [...document.body.children].map((child) => (child.cloneNode() as Element).outerHTML),
-    lockedAttribute: document.body.hasAttribute("data-scroll-locked"),
+    scrollLocked: document.body.hasAttribute("data-scroll-locked"),
+    pointerEvents: document.body.style.pointerEvents,
   }));
 }
 
@@ -187,7 +213,8 @@ test("Radix dialog changes the host page while it is open and cleans up", async 
   await openDialog(page);
   const during = await readHostPage(page);
   expect(during.styleTags).toBe(1);
-  expect(during.lockedAttribute).toBe(true);
+  expect(during.scrollLocked).toBe(true);
+  expect(during.pointerEvents).toBe("none");
   expect(during.children.join()).toContain("data-radix-focus-guard");
   expect(during.children.find((child) => child.startsWith("<h1"))).toContain('aria-hidden="true"');
   await expect.poll(() => violations).toContain("style-src-elem");

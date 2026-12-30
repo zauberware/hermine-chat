@@ -1,5 +1,5 @@
 @layer theme, base, components, utilities;
-@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/theme.css" layer(theme) theme(inline);
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "tw-animate-css";
@@ -7,8 +7,9 @@
 
 @custom-variant dark (&:is([data-theme="dark"] *));
 
-/* px instead of Tailwind's rem: the host page decides what a rem is. */
-@theme {
+/* px instead of Tailwind's rem: the host page decides what a rem is.
+   inline, because a host page rule on * would win over variables on :host. */
+@theme inline {
   --spacing: 4px;
   --text-xs: 12px;
   --text-sm: 14px;
@@ -44,6 +45,9 @@
   z-index: 2147483647;
   font: 400 14px/1.5 "Plus Jakarta Sans Variable", system-ui, sans-serif;
   color: var(--foreground);
+
+  /* tw-animate-css reads this one as a variable. */
+  --spacing: 4px;
 
   --background: #ffffff;
   --foreground: #1c1c1c;

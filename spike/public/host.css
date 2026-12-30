@@ -24,12 +24,15 @@ li {
   box-shadow: inset 0 0 12px red !important;
 }
 
-/* What a page built with Tailwind 3 and shadcn brings along. */
+/* Variables of the same name, as a page with Tailwind and shadcn has them. */
 *,
 ::before,
 ::after {
   --tw-translate-x: 40px;
   --tw-ring-shadow: 0 0 0 9px red;
+  --spacing: 9px;
+  --text-sm: 30px;
+  --radius-md: 0;
   --primary: lime;
   --background: yellow;
 }
