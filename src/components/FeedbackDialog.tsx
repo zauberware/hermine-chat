@@ -1,7 +1,6 @@
 import { useId, useState } from "react";
 import { language, t } from "../translations";
-import { Button } from "./Button";
-import { Dialog } from "./Dialog";
+import { RequestDialog } from "./RequestDialog";
 
 /** Asks what the visitor thinks of an answer, and stays until the server has it. */
 export function FeedbackDialog({
@@ -17,48 +16,23 @@ export function FeedbackDialog({
 }) {
   const [text, setText] = useState(comment);
   const [share, setShare] = useState(false);
-  const [state, setState] = useState<"writing" | "sending" | "failed">(
-    "writing",
-  );
   const hint = useId();
-  const sending = state === "sending";
-  const blocked = sending || !text.trim();
 
   return (
-    <Dialog
+    <RequestDialog
       title={t("commentTitle")}
-      locked={sending}
+      look="primary"
+      confirm={t("send")}
+      working={t("sending")}
+      failed={t("commentFailed")}
+      incomplete={!text.trim()}
+      onConfirm={() => onSend(text.trim(), share)}
       onClose={onClose}
-      buttons={
-        <>
-          <Button
-            look="outline"
-            aria-disabled={sending}
-            onClick={() => {
-              if (!sending) onClose();
-            }}
-          >
-            {t("cancel")}
-          </Button>
-          <Button
-            look="primary"
-            aria-disabled={blocked}
-            onClick={async () => {
-              if (blocked) return;
-              setState("sending");
-              if (!(await onSend(text.trim(), share))) setState("failed");
-            }}
-          >
-            {t("send")}
-          </Button>
-        </>
-      }
     >
       <div lang={language()} className="flex flex-col gap-3">
         <textarea
           rows={4}
           value={text}
-          readOnly={sending}
           placeholder={t("commentPlaceholder")}
           aria-label={t("commentLabel")}
           onChange={(event) => setText(event.target.value)}
@@ -77,14 +51,7 @@ export function FeedbackDialog({
           </label>
           <p id={hint}>{t("shareHint")}</p>
         </div>
-        <p
-          role="status"
-          className={`empty:hidden ${sending ? "" : "text-destructive"}`}
-        >
-          {sending && t("sending")}
-          {state === "failed" && t("commentFailed")}
-        </p>
       </div>
-    </Dialog>
+    </RequestDialog>
   );
 }

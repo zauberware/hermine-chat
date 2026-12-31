@@ -387,9 +387,10 @@ it("keeps a new answer that is faster than the reply to the request", async () =
   let start = (_: Response) => {};
   respond = () => new Promise<Response>((resolve) => (start = resolve));
   fireEvent.click(button("Erneut versuchen"));
-  await receive({ result: "Ab 8 Uhr.", is_finished: true, has_errors: false });
+  // It fails for the same reason, with the same text.
+  await receive({ ...failed });
   await act(async () => start(Response.json({ status: "ok" })));
-  expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
+  expect(button("Erneut versuchen")).toBeTruthy();
 });
 
 it("stops a new answer only when the server has the request for it", async () => {

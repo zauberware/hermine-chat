@@ -5,10 +5,11 @@ import { language, t } from "../translations";
 import { Button } from "./Button";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { IconButton } from "./IconButton";
+import { hasFailed } from "./Message";
 
 /** What a visitor can do with a finished answer. */
 export function AnswerActions({
-  answer: { has_errors, error_reason, feedback, feedback_sentiment },
+  answer,
   onRate,
   onRegenerate,
 }: {
@@ -18,6 +19,7 @@ export function AnswerActions({
   /** Only for the last answer, the ones after it build on the others. */
   onRegenerate?: () => void;
 }) {
+  const { error_reason, feedback, feedback_sentiment } = answer;
   /** The rating that is on its way to the server. */
   const [next, setNext] = useState<Sentiment | null>();
   const [result, setResult] = useState<
@@ -25,7 +27,7 @@ export function AnswerActions({
   >();
   const [commenting, setCommenting] = useState(false);
 
-  if (has_errors) {
+  if (hasFailed(answer)) {
     // Until the limit is lifted, the next try fails too.
     if (!onRegenerate || error_reason === "limit") return null;
     return (

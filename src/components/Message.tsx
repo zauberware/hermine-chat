@@ -3,14 +3,19 @@ import type { IMessage } from "../api";
 import { language, t } from "../translations";
 import { MarkdownText } from "./MarkdownText";
 
+/** An answer that ended without a text is as good as none. */
+export const hasFailed = ({ has_errors, is_finished, result }: IMessage) =>
+  has_errors || (is_finished && !result?.trim());
+
 /** A question in a bubble or an answer. What else the chat holds, for example a call, is not shown. */
 export const Message = memo(function Message({
-  message: { message_type, result, is_finished, has_errors, error_reason },
+  message,
   target,
 }: {
   message: IMessage;
   target: string;
 }) {
+  const { message_type, result, is_finished, error_reason } = message;
   if (message_type === "user") {
     return (
       <p className="max-w-[80%] self-end rounded-lg border border-border bg-card px-4 py-3 wrap-break-word whitespace-pre-wrap shadow-(--hermine-shadow-bubble)">
@@ -20,8 +25,7 @@ export const Message = memo(function Message({
   }
   if (message_type !== "ai") return null;
 
-  const isEmpty = !result?.trim();
-  if (has_errors || (is_finished && isEmpty)) {
+  if (hasFailed(message)) {
     return (
       <p lang={language()} className="text-destructive">
         {t(
@@ -34,7 +38,7 @@ export const Message = memo(function Message({
       </p>
     );
   }
-  if (isEmpty) return null;
+  if (!result?.trim()) return null;
   return (
     <MarkdownText target={target} busy={!is_finished}>
       {result}
