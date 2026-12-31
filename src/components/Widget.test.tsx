@@ -624,6 +624,7 @@ it("goes on with the conversation another tab has started after it deleted this 
   localStorage.setItem(CONVERSATION, '{"id":"8","token":"token"}');
   click("Neue Unterhaltung");
   expect(await screen.findByText("Aus Tab 2")).toBeTruthy();
+  expect(screen.getByText(/Chat aus Ihrem anderen Tab/)).toBeTruthy();
   expect(storedId()).toBe("8");
   expect(created()).toEqual([]);
 });
@@ -701,6 +702,7 @@ it("does not delete the one of another tab that could not be loaded here", async
   click("Neue Unterhaltung");
   await act(async () => click("Löschen und neu beginnen"));
   expect(deletions().map(([url]) => url.split("/").at(-1))).toEqual(["7"]);
+  expect(screen.getByText(/gelöscht.*Chat aus Ihrem anderen Tab/)).toBeTruthy();
   expect(await screen.findByText("Aus Tab 2")).toBeTruthy();
 });
 

@@ -109,6 +109,7 @@ const de = {
   newTitle: "Neue Unterhaltung beginnen?",
   noticeTitle: "Datenschutzhinweis",
   openInNewTab: "Chatseite in neuem Tab öffnen, ohne diese Unterhaltung",
+  otherTab: "Es geht mit dem Chat aus Ihrem anderen Tab weiter.",
   poweredBy: "Bereitgestellt von",
   privacy: "Datenschutz",
   ratingFailed:
@@ -263,6 +264,7 @@ const en: typeof de = {
   newTitle: "Start a new conversation?",
   noticeTitle: "Privacy notice",
   openInNewTab: "open the chat page in a new tab, without this conversation",
+  otherTab: "You are continuing with the chat from your other tab.",
   poweredBy: "Powered by",
   privacy: "Data privacy",
   ratingFailed: "Your rating could not be saved. Please try again.",

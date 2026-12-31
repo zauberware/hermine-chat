@@ -113,6 +113,11 @@ export function ChatWindow({
       ),
     );
   };
+  /** Says so if the next chat is one that another tab has started. */
+  const otherTab = (left?: string) => {
+    const stored = ownConversationId(settings);
+    return left && stored && stored !== left ? t("otherTab") : undefined;
+  };
   /** Resolves to false if it is still there. */
   const deleteChat = async (id: string) => {
     // Hangs up first, or the voice server would go on writing into the chat.
@@ -124,16 +129,16 @@ export function ChatWindow({
       // First, because the dialog gives the focus back to a button.
       flushSync(() => setQuestion(undefined));
       keepFocus();
-      setResult(t(outcome));
+      setResult([t(outcome), otherTab(id)].filter(Boolean).join(" "));
       takeAlong.current = "";
       chat.forget();
     }
     return outcome !== undefined;
   };
   const startNew = () => {
-    clearResult();
+    setResult(otherTab(conversation?.conversationId));
     setCallIn(undefined);
-    // Another one can be stored by now, from another tab. Then the visitor gets that.
+    // The one of another tab comes before a new one.
     chat.startNew(
       conversation ? [conversation.conversationId] : storedConversations(settings),
     );
