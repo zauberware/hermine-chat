@@ -34,7 +34,7 @@ const fetchMock = vi.fn(async (url: string, _init: RequestInit) => {
     return Response.json({ conversation_id: "1", ownership_token: "token" });
   }
   if (path === "/chat/conversations/1") {
-    return Response.json({ messages, prompts: [], agentName: "Bürgerservice", voice });
+    return Response.json({ messages, prompts: ["Wie geht das?"], agentName: "Bürgerservice", voice });
   }
   return answers[path]();
 });
@@ -201,13 +201,17 @@ it("calls the assistant, mutes, hangs up and shows what was said", async () => {
   await click("Mikrofon einschalten");
   expect(track.enabled).toBe(true);
 
-  messages = [...messages, ...spoken];
+  messages = [...messages, spoken[0]];
   await click("Auflegen");
+  // They would jump away when the text arrives.
+  expect(await screen.findByText("Sprachanruf")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Wie geht das?" })).toBeNull();
+  messages = [...messages, ...spoken.slice(1)];
   expect(track.stop).toHaveBeenCalled();
   expect(peer.channel.send).toHaveBeenCalledWith('{"type":"bye"}');
   expect(peer.close).toHaveBeenCalled();
   expect(Loudspeaker.last.srcObject).toBeNull();
-  expect(await screen.findByText("Um acht Uhr.")).toBeTruthy();
+  expect(await screen.findByText("Um acht Uhr.", {}, { timeout: 3000 })).toBeTruthy();
   expect(screen.getByText("Sprachanruf")).toBeTruthy();
   // The server has no request for it that it could repeat.
   expect(screen.queryByRole("button", { name: "Antwort neu erzeugen" })).toBeNull();
@@ -314,6 +318,16 @@ it("hangs up when the chat is closed, but not with Escape", async () => {
   expect(track.stop).toHaveBeenCalled();
   await click("Chat");
   // Not the call that is over.
+  expect(screen.getByRole("textbox")).toBeTruthy();
+  // The server gets the last words when the visitor is back already.
+  messages = [...messages, ...spoken];
+  expect(await screen.findByText("Um acht Uhr.", {}, { timeout: 3000 })).toBeTruthy();
+});
+
+it("goes back to the chat with Escape while there is no call", async () => {
+  await open();
+  await click("Anrufen");
+  fireEvent.keyDown(button("Anruf starten"), { key: "Escape" });
   expect(screen.getByRole("textbox")).toBeTruthy();
 });
 

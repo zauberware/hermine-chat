@@ -84,12 +84,13 @@ export function Chat({
         server={server}
         name={title}
         image={conversation.imageUrl}
-        onClose={(called) => {
-          flushSync(onCallEnd);
-          focusField();
-          if (!called) return;
+        onOver={() => {
           reload();
           setTimeout(reload, LAST_WORDS_MS);
+        }}
+        onClose={() => {
+          flushSync(onCallEnd);
+          focusField();
         }}
       />
     );

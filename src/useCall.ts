@@ -64,7 +64,11 @@ const gathered = (peer: RTCPeerConnection) =>
   });
 
 /** A call with the assistant. The sound goes between the browser and the voice server. */
-export function useCall(server: Server) {
+export function useCall(
+  server: Server,
+  /** Not for a call that never came about. Also when the chat is closed. */
+  onOver: () => void,
+) {
   /** Set from the click until the call is over. */
   const [state, setState] = useState<State>();
   /** Why the last call is over. */
@@ -149,6 +153,7 @@ export function useCall(server: Server) {
       peer.onconnectionstatechange = () => {
         if (peer.connectionState === "connected") {
           clearTimeout(timer);
+          if (!wasConnected) signal.addEventListener("abort", onOver);
           wasConnected = true;
           become(turn);
         } else if (peer.connectionState === "disconnected") {

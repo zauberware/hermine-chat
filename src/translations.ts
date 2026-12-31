@@ -12,6 +12,7 @@ const de = {
   callBack: "Zurück zum Chat",
   callBusy:
     "Gerade ist keine Leitung frei. Bitte versuchen Sie es in ein paar Minuten erneut oder schreiben Sie Ihre Nachricht.",
+  callConnected: "Verbunden",
   callConnecting: "Verbindung wird aufgebaut …",
   callEnded: "Das Gespräch ist beendet.",
   callEndedIdle: "Das Gespräch wurde beendet, weil länger nichts zu hören war.",
@@ -25,7 +26,7 @@ const de = {
   callMute: "Stummschalten",
   callMuted: "Ihr Mikrofon ist stummgeschaltet.",
   callNotice:
-    "Sie sprechen mit einer KI, sie kann Fehler machen. Ihre Stimme wird zur Verarbeitung übertragen. Was gesagt wird, steht danach als Text im Chat.",
+    "Sie sprechen mit einer KI, sie kann Fehler machen. Ihre Stimme wird zur Verarbeitung übertragen. Danach finden Sie das Gespräch als Text im Chat.",
   callRefused: "Anrufe sind zurzeit nicht möglich. Bitte schreiben Sie Ihre Nachricht.",
   callSpeaking: "Der Assistent spricht …",
   callStart: "Anruf starten",
@@ -150,6 +151,7 @@ const en: typeof de = {
   callBack: "Back to the chat",
   callBusy:
     "All lines are busy right now. Please try again in a few minutes or type your message.",
+  callConnected: "Connected",
   callConnecting: "Connecting …",
   callEnded: "The call has ended.",
   callEndedIdle: "The call was ended because there was nothing to hear for a while.",
@@ -161,7 +163,7 @@ const en: typeof de = {
   callMute: "Mute",
   callMuted: "Your microphone is muted.",
   callNotice:
-    "You are talking to an AI, it can make mistakes. Your voice is transmitted for processing. What is said is in the chat as text afterwards.",
+    "You are talking to an AI. It can make mistakes. Your voice is transmitted for processing. Afterwards you will find the conversation as text in the chat.",
   callRefused: "Calls are not possible at the moment. Please type your message.",
   callSpeaking: "The assistant is speaking …",
   callStart: "Start call",
