@@ -56,8 +56,12 @@ export function Thread({
   const asks = last?.message_type === "user";
   useLayoutEffect(() => {
     if (atEnd || asks) scrollToEnd();
-    // The notice takes more room than the field. A failure is told below the answer.
-  }, [messages, accepted, readAloud?.speech]);
+    // The notice takes more room than the field.
+  }, [messages, accepted]);
+  // Its state and a failure are told below the answer.
+  useLayoutEffect(() => {
+    if (atEnd) scrollToEnd();
+  }, [readAloud?.speech]);
 
   /** For a button that goes away: the focus has to stay in the chat. */
   const keepFocus = () => scroller.current?.focus();

@@ -1276,6 +1276,20 @@ it.each([
   expect(fetchMock.mock.calls).toHaveLength(length);
 });
 
+it("does not move whoever has scrolled up to read when reading aloud goes on", async () => {
+  loudspeaker();
+  const answer = message({ id: "a1", result: "Ab 8 Uhr." });
+  saved = [message({}), question, answer, { ...question, id: "q2" }];
+  respond = () => Response.json({ status: "ready" });
+  show(reading);
+  const log = screen.getByRole("log");
+  Object.defineProperty(log, "scrollHeight", { value: 2000 });
+  fireEvent.scroll(log, { target: { scrollTop: 100 } });
+  await click("Antwort vorlesen");
+  expect(button("Vorlesen beenden")).toBeTruthy();
+  expect(log.scrollTop).toBe(100);
+});
+
 it("does not listen to the answer it reads aloud", async () => {
   const { sounds } = loudspeaker();
   const { track, getUserMedia } = microphone();
