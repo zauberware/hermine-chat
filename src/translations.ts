@@ -91,7 +91,7 @@ const de = {
   message: "Nachricht",
   messagePlaceholder: "Nachricht eingeben …",
   microphoneDenied:
-    "Das Mikrofon ist für diese Website nicht freigegeben. Bitte erlauben Sie es in den Einstellungen Ihres Browsers oder schreiben Sie Ihre Nachricht.",
+    "Das Mikrofon ist auf dieser Website nicht freigegeben. Falls Sie es selbst gesperrt haben, können Sie das in den Einstellungen Ihres Browsers ändern. Sie können Ihre Nachricht auch schreiben.",
   microphoneLost:
     "Das Mikrofon ist nicht mehr verfügbar, der Anruf ist beendet. Sie können Ihre Nachricht auch schreiben.",
   microphoneFailed:
@@ -246,7 +246,7 @@ const en: typeof de = {
   message: "Message",
   messagePlaceholder: "Type a message …",
   microphoneDenied:
-    "The microphone is not allowed for this website. Please allow it in the settings of your browser or type your message.",
+    "The microphone is not allowed on this website. If you have blocked it yourself, you can change that in the settings of your browser. You can also type your message.",
   microphoneLost:
     "The microphone is no longer available, the call has ended. You can also type your message.",
   microphoneFailed:

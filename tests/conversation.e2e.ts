@@ -327,6 +327,21 @@ test("reads an answer aloud where the page forbids foreign audio", async ({
   await expect(chat(page).getByText(/nicht vorgelesen/)).toBeHidden();
 });
 
+test("offers no microphone where the page forbids it, and tells its owners why", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "The others do not know this header");
+  const lines: string[] = [];
+  page.on("console", (line) => lines.push(line.text()));
+  await startHermine(page, { call: true, dictation: true });
+  await openCustomerPage(page, { permissions: "microphone=()" });
+  await openAndAccept(page);
+  await expect(chat(page).getByRole("button", { name: "Senden" })).toBeVisible();
+  await expect(chat(page).getByRole("button", { name: /Anrufen|Diktieren/ })).toHaveCount(0);
+  expect(lines.filter((line) => line.includes("microphone=(self)"))).toHaveLength(1);
+});
+
 test("calls the assistant and shows afterwards what was said, on a phone", async ({
   page,
   browserName,
