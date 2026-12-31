@@ -49,8 +49,8 @@ const onlySources = (target: string) => (tree: { children: Node[] }) => {
   for (const link of linksIn(tree.children)) {
     const href = resolveUrl(String(link.properties.href), target);
     if (!/^https?:/i.test(href)) continue;
-    // Several places of a page or file are one source.
-    const address = href.replace(/\/?(#.*)?$/, "");
+    // Several places of a page or file are one source. With #/ or #! it is a page of its own.
+    const address = href.replace(/\/?(#(?![/!]).*)?$/, "");
     const source = sources.get(address) ?? { href };
     const text = textOf(link).trim();
     if (isName(text)) source.name ??= text;

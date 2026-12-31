@@ -597,6 +597,14 @@ it("lists the links of a finished answer as sources, each address once", async (
   expect(sources()).toBeNull();
 });
 
+it("tells the pages of a site apart that has them behind the #", async () => {
+  const page = "https://portal.example/#/service";
+  saved = [question, message({ id: "a1", result: `[1](${page}/pass) [2](${page}/umzug)` })];
+  show();
+  expect(screen.getByRole("link", { name: "portal.example/…/pass" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "portal.example/…/umzug" })).toBeTruthy();
+});
+
 it("creates only the last answer again, and none without a question or a consent", async () => {
   const again = "Antwort neu erzeugen";
   const { unmount } = show();
