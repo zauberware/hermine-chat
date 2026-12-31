@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import type { ISettings } from "../src/settings";
 
 export const PAGE = "https://www.customer.example/";
@@ -33,17 +33,17 @@ type Options = {
   policy?: string;
 };
 
-/** Answers for our hosts, the built widget and an image. Refuses every other request. */
-async function answerForHermine(page: Page) {
-  await page.route("**/*", (route) => route.abort());
-  await page.route(WIDGET, (route) =>
+/** Answers for our hosts, the built widget and an image. Refuses what the page has no route for. */
+async function answerForHermine(context: BrowserContext) {
+  await context.route("**/*", (route) => route.abort());
+  await context.route(WIDGET, (route) =>
     route.fulfill({
       body: file("../dist/esm/index.js"),
       contentType: "text/javascript",
       headers: { "Access-Control-Allow-Origin": "*" },
     }),
   );
-  await page.route(IMAGE, (route) =>
+  await context.route(IMAGE, (route) =>
     route.fulfill({
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="20"/></svg>',
       contentType: "image/svg+xml",
@@ -53,19 +53,24 @@ async function answerForHermine(page: Page) {
 
 /**
  * Opens a real page that embeds the widget, with the built file in place of the one
- * on the CDN. Only reads: nothing but GET requests to the page's own host leave the test.
+ * on the CDN. Only reads: nothing but GET requests to the page's own host leave the test,
+ * and what that host redirects to.
  */
 export async function openRealPage(page: Page, address: string) {
   await page.routeWebSocket(/.*/, (socket) => socket.close());
-  await answerForHermine(page);
+  await answerForHermine(page.context());
+  const { origin } = new URL(address);
   await page.route("**/*", (route) => {
     const request = route.request();
-    const own = new URL(request.url()).origin === new URL(address).origin;
-    return own && request.method() === "GET"
+    return new URL(request.url()).origin === origin && request.method() === "GET"
       ? route.continue()
       : route.fallback();
   });
   await page.goto(address);
+  // The page would be there, but without its styles and scripts.
+  if (new URL(page.url()).origin !== origin) {
+    throw new Error(`Redirected, use the address ${page.url()}`);
+  }
 }
 
 /**
@@ -80,7 +85,7 @@ export async function openCustomerPage(page: Page, options: Options = {}) {
     ...options.settings,
   };
 
-  await answerForHermine(page);
+  await answerForHermine(page.context());
   await page.route("**/*", (route) => {
     const url = route.request().url();
     requests.push(url);

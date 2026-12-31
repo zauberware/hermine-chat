@@ -165,7 +165,7 @@ npm run build
 REAL_PAGE=https://www.customer.example/ npx playwright test -g "real page" --project chromium
 ```
 
-With Docker, add `-e REAL_PAGE` to the command further up and the same options at its end, or the page is loaded in all three browsers. The test answers the address of `current` with the local file. Only GET requests to the page's own host leave it, nothing reaches hermine.ai or Sentry. A screenshot of the page is in `test-results/`. The page is a live website: load it a few times at most, never in a CI.
+With Docker, add `-e REAL_PAGE` to the command further up and the same options at its end, or the page is loaded in all three browsers. The test answers the address of `current` with the local file. Only GET requests to the page's own host leave it, and what that host redirects to. The widget reaches neither hermine.ai nor Sentry. A screenshot of the page is in `test-results/`. Give the final address, the test stops when it is redirected to another host. The page is a live website: load it a few times at most, never in a CI.
 
 Read [docs/shadow-dom.md](docs/shadow-dom.md) before you add styles, menus or dialogs.
 

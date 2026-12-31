@@ -85,7 +85,7 @@ const expectFontsAndImage = async (page: Page) => {
   await expect(image).toHaveJSProperty("naturalWidth", 40);
 };
 
-/** Compares with the same widget on an empty page, without a shadow root. Leaves the page. */
+/** Compares with the same widget on an empty page, without a shadow root. */
 const expectUntouchedLooks = async (page: Page) => {
   await settle(page);
   const actual = await readStyles(page);
@@ -100,16 +100,17 @@ const expectUntouchedLooks = async (page: Page) => {
         ({ cssText }) => cssText,
       ).slice(0, -1),
     }));
-  await page.goto("about:blank");
-  await page.setContent(
+  // In a page of its own, WebKit keeps the policy of the one before.
+  const reference = await page.context().newPage();
+  await reference.setContent(
     `<!doctype html><style>${fontFaces}${css.join("\n")}</style>${html}`,
   );
-  await page.evaluate(() =>
+  await reference.evaluate(() =>
     Promise.all(Array.from(document.fonts, (font) => font.load())),
   );
-  await settle(page);
+  await settle(reference);
 
-  expect(actual).toEqual(await readStyles(page));
+  expect(actual).toEqual(await readStyles(reference));
 };
 
 test("looks the same on a hostile page as without a shadow root", async ({
@@ -158,8 +159,8 @@ test.describe("on a real page", () => {
     await openRealPage(page, address!);
     await addFieldAndImage(page);
 
-    await page.screenshot({ path: testInfo.outputPath("page.png") });
     expect(violations).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath("page.png") });
     await expectFontsAndImage(page);
     await expectUntouchedLooks(page);
   });
