@@ -10,9 +10,14 @@ Playwright 1.66.1.
   `src/styles/widget.css` are reset: a class such as `text-2xl` has no effect
   until its size is added there.
 - **Colours only from the tokens** in the same file. The action colour of the
-  customer replaces the `--primary` and `--ring` tokens. The dark colours of the
-  design system are not in yet. With them, `dark:` needs a `@custom-variant`,
-  otherwise it follows the system of the visitor and not the setting.
+  customer replaces the `--hermine-primary` and `--hermine-ring` tokens. The dark
+  colours of the design system are not in yet. With them, `dark:` needs a
+  `@custom-variant`, otherwise it follows the system of the visitor and not the
+  setting.
+- **Variables of our own start with `--hermine-`.** A page that registers a
+  variable with `@property` does so for the whole document, shadow roots
+  included. With a name such as `--primary`, our value would not reach the
+  elements. The class names have no prefix, `@theme inline` maps them.
 - **Browsers ignore `@property` in a shadow root**, so Tailwind's `--tw-*`
   variables have no initial value. Borders, shadows, rings, gradients and moves
   along one axis disappear. `src/styles/widgetStyles.ts` writes the values as a

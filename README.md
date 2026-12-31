@@ -81,12 +81,12 @@ If you installed the widget via npm, only failed requests to hermine.ai and conv
 | `chatDescription` | Second line of the teaser if there is no `teaserSubText`. | `string` | `Ask us anything` |
 | `textInputPlaceholder` | Placeholder of the message field. | `string` | `Your question` |
 | `location` | Where the chat button sits at the right edge, by default `bottom`. On phones `center` is `bottom`. | `'top' \| 'center' \| 'bottom'` | `top` |
-| `spacingTop` | Space to the top of the screen (with location `top`), or below the middle (with location `center`). | `number \| css size` | `10 \| '10px' \| '10%'` |
-| `spacingBottom` | Space to the bottom of the screen (with location `bottom`). | `number \| css size` | `10 \| '10px' \| '10%'` |
-| `spacingRight` | Space to the right of the screen. On phones all three are 10px. | `number \| css size` | `10 \| '10px' \| '10%'` |
+| `spacingTop` | Space to the top of the screen (with location `top`), or below the middle (with location `center`). By default 24px, with `center` 0, in version 1 always 0. | `number \| css size` | `10 \| '10px' \| '10%'` |
+| `spacingBottom` | Space to the bottom of the screen (with location `bottom`). By default 24px, in version 1 it was 0. | `number \| css size` | `10 \| '10px' \| '10%'` |
+| `spacingRight` | Space to the right of the screen, by default 24px, in version 1 it was 0. On phones all three are 10px. | `number \| css size` | `10 \| '10px' \| '10%'` |
 | `floatingButtonIcon` | Icon of the chat button. `image` shows the picture of the agent. | `'robot' \| 'chat' \| 'logo' \| 'image'` | `image` |
-| `floatingButtonWidth` | Width of the chat button. | `number \| string` | `70 \| '70px' \| '5rem'` |
-| `floatingButtonHeight` | Height of the chat button. | `number \| string` | `70 \| '70px' \| '5rem'` |
+| `floatingButtonWidth` | Width of the chat button, by default 56px, in version 1 it was 70px. | `number \| string` | `70 \| '70px' \| '5rem'` |
+| `floatingButtonHeight` | Height of the chat button, by default 56px, in version 1 it was 70px. | `number \| string` | `70 \| '70px' \| '5rem'` |
 | `floatingButtonTooltipText` | Tooltip of the chat button. | `string` | `Chat with us` |
 | `floatingButtonTooltipShowOnMobile` | `false` hides the tooltip on touch devices. | `boolean` | `false` |
 | `withConversationManagement` | Link to the conversation on hermine.ai. | `boolean` | `true` |
@@ -100,7 +100,7 @@ If you installed the widget via npm, only failed requests to hermine.ai and conv
 
 ### Colors
 
-Version 2 has one color of yours, the action color for buttons, links and focus. Everything else comes from the hermine design. These settings of version 1 set it, the first one with a valid value that is not transparent, white or nearly white wins. A value such as `var(--brand)` is read once, when the widget starts.
+Version 2 has one color of yours, the action color for buttons, links and focus. Everything else comes from the hermine design. These settings of version 1 set it, the first one with a valid value that is not transparent, white or nearly white wins. Without one it is the wine red `#a01f53`, in version 1 it was the gray `#6B7280`. A value such as `var(--brand)` is read once, when the widget starts.
 
 | Option | Description | Type | Example |
 | --- | --- | --- | --- |
@@ -127,13 +127,10 @@ It needs Chrome 111, Safari 16.4, Firefox 128 or newer. In older browsers it may
 
 ### Is there a way to open the chatwindow from outside?
 
-You can open the chatwindow by adding a element with the class `hermine-chat-opener`. With the class `hermine-chat-toggler` you also can close the window with a click on those.
+Not yet in version 2. Before its first release, these ways of version 1 come back:
 
-If you want to open the chat window via an url, you can add a the following query parameter to the url: `?hermine_chat_open=true` for example `https://hermine.ai/agents?hermine_chat_open=true.
-
-### How to change the avatar in the ai chat messages?
-
-The image from the floating button is loaded from the hermine.ai application. The property used for the image is the `ai_icon`.
+- An element with the class `hermine-chat-opener` opens the chat window on a click, one with the class `hermine-chat-toggler` also closes it.
+- The query parameter `?hermine_chat_open=true` opens it with the page, for example `https://hermine.ai/agents?hermine_chat_open=true`.
 
 ### How to change the avatar in the ai chat messages?
 
@@ -165,29 +162,17 @@ Read [docs/shadow-dom.md](docs/shadow-dom.md) before you add styles, menus or di
 
 ## Release
 
-### In short
-`npm version patch -m "chore(release): %s"`
-`git push origin main --follow-tags`
+**Do not tag a commit of version 2 yet.** Every tag starts `.github/workflows/release.yml`, which is still the one of version 1: it stops at `npm run rollup`, a script that no longer exists. A person changes the workflow first:
 
-### 1. Bump the version
+- Build with `npm run build` and take the Node version from `.nvmrc` (`node-version-file`).
+- Remove the step "Deploy to cdn (current)". Customers' pages load `current`, it has to stay version 1.
+- Publish to npm under a tag of its own (`--tag beta`) or drop the step. Without a tag, npm refuses a prerelease or, in older versions, offers it as `latest`.
+- Mark the GitHub release as a prerelease.
 
-```bash
-npm version patch -m "chore(release): %s"
-```
-
-- **Purpose:**  
-  Increments your project's version number in `package.json` and `package-lock.json` according to [Semantic Versioning](https://semver.org/).
-  - `patch`: Increments the last number (e.g., `1.0.0` → `1.0.1`). Use for bug fixes or small changes.
-  - `-m "chore(release): %s"`: Sets the commit message, where `%s` is replaced with the new version (e.g., `chore(release): 1.0.1`).
-- **What happens:**  
-  - Updates version numbers.
-  - Creates a Git commit with the changes.
-  - Creates a Git tag for the new version.
-
-### 2. Push changes and tags
+Until then `package.json` holds a prerelease of 2.0.0. The widget reports its errors under this version. Raise it without creating a tag:
 
 ```bash
-git push origin main --follow-tags
+npm version prerelease --no-git-tag-version
 ```
 
-
+Version 1 is released from `main`, the README there says how.

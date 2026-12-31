@@ -46,28 +46,28 @@
   --font-display: "Hermine Onest", ui-sans-serif, system-ui, sans-serif;
 
   --color-*: initial;
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
-  --color-input: var(--input);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary-hover: var(--primary-hover);
-  --color-primary-soft: var(--primary-soft);
-  --color-ring: var(--ring);
-  --color-ring-soft: var(--ring-soft);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-placeholder: var(--placeholder);
+  --color-background: var(--hermine-background);
+  --color-foreground: var(--hermine-foreground);
+  --color-card: var(--hermine-card);
+  --color-card-foreground: var(--hermine-card-foreground);
+  --color-popover: var(--hermine-popover);
+  --color-popover-foreground: var(--hermine-popover-foreground);
+  --color-muted: var(--hermine-muted);
+  --color-muted-foreground: var(--hermine-muted-foreground);
+  --color-border: var(--hermine-border);
+  --color-border-strong: var(--hermine-border-strong);
+  --color-input: var(--hermine-input);
+  --color-primary: var(--hermine-primary);
+  --color-primary-foreground: var(--hermine-primary-foreground);
+  --color-primary-hover: var(--hermine-primary-hover);
+  --color-primary-soft: var(--hermine-primary-soft);
+  --color-ring: var(--hermine-ring);
+  --color-ring-soft: var(--hermine-ring-soft);
+  --color-accent: var(--hermine-accent);
+  --color-accent-foreground: var(--hermine-accent-foreground);
+  --color-destructive: var(--hermine-destructive);
+  --color-destructive-foreground: var(--hermine-destructive-foreground);
+  --color-placeholder: var(--hermine-placeholder);
 }
 
 /* A wrapper instead of :host, because rules of the page win over :host.
@@ -79,39 +79,41 @@
   inset: 0 auto auto 0;
   z-index: 9999;
   font: 400 14px/1.5 --theme(--font-sans);
-  color: var(--foreground);
+  color: var(--hermine-foreground);
 
   /* Set by the button. A variable of the same name on the page must not get here. */
-  --widget-top: initial;
-  --widget-right: initial;
-  --widget-bottom: initial;
+  --hermine-spacing-top: initial;
+  --hermine-spacing-right: initial;
+  --hermine-spacing-bottom: initial;
 
   /* Light colours of the hermine design system. */
-  --background: #ffffff;
-  --foreground: #1c1c1c;
-  --card: #fdfcf8;
-  --card-foreground: #1c1c1c;
-  --popover: #fdfcf8;
-  --popover-foreground: #1c1c1c;
-  --muted: #f7f4ef;
-  --muted-foreground: #6b6b66;
-  --border: #eee8de;
-  --border-strong: #ddd8cf;
-  --input: #eee8de;
-  --primary: #a01f53;
-  --primary-foreground: #ffffff;
-  --primary-hover: #931548;
-  --primary-soft: rgb(160 31 83 / 8%);
-  --ring: rgb(160 31 83 / 35%);
-  --ring-soft: rgb(160 31 83 / 10%);
-  --accent: #f7f4ef;
-  --accent-foreground: #1c1c1c;
-  --destructive: #b3261e;
-  --destructive-foreground: #ffffff;
-  --placeholder: #a8a29b;
-  --shadow-panel: 0 18px 50px rgb(76 64 50 / 10%), 0 2px 8px rgb(76 64 50 / 5%);
-  --shadow-pop: 0 18px 50px rgb(76 64 50 / 14%), 0 2px 8px rgb(76 64 50 / 6%);
-  --shadow-bubble: 0 10px 30px rgb(76 64 50 / 8%);
-  --shadow-float: 0 12px 28px rgb(76 64 50 / 14%);
-  --shadow-menu: 0 22px 60px rgb(76 64 50 / 16%);
+  --hermine-background: #ffffff;
+  --hermine-foreground: #1c1c1c;
+  --hermine-card: #fdfcf8;
+  --hermine-card-foreground: #1c1c1c;
+  --hermine-popover: #fdfcf8;
+  --hermine-popover-foreground: #1c1c1c;
+  --hermine-muted: #f7f4ef;
+  --hermine-muted-foreground: #6b6b66;
+  --hermine-border: #eee8de;
+  --hermine-border-strong: #ddd8cf;
+  --hermine-input: #eee8de;
+  --hermine-primary: #a01f53;
+  --hermine-primary-foreground: #ffffff;
+  --hermine-primary-hover: #931548;
+  --hermine-primary-soft: rgb(160 31 83 / 8%);
+  --hermine-ring: rgb(160 31 83 / 35%);
+  --hermine-ring-soft: rgb(160 31 83 / 10%);
+  --hermine-accent: #f7f4ef;
+  --hermine-accent-foreground: #1c1c1c;
+  --hermine-destructive: #b3261e;
+  --hermine-destructive-foreground: #ffffff;
+  --hermine-placeholder: #a8a29b;
+  --hermine-shadow-panel:
+    0 18px 50px rgb(76 64 50 / 10%), 0 2px 8px rgb(76 64 50 / 5%);
+  --hermine-shadow-pop:
+    0 18px 50px rgb(76 64 50 / 14%), 0 2px 8px rgb(76 64 50 / 6%);
+  --hermine-shadow-bubble: 0 10px 30px rgb(76 64 50 / 8%);
+  --hermine-shadow-float: 0 12px 28px rgb(76 64 50 / 14%);
+  --hermine-shadow-menu: 0 22px 60px rgb(76 64 50 / 16%);
 }

@@ -24,7 +24,6 @@ function luminance(channels: number[]) {
 
 /** The first colour that fits becomes the tokens for buttons, links and focus. */
 export function actionColourTokens(colours: string[], shadow: ShadowRoot) {
-  // Not inside .widget-root, whose own variables would answer for a var() of the page.
   const probe = shadow.appendChild(document.createElement("span"));
   const channels = colours
     .map((colour) => readColour(colour, probe))
@@ -37,14 +36,14 @@ export function actionColourTokens(colours: string[], shadow: ShadowRoot) {
   // From here on #1c1c1c has a higher contrast than white.
   const isLight = luminance(channels) > 0.2;
   return {
-    "--primary": rgb(channels),
-    "--primary-foreground": isLight ? "#1c1c1c" : "#ffffff",
+    "--hermine-primary": rgb(channels),
+    "--hermine-primary-foreground": isLight ? "#1c1c1c" : "#ffffff",
     // Away from the foreground, so that it stays readable.
-    "--primary-hover": rgb(
+    "--hermine-primary-hover": rgb(
       channels.map((channel) => channel * 0.8 + (isLight ? 0.2 : 0)),
     ),
-    "--primary-soft": rgb(channels, 0.12),
-    "--ring": rgb(channels),
-    "--ring-soft": rgb(channels, 0.28),
+    "--hermine-primary-soft": rgb(channels, 0.12),
+    "--hermine-ring": rgb(channels),
+    "--hermine-ring-soft": rgb(channels, 0.28),
   };
 }
