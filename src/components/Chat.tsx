@@ -42,7 +42,8 @@ export function Chat({
       <Thread
         messages={messages}
         target={settings.target}
-        prompts={accepted ? conversation.prompts : []}
+        accepted={accepted}
+        prompts={conversation.prompts}
         onPrompt={submit}
       />
       <p

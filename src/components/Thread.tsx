@@ -12,11 +12,14 @@ const END_PX = 64;
 export function Thread({
   messages,
   target,
+  accepted,
   prompts,
   onPrompt,
 }: {
   messages: IMessage[];
   target: string;
+  /** Without the consent there are no examples, a click on one asks it. */
+  accepted: boolean;
   prompts: IConversation["prompts"];
   onPrompt: (prompt: string) => void;
 }) {
@@ -24,7 +27,7 @@ export function Thread({
   const [atEnd, setAtEnd] = useState(true);
   const last = messages.at(-1);
   const started = messages.some(({ message_type }) => message_type === "user");
-  const examples = prompts.filter((prompt) => prompt?.trim());
+  const examples = accepted ? prompts.filter((prompt) => prompt?.trim()) : [];
 
   const scrollToEnd = () => {
     const { current } = scroller;
@@ -34,7 +37,8 @@ export function Thread({
   const asks = last?.message_type === "user";
   useLayoutEffect(() => {
     if (atEnd || asks) scrollToEnd();
-  }, [messages, examples.length]);
+    // The notice takes more room than the field.
+  }, [messages, accepted]);
 
   const notice = (
     // Who starts a chat has to know that an AI answers (EU AI Act, Art. 50).
