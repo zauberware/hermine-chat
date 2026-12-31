@@ -227,16 +227,18 @@ Read [docs/shadow-dom.md](docs/shadow-dom.md) before you add styles, menus or di
 
 ## Release
 
-**Do not tag a commit of version 2 yet.** Every tag starts `.github/workflows/release.yml`, which is still the one of version 1: it stops at `npm run rollup`, a script that no longer exists. A person changes the workflow first:
+Every tag starts `.github/workflows/release.yml`. The tag has to name the version in `package.json`, or the workflow stops before it publishes anything.
 
-- Build with `npm run build` and take the Node version from `.nvmrc` (`node-version-file`).
-- Remove the step "Deploy to cdn (current)". Customers' pages load `current`, it has to stay version 1.
-- Publish to npm under a tag of its own (`--tag beta`) or drop the step. Without a tag, npm refuses a prerelease or, in older versions, offers it as `latest`.
-- Mark the GitHub release as a prerelease.
+| Tag | `versions/<tag>/` on the CDN | `current` on the CDN | npm | GitHub |
+|---|---|---|---|---|
+| `v2.0.0-beta.1`, any prerelease | yes | untouched | `beta` | prerelease |
+| `v2.0.0` | yes | **replaced, on the pages of all customers** | `latest` | release |
+
+Do not tag `v2.0.0` before `current` may serve version 2.
 
 Version 2 needs a hermine.ai that has `GET /chat/agent`. The platform goes live first, without it the chat does not open.
 
-Until then `package.json` holds a prerelease of 2.0.0. The widget reports its errors under this version. Raise it without creating a tag:
+`package.json` holds a prerelease of 2.0.0. The widget reports its errors under this version. Raise it without creating a tag:
 
 ```bash
 npm version prerelease --no-git-tag-version
