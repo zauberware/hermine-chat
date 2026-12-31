@@ -159,6 +159,8 @@ export type Server = ReturnType<typeof useMessages>["server"];
 export function useMessages(
   { accountId, agentSlug, target }: WidgetSettings,
   { conversationId, messages: loaded }: IConversation,
+  /** Whether the visitor still agrees to the privacy notice. */
+  isAccepted: () => boolean,
 ) {
   const [messages, setMessages] = useState(() => adopt(loaded, []));
   const [unsent, setUnsent] = useState<UnsentQuestion[]>([]);
@@ -187,6 +189,7 @@ export function useMessages(
 
   /** Resolves to nothing if there was no answer or the conversation is gone. */
   const reload = useCallback(async () => {
+    if (!isAccepted()) return undefined;
     const before = rewrites.current;
     const conversation = await loadConversation(...server).catch(() => null);
     if (conversation === null) return undefined;
@@ -201,7 +204,7 @@ export function useMessages(
       );
     }
     return conversation.messages;
-  }, [server]);
+  }, [server, isAccepted]);
 
   useEffect(
     () =>
@@ -270,6 +273,7 @@ export function useMessages(
     /** The first try may have reached the server. */
     const postAgain = async () => {
       const loaded = await reload();
+      if (!isAccepted()) return undefined;
       if (!loaded) throw new Error("Not known whether the server has the question");
       return savedIdOf(question, loaded) ?? post();
     };

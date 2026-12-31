@@ -83,7 +83,8 @@ If the agent allows public voice calls, visitors can talk to the assistant. The 
 | The visitor opens the chat | The name, the texts, the picture and the privacy notice of the agent are loaded, if they are not there yet. |
 | The visitor agrees to the privacy notice | Only now hermine.ai creates a chat, which holds the IP address of the visitor, and the widget opens a live connection (WebSocket) for the answers. A chat from an earlier visit is loaded instead of creating one. |
 | The visitor closes the chat or withdraws the consent | The live connection ends. The chat stays on hermine.ai until the visitor deletes it or its storage time there is over. |
-| The visitor starts a new conversation | A new chat takes the place of the last one, which the widget then forgets. If the last one has messages, the widget asks first and offers to delete it on hermine.ai. With `privacyActionsEnabled: false` it asks without that offer. |
+| The visitor starts a new conversation | A new chat takes the place of the last one, which the widget then forgets. If the last one has messages, the widget asks first and offers to delete it on hermine.ai. With `privacyActionsEnabled: false` it asks without that offer. If another tab has already started the next chat, the widget goes on with that one. |
+| The visitor deletes the chat | hermine.ai deletes it, and the widget removes its entry. As long as the consent is valid, a new chat is created at once, as after the consent. |
 
 If there is no privacy notice, there is nothing to agree to, and the chat is created when the visitor opens the chat window. hermine.ai sends a default notice for agents without one of their own.
 
@@ -93,9 +94,9 @@ The widget itself sets no cookies. It stores this in the browser of the visitor,
 | --- | --- |
 | `hermine_chat_conversation:<accountId>/<agentSlug>` in `localStorage` | The id of the last chat with this agent and the token that proves it belongs to the visitor. Without them, the visitor could not go on with the chat, download or delete it. |
 | `hermine_chat_consent:<accountId>/<agentSlug>` in `localStorage` | When the visitor has agreed to the privacy notice of this agent, and its text. Removed when the visitor withdraws the consent in the menu below the message field. |
-| `hermine_teaser_dismissed` in `sessionStorage` | That the visitor has closed the teaser, until the tab is closed. |
+| `hermine_teaser_dismissed` in `sessionStorage` | That the visitor has closed the teaser or opened the chat while it was there, until the tab is closed. |
 
-Version 1 keeps its chats under `hermine_conversation_ids` and `hermine_conversation_tokens`, for all agents together. Version 2 goes on with them, and only changes these entries when a visitor deletes such a chat.
+Version 1 keeps its chats under `hermine_conversation_ids` and `hermine_conversation_tokens`, for all agents together. Version 2 goes on with them, and only changes these entries when a visitor deletes such a chat. Until then, the id and the token of a chat from version 1 stay there, also after a new conversation or a withdrawal.
 
 ### Error reporting
 

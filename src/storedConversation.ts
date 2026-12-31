@@ -31,12 +31,12 @@ const ownEntry = (agent: AgentAddress): Partial<StoredConversation> | null => {
 /** Not set for one of version 1 before it was loaded: it can be with another agent. */
 export const ownConversationId = (agent: AgentAddress) => ownEntry(agent)?.id;
 
-/** The conversation with this agent. More than one only from version 1, and maybe with another agent. */
-export const storedConversations = (agent: AgentAddress): { id: string }[] => {
+/** The id of the conversation with this agent. More than one only from version 1, and maybe with another agent. */
+export const storedConversations = (agent: AgentAddress): string[] => {
   const own = ownEntry(agent);
-  if (own) return own.id ? [{ id: own.id }] : [];
+  if (own) return own.id ? [own.id] : [];
   const ids: unknown = readJson(IDS_V1);
-  return Array.isArray(ids) ? ids.map((id) => ({ id })) : [];
+  return Array.isArray(ids) ? ids : [];
 };
 
 /** Takes the place of the last one. */
@@ -49,10 +49,15 @@ export const storeConversation = (
   write(agent, { id, token });
 };
 
+/** For one of version 1. Another tab can have stored a newer one in the meantime. */
+export const adoptConversation = (agent: AgentAddress, id: string) => {
+  if (!ownEntry(agent)) storeConversation(agent, id);
+};
+
 /** Also what version 1 has stored of it. Not before the server has deleted it. */
 export const forgetDeletedConversation = (agent: AgentAddress, id: string) => {
   // Another tab can have started the next one.
-  if (storedConversations(agent).some((stored) => stored.id === id)) write(agent, {});
+  if (storedConversations(agent).includes(id)) write(agent, {});
   usedTokens.delete(id);
   const ids: unknown = readJson(IDS_V1);
   if (Array.isArray(ids) && ids.includes(id)) {

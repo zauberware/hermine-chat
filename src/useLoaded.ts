@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 /** Loads something from the server the first time it is `needed`. Starts no request before. */
 export function useLoaded<T>(
   needed: boolean,
-  load: (fresh: boolean) => Promise<T | undefined>,
+  /** Gets the ids of what must not come again. */
+  load: (left: string[]) => Promise<T | undefined>,
 ) {
   // Stays while a new one is loading.
   const [value, setValue] = useState<T>();
@@ -11,7 +12,7 @@ export function useLoaded<T>(
     "loading",
   );
   /** A new object starts the next try. */
-  const [request, setRequest] = useState({ fresh: false });
+  const [request, setRequest] = useState<{ left: string[] }>({ left: [] });
   /** The answer to any other one comes too late. */
   const newest = useRef(request);
   const started = useRef<object>(undefined);
@@ -19,7 +20,7 @@ export function useLoaded<T>(
   useEffect(() => {
     if (!needed || started.current === request) return;
     started.current = request;
-    load(request.fresh)
+    load(request.left)
       .catch((error: unknown) => {
         // Without its text, which can name the conversation. A wrapper of the
         // page around fetch can reject with anything, also with nothing.
@@ -34,25 +35,25 @@ export function useLoaded<T>(
       });
   }, [needed, request]);
 
-  const next = (fresh: boolean) => {
-    newest.current = { fresh };
+  const next = (left: string[]) => {
+    newest.current = { left };
     setStatus("loading");
     setRequest(newest.current);
   };
-  const start = (fresh: boolean) => {
-    if (status !== "loading") next(fresh);
+  const start = (left: string[]) => {
+    if (status !== "loading") next(left);
   };
 
   return {
     value,
     status,
-    tryAgain: () => start(request.fresh),
+    tryAgain: () => start(request.left),
     /** Loads another one, in place of the one there is. */
-    startNew: () => start(true),
+    startNew: start,
     /** Loads the next one when it is needed. That can be at once. */
     forget: () => {
       setValue(undefined);
-      next(false);
+      next([]);
     },
   };
 }

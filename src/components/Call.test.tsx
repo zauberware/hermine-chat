@@ -262,6 +262,23 @@ it("says that a new conversation ends the call, and hangs up before the chat is 
   expect(await screen.findByText("Ihr Chat wurde endgültig gelöscht.")).toBeTruthy();
 });
 
+it("hangs up before the chat is deleted from the menu, and says so", async () => {
+  await dial();
+  await Peer.last.becomes("connected");
+  await click("Datenschutz");
+  await click("Chat endgültig löschen");
+  expect(screen.getByRole("alertdialog").textContent).toContain("Sprachanruf");
+  let hungUp: boolean | undefined;
+  const answer = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (url, init) => {
+    if (init?.method !== "DELETE") return answer(url, init);
+    hungUp = Peer.last.close.mock.calls.length > 0;
+    return Response.json({ status: "deleted" });
+  });
+  await click("Endgültig löschen");
+  expect(hungUp).toBe(true);
+});
+
 it("ends the call when another tab withdraws the consent, and goes on with the messages", async () => {
   await dial();
   act(() => {

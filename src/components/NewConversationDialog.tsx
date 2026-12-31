@@ -34,7 +34,7 @@ export const NewConversationDialog = ({
     onClose={onClose}
   >
     <div lang={language()} className="space-y-2">
-      {endsCall && <p>{t("newEndsCall")}</p>}
+      {endsCall && <p>{t("endsCall")}</p>}
       <p>{t(onDelete ? "newText" : "newTextStays")}</p>
     </div>
   </RequestDialog>

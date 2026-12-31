@@ -74,6 +74,7 @@ export const show = (
         messages: server.saved,
         ...conversation,
       }}
+      isAccepted={() => true}
       starting={false}
       onStarted={() => {}}
       onSend={() => {}}

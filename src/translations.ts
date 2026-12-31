@@ -69,6 +69,7 @@ const de = {
     "Diktieren ist zurzeit nicht möglich. Bitte schreiben Sie Ihre Nachricht.",
   dismissTeaser: "Hinweis ausblenden",
   download: "Herunterladen",
+  endsCall: "Ihr laufender Sprachanruf wird dabei beendet.",
   examples: "Beispielfragen",
   exitFullScreen: "Vollbild beenden",
   export: "Meine Daten herunterladen",
@@ -99,7 +100,6 @@ const de = {
   microphoneWaiting: "Bitte erlauben Sie Ihrem Browser den Zugriff auf das Mikrofon.",
   newConversation: "Neue Unterhaltung",
   newDelete: "Löschen und neu beginnen",
-  newEndsCall: "Ihr laufender Sprachanruf wird dabei beendet.",
   newKeep: "Ohne Löschen neu beginnen",
   newStart: "Neu beginnen",
   newText:
@@ -227,6 +227,7 @@ const en: typeof de = {
     "Dictation is not possible at the moment. Please type your message.",
   dismissTeaser: "Hide this message",
   download: "Download",
+  endsCall: "This ends your current voice call.",
   examples: "Example questions",
   exitFullScreen: "Exit full screen",
   export: "Download my data",
@@ -253,7 +254,6 @@ const en: typeof de = {
   microphoneWaiting: "Please allow your browser to use the microphone.",
   newConversation: "New conversation",
   newDelete: "Delete and start new",
-  newEndsCall: "This ends your current voice call.",
   newKeep: "Start new without deleting",
   newStart: "Start new",
   newText:

@@ -471,9 +471,11 @@ it("starts a new conversation and stays open", async () => {
   expect(chat()!.textContent).toContain("Bürgerservice");
 
   await vi.waitFor(() =>
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      "https://hermine.example/c/account/agent/new",
-      "https://hermine.example/chat/conversations/2",
+    expect(requested()).toEqual([
+      // Another tab can have used it.
+      "/chat/conversations/1",
+      "/c/account/agent/new",
+      "/chat/conversations/2",
     ]),
   );
   expect(storedId()).toBe("2");
@@ -589,13 +591,178 @@ it("asks also when the last conversation could not be loaded", async () => {
   expect(storedId()).toBe("7");
 });
 
+/** Both tabs show conversation 7. Answers for this one, and what the other tab does. */
+const openTwoTabs = async (saved: Record<string, unknown[]>) => {
+  localStorage.setItem(CONVERSATION, '{"id":"7","token":"token"}');
+  const works = async (url: string) => {
+    const id = url.split("/conversations/")[1];
+    if (!id) return answer("9")(url);
+    return id === "9" || saved[id]
+      ? Response.json({ messages: saved[id] ?? [] })
+      : new Response(null, { status: 404 });
+  };
+  fetchMock.mockImplementation(works);
+  await openLoaded();
+  await screen.findByRole("textbox");
+  fetchMock.mockClear();
+  return works;
+};
+const usedBy = (result: string) => [
+  { id: "q", message_type: "user", result, is_finished: true },
+];
+const created = () => requested().filter((path) => path.endsWith("/new"));
+
+it("goes on with the conversation another tab has started after it deleted this one", async () => {
+  const saved: Record<string, unknown[]> = { 7: [] };
+  await openTwoTabs(saved);
+  delete saved["7"];
+  saved["8"] = usedBy("Aus Tab 2");
+  localStorage.setItem(CONVERSATION, '{"id":"8","token":"token"}');
+  click("Neue Unterhaltung");
+  expect(await screen.findByText("Aus Tab 2")).toBeTruthy();
+  expect(storedId()).toBe("8");
+  expect(created()).toEqual([]);
+});
+
+it("asks when another tab has used the conversation that is empty here", async () => {
+  const saved: Record<string, unknown[]> = { 7: [] };
+  await openTwoTabs(saved);
+  saved["7"] = usedBy("Aus Tab 2");
+  click("Neue Unterhaltung");
+  await vi.waitFor(() => expect(question()).toBeTruthy());
+  expect(created()).toEqual([]);
+});
+
+it("asks when nobody can say whether the conversation is empty", async () => {
+  await openTwoTabs({ 7: [] });
+  fetchMock.mockImplementation(() => Promise.reject(new TypeError("Failed to fetch")));
+  click("Neue Unterhaltung");
+  await vi.waitFor(() => expect(question()).toBeTruthy());
+  expect(storedId()).toBe("7");
+});
+
+it("neither asks nor starts anything when the chat is closed in the meantime", async () => {
+  await openTwoTabs({ 7: [] });
+  let used = () => {};
+  fetchMock.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        used = () => resolve(Response.json({ messages: usedBy("Aus Tab 2") }));
+      }),
+  );
+  click("Neue Unterhaltung");
+  click("Chat schließen");
+  await act(async () => used());
+  click("Chat");
+  expect(question()).toBeNull();
+  expect(created()).toEqual([]);
+});
+
+it("leaves this conversation for the newer one of another tab, not both", async () => {
+  await openTwoTabs({ 7: usedBy("Aus Tab 1"), 8: usedBy("Aus Tab 2") });
+  localStorage.setItem(CONVERSATION, '{"id":"8","token":"token"}');
+  click("Neue Unterhaltung");
+  click("Ohne Löschen neu beginnen");
+  expect(await screen.findByText("Aus Tab 2")).toBeTruthy();
+  expect(storedId()).toBe("8");
+  expect(created()).toEqual([]);
+});
+
+it("creates only one conversation when its first loading fails", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const works = await openTwoTabs({ 7: [] });
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/9") ? new Response(null, { status: 500 }) : works(url),
+  );
+  click("Neue Unterhaltung");
+  await screen.findByText(/konnte nicht geladen werden/);
+  fetchMock.mockImplementation(works);
+  click("Erneut versuchen");
+  await screen.findByRole("textbox");
+  expect(created()).toHaveLength(1);
+  expect(storedId()).toBe("9");
+});
+
+it.each([
+  [
+    "withdrawn in another tab",
+    undefined,
+    () => fireEvent(window, new StorageEvent("storage", { key: CONSENT, newValue: null })),
+  ],
+  [
+    "over with the next opening",
+    0,
+    () => {
+      click("Chat schließen");
+      click("Chat");
+    },
+  ],
+])("creates none when the consent is %s before the last one turns out to be gone", async (_, privacyDisclaimerTtlHours, end) => {
+  localStorage.setItem(CONVERSATION, '{"id":"7","token":"token"}');
+  let turnsOutGone = () => {};
+  fetchMock.mockImplementation((url: string) =>
+    url.endsWith("/7")
+      ? new Promise((resolve) => {
+          turnsOutGone = () => resolve(new Response(null, { status: 404 }));
+        })
+      : answer("8")(url),
+  );
+  await openLoaded({ privacyDisclaimerTtlHours });
+  if (privacyDisclaimerTtlHours === 0) click("Akzeptieren und loslegen");
+  await vi.waitFor(() => expect(requested()).toContain("/chat/conversations/7"));
+  end();
+  await act(async () => turnsOutGone());
+  expect(created()).toEqual([]);
+
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/7") ? new Response(null, { status: 404 }) : answer("8")(url),
+  );
+  click("Akzeptieren und loslegen");
+  await screen.findByRole("textbox");
+  expect(created()).toHaveLength(1);
+});
+
+it("does not send a question again when the consent is withdrawn before", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const works = await openTwoTabs({ 7: [] });
+  const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
+  fetchMock.mockImplementation(async (url: string, init: RequestInit) =>
+    init.method === "POST" ? new Response(null, { status: 500 }) : works(url),
+  );
+  const field = screen.getByRole("textbox");
+  fireEvent.change(field, { target: { value: "Wo ist das Amt?" } });
+  fireEvent.keyDown(field, { key: "Enter" });
+  const again = await screen.findByRole("button", { name: "Erneut versuchen" });
+  expect(posts()).toHaveLength(1);
+
+  let loaded = () => {};
+  fetchMock.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        loaded = () => resolve(Response.json({ messages: [] }));
+      }),
+  );
+  fireEvent.click(again);
+  fireEvent(window, new StorageEvent("storage", { key: CONSENT, newValue: null }));
+  fetchMock.mockClear();
+  await act(async () => loaded());
+  expect(requested()).toEqual([]);
+
+  // Nothing is lost.
+  fetchMock.mockImplementation(works);
+  await act(async () => click("Akzeptieren und loslegen"));
+  expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeTruthy();
+});
+
 it("keeps the last conversation until there is a new one", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   localStorage.setItem(CONVERSATION, '{"id":"7","token":"token"}');
   await openLoaded();
   await vi.waitFor(() => expect(screen.queryByText(/geladen/)).toBeNull());
   // As a wrapper of the page around fetch can do.
-  fetchMock.mockImplementation(() => Promise.reject());
+  fetchMock.mockImplementation((url: string) =>
+    url.endsWith("/new") ? Promise.reject() : answer("7")(url),
+  );
   click("Neue Unterhaltung");
   await screen.findByText(/konnte nicht geladen werden/);
   expect(storedId()).toBe("7");
@@ -807,6 +974,14 @@ it("shows the privacy notice again on request", async () => {
   expect(document.activeElement?.textContent).toBe("Datenschutz");
 });
 
+it("does not open the notice again by itself after another consent", async () => {
+  await openMenu();
+  click("Datenschutzhinweis anzeigen");
+  fireEvent(window, new StorageEvent("storage", { key: CONSENT, newValue: null }));
+  await act(async () => click("Akzeptieren und loslegen"));
+  expect(screen.queryByRole("dialog", { name: "Datenschutzhinweis" })).toBeNull();
+});
+
 it("offers the notice only where it is not on the screen, the actions unless the page hides them", async () => {
   const notice = ["Datenschutzhinweis anzeigen", "Zustimmung widerrufen"];
   const actions = [
@@ -989,6 +1164,7 @@ it.each([
   // Only this once.
   fetchMock.mockImplementation(answer("3"));
   click("Neue Unterhaltung");
+  await vi.waitFor(() => expect(storedId()).toBe("3"));
   await screen.findByText("Wann ist offen?");
   expect(field().value).toBe("");
 });
