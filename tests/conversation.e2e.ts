@@ -6,6 +6,7 @@ import {
   customerPolicy,
   HERMINE,
   launcher,
+  openAndAccept,
   openCustomerPage,
 } from "./customerPage";
 
@@ -21,12 +22,21 @@ async function startHermine(page: Page) {
   let listens = () => {};
 
   /** `result` is the whole text so far. */
-  const write = async (result: string, is_finished = false) => {
+  const write = async (
+    result: string,
+    is_finished = false,
+    has_errors = false,
+  ) => {
     await question;
-    const answer = Object.assign(messages.at(-1)!, { result, is_finished });
+    const answer = Object.assign(messages.at(-1)!, {
+      result,
+      is_finished,
+      has_errors,
+    });
     cable.send(JSON.stringify({ identifier, message: answer }));
   };
   const finish = (result: string) => write(result, true);
+  const fail = () => write("Timeout", true, true);
 
   await page.route(`${HERMINE}/chat/conversations/1`, (route) =>
     route.fulfill({ json: { ...conversation, messages }, headers: cors }),
@@ -46,6 +56,15 @@ async function startHermine(page: Page) {
     await finish("Das Rathaus hat\n\n---\n*Abgebrochen*");
     return route.fulfill({ json: { status: "ok" }, headers: cors });
   });
+  await page.route(`${HERMINE}/chat/conversations/a1/rerun`, (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    Object.assign(messages.at(-1)!, {
+      result: "...",
+      is_finished: false,
+      has_errors: false,
+    });
+    return route.fulfill({ json: { status: "ok" }, headers: cors });
+  });
   await page.routeWebSocket(`${HERMINE.replace("http", "ws")}/cable`, (ws) => {
     cable = ws;
     ws.onMessage((data) => {
@@ -57,7 +76,7 @@ async function startHermine(page: Page) {
   });
   /** What is written before is lost. */
   const listener = () => new Promise<void>((resolve) => (listens = resolve));
-  return { write, finish, listener };
+  return { write, finish, fail, listener };
 }
 
 test.use({ locale: "de-DE" });
@@ -69,7 +88,7 @@ for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 700 });
     const hermine = await startHermine(page);
     await openCustomerPage(page, { policy: customerPolicy });
-    await launcher(page).click();
+    await openAndAccept(page);
     await expect(chat(page)).toContainText("erstellt eine KI");
 
     await chat(page).getByRole("textbox").fill(QUESTION);
@@ -112,7 +131,7 @@ for (const width of [1280, 375]) {
 test("stops an answer and keeps what is written", async ({ page }) => {
   const hermine = await startHermine(page);
   await openCustomerPage(page);
-  await launcher(page).click();
+  await openAndAccept(page);
   await chat(page).getByRole("button", { name: QUESTION }).click();
   await hermine.write("Das Rathaus hat");
   await expect(chat(page).getByText("Das Rathaus hat")).toBeVisible();
@@ -121,4 +140,29 @@ test("stops an answer and keeps what is written", async ({ page }) => {
   await expect(chat(page).getByText("Abgebrochen")).toBeVisible();
   await expect(chat(page).getByText("Das Rathaus hat")).toBeVisible();
   await expect(chat(page).getByRole("button", { name: "Senden" })).toBeVisible();
+});
+
+test("tries a failed answer again and creates a new one, with the keyboard", async ({
+  page,
+}) => {
+  const hermine = await startHermine(page);
+  await openCustomerPage(page, { policy: customerPolicy });
+  await openAndAccept(page);
+  await chat(page).getByRole("button", { name: QUESTION }).click();
+  await hermine.fail();
+  await expect(chat(page).getByText(/nicht erstellt werden/)).toBeVisible();
+  const again = async (name: string) => {
+    const started = page.waitForResponse("**/rerun");
+    await chat(page).getByRole("button", { name }).press("Enter");
+    await started;
+  };
+  await again("Erneut versuchen");
+  await expect(chat(page).getByText("Antwort wird erstellt …")).toBeVisible();
+  await hermine.finish("Ab 8 Uhr.");
+  await expect(chat(page).getByText("Ab 8 Uhr.")).toBeVisible();
+
+  await again("Antwort neu erzeugen");
+  await expect(chat(page).getByText("Ab 8 Uhr.")).toBeHidden();
+  await hermine.finish("Um 8.");
+  await expect(chat(page).getByText("Um 8.")).toBeVisible();
 });

@@ -1,6 +1,7 @@
 import { language } from "../translations";
 import { createFetchConfig } from "../utils";
 import { captureMessage, reported } from "../utils/errorReporting";
+import { storage } from "../utils/storage";
 
 export interface ITheme {
   ai_icon?: string;
@@ -27,12 +28,16 @@ export interface IMessage {
   result: string;
   is_finished: boolean;
   has_errors: boolean;
+  /** Why the answer failed, if there is something to tell. A limit is no matter of minutes. */
+  error_reason?: "limit" | "busy" | null;
 }
 
 export interface IConversation {
   messages: IMessage[];
   prompts: (string | null)[];
   conversationId: string;
+  /** Markdown, the server has a default for agents without one. */
+  privacyDisclaimer: string;
   inputPlaceholderDe?: string;
   inputPlaceholderEn?: string;
   imageUrl?: string | null;
@@ -44,8 +49,20 @@ export interface IConversation {
 
 const DEFAULT_BASE_URL = "https://hermine.ai";
 
-const request = (url: string, init?: RequestInit) =>
-  reported(fetch(url, init));
+/** Somebody at this internet address asks too often. */
+export class TooManyRequests extends Error {}
+
+/** A spending or request limit refuses the next answer. */
+export class LimitReached extends Error {}
+
+/** Throws while the server cannot or may not do its work. Any other answer is for the caller. */
+const request = async (url: string, init?: RequestInit) => {
+  const response = await reported(fetch(url, init));
+  if (response.status === 429) throw new TooManyRequests();
+  if (response.status === 402) throw new LimitReached();
+  if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
+  return response;
+};
 
 const readJson = (response: Response) =>
   reported(response.json(), "Could not read the response as JSON");
@@ -55,26 +72,6 @@ const CONVERSATION_KEY = "hermine_conversation_ids";
 // issued by the backend and authorizes export (Art. 15) and deletion
 // (Art. 17) of the visitor's own conversation.
 const TOKEN_KEY = "hermine_conversation_tokens";
-
-const memory = new Map<string, string>();
-/** Browsers can refuse the storage or a write. Then the chat lasts as long as the page. */
-const storage = {
-  getItem: (key: string) => {
-    try {
-      return memory.get(key) ?? localStorage.getItem(key);
-    } catch (e) {
-      return null;
-    }
-  },
-  setItem: (key: string, value: string) => {
-    try {
-      localStorage.setItem(key, value);
-      memory.delete(key);
-    } catch (e) {
-      memory.set(key, value);
-    }
-  },
-};
 
 const readConversationIds = (): string[] => {
   try {
@@ -100,14 +97,22 @@ export const storeOwnershipToken = (conversationId: string, token?: string) => {
   storage.setItem(TOKEN_KEY, JSON.stringify(tokens));
 };
 
-export const getOwnershipToken = (conversationId?: string): string | undefined =>
-  conversationId ? readTokenMap()[conversationId] : undefined;
+// Another tab can remove the token of a conversation that is still open here.
+const usedTokens = new Map<string, string>();
+
+export const getOwnershipToken = (conversationId?: string): string | undefined => {
+  if (!conversationId) return undefined;
+  const token = readTokenMap()[conversationId] ?? usedTokens.get(conversationId);
+  if (token) usedTokens.set(conversationId, token);
+  return token;
+};
 
 // Remove one conversation (and its token) from local storage, e.g. after the
 // visitor permanently deleted it on the server.
 export const removeLocalConversation = (conversationId: string) => {
   const ids = readConversationIds().filter((id) => id !== conversationId);
   storage.setItem(CONVERSATION_KEY, JSON.stringify(ids));
+  usedTokens.delete(conversationId);
   const tokens = readTokenMap();
   delete tokens[conversationId];
   storage.setItem(TOKEN_KEY, JSON.stringify(tokens));
@@ -186,36 +191,51 @@ export const sendMessage = async (
   return (await readJson(response)).id;
 };
 
-/** Ends the answer that is being written. What there is of it stays. */
-export const stopAnswer = async (
+/** Resolves to false if the server refused it. */
+const post = async (
+  url: string,
+  refused: string,
   conversationId: string,
-  baseUrl: string,
   fetchConfig: RequestInit
 ): Promise<boolean> => {
-  // The language of the note that the server adds to the answer.
-  const url = `${baseUrl}/chat/conversations/${conversationId}/stop?locale=${language()}`;
   const response = await request(url, {
     ...withConversationToken(fetchConfig, conversationId),
     method: "POST",
   });
   if (!response.ok) {
-    console.error(`HermineChat: the answer was not stopped (HTTP ${response.status}).`);
+    console.error(`HermineChat: ${refused} (HTTP ${response.status}).`);
   }
   return response.ok;
 };
 
-export const retry = async (
-  messageId: any,
-  baseUrl: string = DEFAULT_BASE_URL,
-  fetchConfig: RequestInit,
-  conversationId?: string
-) => {
-  const url = `${baseUrl}/chat/conversations/${messageId}/rerun`;
-  const response = await request(url, {
-    ...withConversationToken(fetchConfig, conversationId),
-  });
-  return response.text;
-};
+/** Ends the answer that is being written. What there is of it stays. */
+export const stopAnswer = (
+  conversationId: string,
+  baseUrl: string,
+  fetchConfig: RequestInit
+) =>
+  post(
+    // The language of the note that the server adds to the answer.
+    `${baseUrl}/chat/conversations/${conversationId}/stop?locale=${language()}`,
+    "the answer was not stopped",
+    conversationId,
+    fetchConfig
+  );
+
+/** Lets the server write an answer again, in place of the one there is. */
+export const regenerateAnswer = (
+  messageId: string,
+  conversationId: string,
+  baseUrl: string,
+  fetchConfig: RequestInit
+) =>
+  post(
+    // Here the server wants the id of the message.
+    `${baseUrl}/chat/conversations/${messageId}/rerun`,
+    "the answer was not started again",
+    conversationId,
+    fetchConfig
+  );
 
 const getHeaders = (headers: any) => {
   let headerObj: any = {};
@@ -363,15 +383,16 @@ const withOwnershipToken = (
 
 // GDPR Art. 15: download the visitor's own conversation data as JSON.
 // Requires the ownership token stored for this conversation.
+// "gone": the server does not know it, or its agent is no longer public.
 export const exportConversation = async (
   conversationId: string,
   baseUrl: string = DEFAULT_BASE_URL,
   fetchConfig: RequestInit = {}
-): Promise<boolean> => {
+): Promise<"exported" | "gone" | undefined> => {
   const token = getOwnershipToken(conversationId);
   if (!token) {
     console.error("HermineChat: no ownership token stored for this conversation.");
-    return false;
+    return undefined;
   }
 
   const response = await request(
@@ -383,9 +404,11 @@ export const exportConversation = async (
     }
   );
 
+  if (response.status === 404) return "gone";
+
   if (!response.ok) {
     console.error(`HermineChat: data export failed (HTTP ${response.status}).`);
-    return false;
+    return undefined;
   }
 
   const blob = await reported(response.blob());
@@ -397,7 +420,7 @@ export const exportConversation = async (
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
-  return true;
+  return "exported";
 };
 
 // GDPR Art. 17: permanently delete the visitor's own conversation on the
@@ -406,24 +429,18 @@ export const deleteConversationRemote = async (
   conversationId: string,
   baseUrl: string = DEFAULT_BASE_URL,
   fetchConfig: RequestInit = {}
-): Promise<boolean> => {
-  const token = getOwnershipToken(conversationId);
-  if (!token) {
-    console.error("HermineChat: no ownership token stored for this conversation.");
-    return false;
-  }
-
+): Promise<"deleted" | "gone" | undefined> => {
   const response = await request(`${baseUrl}/chat/conversations/${conversationId}`, {
-    ...fetchConfig,
+    ...withConversationToken(fetchConfig, conversationId),
     method: "DELETE",
-    headers: withOwnershipToken(fetchConfig.headers, token),
   });
+  if (response.status === 404) return "gone";
 
   if (!response.ok) {
     console.error(`HermineChat: conversation deletion failed (HTTP ${response.status}).`);
-    return false;
+    return undefined;
   }
 
   removeLocalConversation(conversationId);
-  return true;
+  return "deleted";
 };

@@ -47,6 +47,7 @@ const requests = (method: string) =>
 const show = (
   conversation: Partial<IConversation> = {},
   settings: Partial<ISettings> = {},
+  accepted = true,
 ) =>
   render(
     <Chat
@@ -62,11 +63,16 @@ const show = (
         conversationId: "1",
         messages: saved,
         prompts: ["Wann ist offen?", "", null],
+        privacyDisclaimer: "Hinweis",
         ...conversation,
       }}
+      accepted={accepted}
+      onAccept={() => {}}
+      onSend={() => {}}
     />,
   );
 
+const status = (code: number) => new Response(null, { status: code });
 const field = () => screen.getByRole<HTMLTextAreaElement>("textbox");
 const button = (name: string) => screen.getByRole("button", { name });
 const ask = (text = "Wann ist offen?") => {
@@ -287,7 +293,7 @@ it("says when the answer cannot be stopped, and lets the visitor try again", asy
   vi.spyOn(console, "error").mockImplementation(() => {});
   show();
   await askAndWait();
-  respond = () => new Response(null, { status: 502 });
+  respond = () => status(502);
   fireEvent.click(button("Antwort anhalten"));
   await screen.findByText("Die Antwort konnte nicht angehalten werden.");
   expect(button("Antwort anhalten").getAttribute("aria-disabled")).toBe(
@@ -299,25 +305,170 @@ it("says when the answer cannot be stopped, and lets the visitor try again", asy
 });
 
 it.each([
-  ["refuses it", () => new Response(null, { status: 422 })],
-  ["cannot be reached", () => Promise.reject(new TypeError("Failed"))],
-])("gives a message back that the server %s", async (_, failure) => {
+  ["refuses it", () => status(422), /konnte nicht gesendet werden/],
+  ["does not take for now", () => status(429), /zu viele Anfragen/],
+  ["is too broken for", () => status(503), /nicht erreichbar/],
+  [
+    "is not there for",
+    () => Promise.reject(new TypeError("Failed")),
+    /nicht erreichbar/,
+  ],
+])("gives a message back that the server %s", async (_, failure, text) => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   respond = failure;
   show();
   ask();
-  await screen.findByText(/konnte nicht gesendet werden/);
+  await screen.findByText(text);
   expect(field().value).toBe("Wann ist offen?");
   expect(screen.queryByText("Antwort wird erstellt …")).toBeNull();
 });
 
-it("says that an answer failed, not with the text of the server", async () => {
+it.each([
+  [undefined, /konnte nicht erstellt werden/, 1],
+  ["busy", /sehr viele Fragen/, 1],
+  // Trying again does not help before the limit is lifted.
+  ["limit", /keine weiteren Fragen/, 0],
+] as const)(
+  "says that an answer failed, not with the text of the server, reason: %s",
+  async (error_reason, text, retries) => {
+    show();
+    await askAndWait();
+    await receive({
+      result: "Timeout",
+      is_finished: true,
+      has_errors: true,
+      error_reason,
+    });
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.queryByText("Timeout")).toBeNull();
+    expect(screen.queryAllByText("Erneut versuchen")).toHaveLength(retries);
+    expect(button("Senden")).toBeTruthy();
+  },
+);
+
+const failed = message({ id: "a1", result: "Timeout", has_errors: true });
+
+it("starts a failed answer again and shows the new one", async () => {
+  saved = [message({}), question, failed];
   show();
-  await askAndWait();
-  await receive({ result: "Timeout", is_finished: true, has_errors: true });
+  respond = () => {
+    saved = [message({}), question, unwritten];
+    return Response.json({ status: "ok" });
+  };
+  fireEvent.click(button("Erneut versuchen"));
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(screen.queryByText(/konnte nicht erstellt werden/)).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("log"));
+  await act(async () => {});
+  const [[url, { headers }], ...more] = requests("POST");
+  expect(url).toBe("https://hermine.example/chat/conversations/a1/rerun");
+  expect((headers as Headers).get("X-Conversation-Token")).toBe("token");
+  expect(more).toHaveLength(0);
+
+  await receive({ result: "Ab 8 Uhr.", is_finished: true, has_errors: false });
+  expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
+});
+
+it("lets an answer that ended without a text be tried again", () => {
+  saved = [message({}), question, message({ id: "a1", result: "" })];
+  show();
   expect(screen.getByText(/konnte nicht erstellt werden/)).toBeTruthy();
-  expect(screen.queryByText("Timeout")).toBeNull();
-  expect(button("Senden")).toBeTruthy();
+  expect(button("Erneut versuchen")).toBeTruthy();
+});
+
+it("does not go back to the last answer that is loaded once more in between", async () => {
+  saved = [message({}), question, failed];
+  show();
+  let start = (_: Response) => {};
+  respond = () => new Promise<Response>((resolve) => (start = resolve));
+  fireEvent.click(button("Erneut versuchen"));
+  await act(async () => channel().connected());
+  await act(async () => start(Response.json({ status: "ok" })));
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+});
+
+it("keeps a new answer that is faster than the reply to the request", async () => {
+  saved = [message({}), question, failed];
+  show();
+  let start = (_: Response) => {};
+  respond = () => new Promise<Response>((resolve) => (start = resolve));
+  fireEvent.click(button("Erneut versuchen"));
+  // It fails for the same reason, with the same text.
+  await receive({ ...failed });
+  await act(async () => start(Response.json({ status: "ok" })));
+  expect(button("Erneut versuchen")).toBeTruthy();
+});
+
+it("stops a new answer only when the server has the request for it", async () => {
+  saved = [message({}), question, failed];
+  show();
+  const paths: string[] = [];
+  let start = (_: Response) => {};
+  respond = (path) => {
+    paths.push(path);
+    return paths.length === 1
+      ? new Promise<Response>((resolve) => (start = resolve))
+      : Response.json({ status: "ok" });
+  };
+  fireEvent.click(button("Erneut versuchen"));
+  await vi.waitFor(() => expect(paths).toHaveLength(1));
+  fireEvent.click(button("Antwort anhalten"));
+  await act(async () => {});
+  expect(paths).toHaveLength(1);
+  start(Response.json({ status: "ok" }));
+  await vi.waitFor(() => expect(paths[1]).toMatch(/\/1\/stop/));
+});
+
+it("creates only the last answer again, and none without a question or a consent", async () => {
+  const again = "Antwort neu erzeugen";
+  const { unmount } = show();
+  expect(screen.queryByRole("button", { name: again })).toBeNull();
+  unmount();
+
+  const first = message({ id: "a0", result: "Ab 7 Uhr." });
+  const last = message({ id: "a1", result: "Ab 8 Uhr." });
+  saved = [message({}), { ...question, id: "q0" }, first, question, last];
+  const withoutConsent = show({}, {}, false);
+  expect(screen.queryByRole("button", { name: again })).toBeNull();
+  withoutConsent.unmount();
+  show();
+  fireEvent.click(button(again));
+  expect(screen.queryByText("Ab 8 Uhr.")).toBeNull();
+  // Shorter than the last one.
+  await receive({ result: "Um 8." });
+  expect(screen.getByText("Um 8.")).toBeTruthy();
+  expect(screen.getByText("Ab 7 Uhr.")).toBeTruthy();
+});
+
+it("keeps the answer when it cannot be created again", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const last = message({ id: "a1", result: "Ab 8 Uhr." });
+  saved = [message({}), question, last];
+  show();
+  respond = () => status(404);
+  fireEvent.click(button("Antwort neu erzeugen"));
+  await screen.findByText(/konnte nicht neu erzeugt werden/);
+  expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
+
+  // The server asks for the limit before it empties the answer.
+  respond = () => status(402);
+  fireEvent.click(button("Antwort neu erzeugen"));
+  await screen.findByText(/keine weiteren Fragen/);
+  expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
+
+  // Nothing at all gets through.
+  respond = load = () => Promise.reject(new TypeError("Failed"));
+  fireEvent.click(button("Antwort neu erzeugen"));
+  await screen.findByText(/nicht erreichbar/);
+  expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
+
+  // Only the answer to the request was lost.
+  load = () =>
+    Response.json({ messages: [message({}), question, unwritten], prompts: [] });
+  fireEvent.click(button("Antwort neu erzeugen"));
+  await act(async () => {});
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(screen.queryByText(/nicht erreichbar/)).toBeNull();
 });
 
 it("goes on with an answer that was running when the page was loaded", async () => {

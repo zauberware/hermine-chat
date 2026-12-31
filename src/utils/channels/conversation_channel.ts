@@ -1,3 +1,4 @@
+import type { IMessage } from "../../api";
 import consumer from "../consumer";
 
 /** What the server sends while it writes an answer. `result` is the whole text so far. */
@@ -7,6 +8,7 @@ export type AnswerEvent = {
   is_finished: boolean;
   /** Only when the server has saved the answer. */
   has_errors?: boolean;
+  error_reason?: IMessage["error_reason"];
 };
 
 /** Listens to a conversation until the returned function is called. */

@@ -39,14 +39,15 @@ Latin only, letters such as ł come from the system font.
 
 ## Menus, tooltips and dialogs
 
-- Radix' menu and tooltip work when their portals get a container inside
-  `.widget-root`. Without one they land in the page, without styles. Use
-  `modal={false}` for menus.
-- Use the browser's own `<dialog>` for confirmations. Radix' modal dialog locks
-  the scrolling of the page, hides it from screen readers and adds a `<style>`
-  that a strict policy refuses.
-- A dialog opened from a menu item loses the focus when it closes, because the
-  item is gone by then. The caller has to give it back.
+- `src/components/Dialog.tsx` is the browser's own `<dialog>`. Radix' modal dialog
+  locks the scrolling of the page, hides it from screen readers and adds a
+  `<style>` that a strict policy refuses.
+- The browser gives the focus back to what had it before the dialog. A menu item
+  is gone by then, so focus the button of the menu first, as
+  `src/components/PrivacyMenu.tsx` does.
+- That menu is a button with a list of buttons, without a package. Radix' menu
+  would add about 110 KB (39 KB with gzip). It works too, as its tooltip does, when
+  the portal gets a container inside `.widget-root` and `modal={false}` is set.
 
 ## Tests
 

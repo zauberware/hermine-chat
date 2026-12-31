@@ -7,6 +7,7 @@ import {
   hostileCss,
   IMAGE,
   launcher,
+  openAndAccept,
   openCustomerPage,
   openRealPage,
   PAGE,
@@ -37,13 +38,6 @@ const settle = (page: Page) =>
         root.getAnimations({ subtree: true }).map(({ finished }) => finished),
       ),
     );
-
-/** Opens the chat and waits for its field. */
-const openWithField = async (page: Page) => {
-  // Not with the pointer, a real page can cover the button with a cookie banner.
-  await launcher(page).evaluate((button: HTMLElement) => button.click());
-  await expect(chat(page).getByRole("textbox")).toBeVisible();
-};
 
 /** Collects what the content security policy refuses, call it before the page opens. */
 const watchViolations = async (page: Page) => {
@@ -131,7 +125,7 @@ test("looks the same on a hostile page as without a shadow root", async ({
     policy: customerPolicy,
     settings: { location: "center" },
   });
-  await openWithField(page);
+  await openAndAccept(page);
   await expect(chat(page).locator("img")).toBeVisible();
   await expectUntouchedLooks(page, { focus: true });
 });
@@ -148,7 +142,7 @@ for (const [name, policy] of [
     const violations = await watchViolations(page);
     const requests = await openCustomerPage(page, { policy });
     await expect(launcher(page)).toHaveAccessibleName("Chat");
-    await openWithField(page);
+    await openAndAccept(page);
 
     await expectFontsAndImage(page);
     expect(violations).toEqual([]);
@@ -186,7 +180,7 @@ test.describe("on a real page", () => {
 
     const violations = await watchViolations(page);
     await openRealPage(page, address!);
-    await openWithField(page);
+    await openAndAccept(page);
 
     await expectFontsAndImage(page);
     expect(violations.filter((it) => !ownViolations.includes(it))).toEqual([]);

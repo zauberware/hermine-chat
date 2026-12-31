@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import {
   afterEach,
   beforeEach,
@@ -19,11 +25,16 @@ vi.mock("../utils/channels/conversation_channel", () => ({
 const IMAGE = "https://hermine.example/agent.png";
 const LOADED = {
   messages: [],
-  prompts: [],
+  prompts: ["Wann ist offen?"],
   imageUrl: IMAGE,
   agentName: "Bürgerservice",
   subtitle: "Fragen zum Rathaus",
+  privacyDisclaimer:
+    "Es antwortet eine **KI**. [Mehr dazu](/datenschutz)",
 };
+/** The same key as in version 1, so that a consent from there still holds. */
+const CONSENT = "hermine_chat_privacy_accepted";
+const HOUR = 60 * 60 * 1000;
 
 const answer = (id: string) => async (url: string) =>
   Response.json(
@@ -62,9 +73,21 @@ const openLoaded = async (settings?: Partial<ISettings>) => {
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  localStorage.setItem(CONSENT, String(Date.now()));
   vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
   fetchMock = vi.fn(answer("1"));
   vi.stubGlobal("fetch", fetchMock);
+  // A mouse.
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+});
+// jsdom knows the element, but not how to open it.
+Object.assign(HTMLDialogElement.prototype, {
+  showModal(this: HTMLDialogElement) {
+    this.open = true;
+  },
+  close(this: HTMLDialogElement) {
+    this.open = false;
+  },
 });
 afterEach(() => {
   cleanup();
@@ -155,6 +178,54 @@ it("keeps what the visitor has written while the chat is closed", async () => {
   expect(screen.getByDisplayValue("Wann haben Sie")).toBeTruthy();
 });
 
+it("asks for the consent before the first question, once", async () => {
+  localStorage.removeItem(CONSENT);
+  await openLoaded();
+  const link = await screen.findByRole("link", { name: "Mehr dazu" });
+  expect(link.getAttribute("target")).toBe("_blank");
+  // The one of the page, not of hermine.ai.
+  expect(link.getAttribute("href")).toBe("/datenschutz");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Wann ist offen?" })).toBeNull();
+
+  click("Akzeptieren und loslegen");
+  expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  expect(screen.getByRole("button", { name: "Wann ist offen?" })).toBeTruthy();
+  expect(screen.queryByText("Mehr dazu")).toBeNull();
+
+  cleanup();
+  await openLoaded();
+  expect(await screen.findByRole("textbox")).toBeTruthy();
+});
+
+it.each([
+  ["given for good", undefined, String(Date.now() - 9999 * HOUR), true],
+  ["given in the early version 1, for good", undefined, "true", true],
+  ["given in the early version 1, with a limit", 24, "true", false],
+  ["within its time", 24, String(Date.now() - 23 * HOUR), true],
+  ["after its time", 24, String(Date.now() - 25 * HOUR), false],
+  ["unreadable", undefined, "yes", false],
+])("respects a consent as version 1 did: %s", async (_, ttl, stored, holds) => {
+  localStorage.setItem(CONSENT, stored);
+  await openLoaded({ privacyDisclaimerTtlHours: ttl });
+  await screen.findByRole("log");
+  expect(screen.queryByRole("textbox") !== null).toBe(holds);
+});
+
+it("asks at every opening with 0 hours and keeps what the visitor has written", async () => {
+  await openLoaded({ privacyDisclaimerTtlHours: 0 });
+  fireEvent.click(await screen.findByText("Akzeptieren und loslegen"));
+  fireEvent.change(screen.getByRole("textbox"), {
+    target: { value: "Wann haben Sie" },
+  });
+
+  click("Chat schließen");
+  click("Chat");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  click("Akzeptieren und loslegen");
+  expect(screen.getByDisplayValue("Wann haben Sie")).toBeTruthy();
+});
+
 it("keeps what is typed in the chat from the shortcuts of the page", async () => {
   const shortcut = vi.fn();
   const events = ["keydown", "keypress", "keyup"];
@@ -197,7 +268,7 @@ it("says that it loads, then that it failed, and tries again", async () => {
   show();
   click("Chat");
   expect(screen.getByText("Chat wird geladen …")).toBeTruthy();
-  await screen.findByText("Der Chat konnte nicht geladen werden.");
+  await screen.findByText(/konnte nicht geladen werden/);
 
   fetchMock.mockImplementation(answer("2"));
   screen.getByRole("button", { name: "Erneut versuchen" }).focus();
@@ -206,7 +277,7 @@ it("says that it loads, then that it failed, and tries again", async () => {
   // The button is gone. Outside of the chat, Escape would not close it any more.
   expect(document.activeElement).toBe(chat());
   await screen.findByRole("dialog", { name: "Bürgerservice" });
-  expect(screen.queryByText("Der Chat konnte nicht geladen werden.")).toBeNull();
+  expect(screen.queryByText(/konnte nicht geladen werden/)).toBeNull();
 });
 
 it("tries again on opening if the picture could not be loaded with the page", async () => {
@@ -252,7 +323,7 @@ it("keeps the last conversation until there is a new one", async () => {
   // As a wrapper of the page around fetch can do.
   fetchMock.mockImplementation(() => Promise.reject());
   click("Neue Unterhaltung");
-  await screen.findByText("Der Chat konnte nicht geladen werden.");
+  await screen.findByText(/konnte nicht geladen werden/);
   expect(localStorage.getItem("hermine_conversation_ids")).toBe('["7"]');
 
   // The next try is for a new one again, not for the last one.
@@ -418,4 +489,211 @@ it("leaves the address alone when no link opens it", () => {
 
   expect(chat()).toBeNull();
   expect(replaceState).not.toHaveBeenCalled();
+});
+
+/** Opens the menu with the consent given and answers what it asks for. */
+const openMenu = async (
+  settings?: Partial<ISettings>,
+  respond: () => Response | Promise<Response> = () => Response.json({}),
+) => {
+  fetchMock.mockImplementation(async (url: string, init: RequestInit) =>
+    init.method === "DELETE" || url.endsWith("/export")
+      ? respond()
+      : answer("1")(url),
+  );
+  await openLoaded(settings);
+  fireEvent.click(await screen.findByRole("button", { name: "Datenschutz" }));
+};
+const menuTexts = () =>
+  screen
+    .getAllByRole("listitem")
+    .map(({ textContent }) => textContent)
+    .slice(1); // The example question.
+const deletions = () =>
+  fetchMock.mock.calls.filter(([, init]) => init.method === "DELETE");
+
+it("shows the privacy notice again on request", async () => {
+  await openMenu();
+  click("Datenschutzhinweis anzeigen");
+  const notice = screen.getByRole("dialog", { name: "Datenschutzhinweis" });
+  expect(notice.textContent).toContain("Es antwortet eine KI.");
+  // Closes the notice, not the chat.
+  fireEvent.keyDown(notice, { key: "Escape" });
+  expect(screen.getByRole("dialog", { name: "Bürgerservice" })).toBeTruthy();
+  click("Schließen");
+  expect(screen.queryByText("Mehr dazu")).toBeNull();
+  expect(document.activeElement?.textContent).toBe("Datenschutz");
+});
+
+it("offers the notice only where it is not on the screen, the actions unless the page hides them", async () => {
+  const actions = [
+    "Chat-Kennung kopieren",
+    "Meine Daten herunterladen",
+    "Chat endgültig löschen",
+  ];
+  await openMenu();
+  expect(menuTexts()).toEqual(["Datenschutzhinweis anzeigen", ...actions]);
+
+  cleanup();
+  await openMenu({ privacyActionsEnabled: false });
+  expect(menuTexts()).toEqual(["Datenschutzhinweis anzeigen"]);
+
+  // Whoever does not agree again can still delete the chat.
+  cleanup();
+  await openMenu({ privacyDisclaimerTtlHours: 0 });
+  expect(
+    screen.getAllByRole("listitem").map(({ textContent }) => textContent),
+  ).toEqual(actions);
+
+  cleanup();
+  await openLoaded({
+    privacyActionsEnabled: false,
+    privacyDisclaimerTtlHours: 0,
+  });
+  await screen.findByRole("button", { name: "Akzeptieren und loslegen" });
+  expect(screen.queryByRole("button", { name: "Datenschutz" })).toBeNull();
+});
+
+it("closes the menu with Escape, with a click next to it and when the focus goes on", async () => {
+  await openMenu();
+  const trigger = screen.getByRole("button", { name: "Datenschutz" });
+  const isOpen = () => trigger.getAttribute("aria-expanded") === "true";
+  const copy = () => screen.getByText("Chat-Kennung kopieren");
+  fireEvent.keyDown(copy(), { key: "Escape" });
+  expect(isOpen()).toBe(false);
+  expect(document.activeElement).toBe(trigger);
+  expect(chat()).toBeTruthy();
+
+  fireEvent.click(trigger);
+  fireEvent.pointerDown(copy());
+  expect(isOpen()).toBe(true);
+  fireEvent.pointerDown(document.body);
+  expect(isOpen()).toBe(false);
+
+  fireEvent.click(trigger);
+  act(() => copy().focus());
+  expect(isOpen()).toBe(true);
+  act(() => screen.getByRole("textbox").focus());
+  expect(isOpen()).toBe(false);
+});
+
+it("copies the chat id, or shows it where the browser refuses", async () => {
+  const writeText = vi.fn(async (_text: string) => {});
+  vi.stubGlobal("navigator", { language: "de-DE", clipboard: { writeText } });
+  await openMenu();
+  click("Chat-Kennung kopieren");
+  expect(await screen.findByText(/^Chat-Kennung kopiert/)).toBeTruthy();
+  expect(writeText).toHaveBeenCalledWith("1");
+
+  // Without https there is no clipboard at all.
+  vi.stubGlobal("navigator", { language: "de-DE" });
+  click("Datenschutz");
+  click("Chat-Kennung kopieren");
+  expect(await screen.findByText(/^Ihre Chat-Kennung/)).toBeTruthy();
+  expect(screen.getByText("1")).toBeTruthy();
+});
+
+it.each([
+  ["refuses", () => new Response(null, { status: 500 })],
+  ["cannot be reached", () => Promise.reject(new TypeError("Failed to fetch"))],
+])("says when the server %s", async (_, respond) => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  await openMenu({}, respond);
+  click("Meine Daten herunterladen");
+  expect(
+    await screen.findByText(/konnten nicht heruntergeladen werden/),
+  ).toBeTruthy();
+
+  click("Datenschutz");
+  click("Chat endgültig löschen");
+  click("Endgültig löschen");
+  expect(await screen.findByText(/konnte nicht gelöscht werden/)).toBeTruthy();
+  // The question stays, for the next try.
+  click("Endgültig löschen");
+  await vi.waitFor(() => expect(deletions()).toHaveLength(2));
+});
+
+it("deletes the chat only after a confirmation, then starts a new one", async () => {
+  let finish = (_: Response) => {};
+  await openMenu({}, () => new Promise((resolve) => (finish = resolve)));
+  click("Chat endgültig löschen");
+  click("Abbrechen");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(deletions()).toHaveLength(0);
+
+  click("Datenschutz");
+  click("Chat endgültig löschen");
+  click("Endgültig löschen");
+  // Impatient visitors.
+  expect(screen.getByText("Wird gelöscht …")).toBeTruthy();
+  click("Endgültig löschen");
+  click("Abbrechen");
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+  expect(deletions()).toHaveLength(1);
+  const [[url, { headers }]] = deletions();
+  expect(url).toBe("https://hermine.example/chat/conversations/1");
+  expect(headers.get("X-Conversation-Token")).toBe("token");
+
+  fetchMock.mockImplementation(answer("2"));
+  await act(async () => finish(Response.json({ status: "deleted" })));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByText("Ihr Chat wurde endgültig gelöscht.")).toBeTruthy();
+  expect(document.activeElement).toBe(chat());
+  expect(await screen.findByRole("textbox")).toBeTruthy();
+  expect(localStorage.getItem("hermine_conversation_ids")).toBe('["2"]');
+  // Agreed once, also for the next chat.
+  expect(localStorage.getItem(CONSENT)).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Wann ist offen?" }));
+  expect(screen.queryByText("Ihr Chat wurde endgültig gelöscht.")).toBeNull();
+  await act(async () => {});
+  removeLocalConversation("2");
+});
+
+it("says when the chat is no longer there, and starts a new one", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  await openMenu({}, () => new Response(null, { status: 404 }));
+  // Another tab has deleted the chat or started a new one. Both remove the token.
+  localStorage.removeItem("hermine_conversation_tokens");
+  click("Meine Daten herunterladen");
+  expect(await screen.findByText(/^Der bisherige Chat ist/)).toBeTruthy();
+  click("Datenschutz");
+  click("Chat endgültig löschen");
+  click("Endgültig löschen");
+  expect(await screen.findByText(/^Der bisherige Chat ist/)).toBeTruthy();
+  expect(deletions()[0][1].headers.get("X-Conversation-Token")).toBe("token");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await screen.findByRole("textbox");
+  expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/new"))).toHaveLength(2);
+});
+
+it("does not delete what is still being downloaded", async () => {
+  Object.assign(URL, { createObjectURL: () => "#", revokeObjectURL() {} });
+  let finish = (_: Response) => {};
+  await openMenu({}, () => new Promise((resolve) => (finish = resolve)));
+  click("Meine Daten herunterladen");
+  click("Datenschutz");
+  click("Chat endgültig löschen");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByText(/^Ihre Daten werden/)).toBeTruthy();
+
+  await act(async () => finish(Response.json({})));
+  expect(screen.getByText("Ihre Daten wurden heruntergeladen.")).toBeTruthy();
+  click("Chat endgültig löschen");
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+});
+
+it("shows the result of a choice until the menu or the chat is opened again", async () => {
+  vi.stubGlobal("navigator", { language: "de-DE" });
+  await openMenu();
+  const result = () => screen.queryByText(/^Ihre Chat-Kennung/);
+  click("Chat-Kennung kopieren");
+  expect(result()).toBeTruthy();
+  click("Datenschutz");
+  expect(result()).toBeNull();
+
+  click("Chat-Kennung kopieren");
+  click("Chat schließen");
+  click("Chat");
+  expect(result()).toBeNull();
 });

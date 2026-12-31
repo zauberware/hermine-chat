@@ -1,10 +1,11 @@
 import { SendHorizontal, Square } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, type RefObject } from "react";
 import { t } from "../translations";
 import { IconButton } from "./IconButton";
 
 /** The field for the next message, and one button that sends or stops. */
 export function Composer({
+  field,
   value,
   onChange,
   placeholder,
@@ -13,6 +14,7 @@ export function Composer({
   onSend,
   onStop,
 }: {
+  field: RefObject<HTMLTextAreaElement | null>;
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
@@ -21,7 +23,6 @@ export function Composer({
   onSend: (text: string) => void;
   onStop: () => void;
 }) {
-  const field = useRef<HTMLTextAreaElement>(null);
   const text = value.trim();
 
   // Grows with the text, up to the height the class allows.

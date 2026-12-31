@@ -1,7 +1,8 @@
 import { ArrowDown, Sparkles } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import type { IConversation, IMessage } from "../api";
 import { language, t } from "../translations";
+import { AnswerActions } from "./AnswerActions";
 import { IconButton } from "./IconButton";
 import { Message } from "./Message";
 import { TypingIndicator } from "./TypingIndicator";
@@ -12,19 +13,25 @@ const END_PX = 64;
 export function Thread({
   messages,
   target,
+  accepted,
   prompts,
   onPrompt,
+  onRegenerate,
 }: {
   messages: IMessage[];
   target: string;
+  /** Without the consent, nothing here can be sent to the server. */
+  accepted: boolean;
   prompts: IConversation["prompts"];
   onPrompt: (prompt: string) => void;
+  onRegenerate: (answer: IMessage) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [atEnd, setAtEnd] = useState(true);
   const last = messages.at(-1);
-  const started = messages.some(({ message_type }) => message_type === "user");
-  const examples = prompts.filter((prompt) => prompt?.trim());
+  const start = messages.findIndex(({ message_type }) => message_type === "user");
+  const started = start >= 0;
+  const examples = accepted ? prompts.filter((prompt) => prompt?.trim()) : [];
 
   const scrollToEnd = () => {
     const { current } = scroller;
@@ -34,7 +41,27 @@ export function Thread({
   const asks = last?.message_type === "user";
   useLayoutEffect(() => {
     if (atEnd || asks) scrollToEnd();
-  }, [messages]);
+    // The notice takes more room than the field.
+  }, [messages, accepted]);
+
+  /** For a button that goes away: the focus has to stay in the chat. */
+  const keepFocus = () => scroller.current?.focus();
+
+  const actions = (message: IMessage, index: number) => {
+    // The welcome is no answer.
+    const isAnswer = started && index > start && message.message_type === "ai";
+    if (!accepted || !isAnswer || !message.is_finished) return null;
+    const regenerate = () => {
+      keepFocus();
+      onRegenerate(message);
+    };
+    return (
+      <AnswerActions
+        answer={message}
+        onRegenerate={message === last ? regenerate : undefined}
+      />
+    );
+  };
 
   const notice = (
     // Who starts a chat has to know that an AI answers (EU AI Act, Art. 50).
@@ -64,8 +91,11 @@ export function Thread({
           className={`flex min-h-full flex-col gap-6 py-6 text-[15px] leading-relaxed ${started ? "" : "justify-end"}`}
         >
           {started && notice}
-          {messages.map((message) => (
-            <Message key={message.id} message={message} target={target} />
+          {messages.map((message, index) => (
+            <Fragment key={message.id}>
+              <Message message={message} target={target} />
+              {actions(message, index)}
+            </Fragment>
           ))}
           {last && !last.is_finished && (asks || !last.result.trim()) && (
             <TypingIndicator />
@@ -77,8 +107,7 @@ export function Thread({
                   <button
                     type="button"
                     onClick={() => {
-                      // The button goes away, the focus has to stay in the chat.
-                      scroller.current?.focus();
+                      keepFocus();
                       onPrompt(prompt!);
                     }}
                     className="min-h-9 max-w-full cursor-pointer rounded-lg border border-border-strong px-4 py-2 text-left font-display font-medium wrap-break-word text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground pointer-coarse:min-h-11"
@@ -97,7 +126,7 @@ export function Thread({
           icon={ArrowDown}
           label={t("scrollToEnd")}
           onClick={() => {
-            scroller.current?.focus();
+            keepFocus();
             scrollToEnd();
           }}
           look="rounded-pill border border-border bg-background text-muted-foreground shadow-(--hermine-shadow-float) hover:text-foreground"

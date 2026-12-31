@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  LimitReached,
   loadConversation,
+  regenerateAnswer,
   sendMessage,
   stopAnswer,
+  TooManyRequests,
   type IConversation,
   type IMessage,
 } from "./api";
@@ -56,6 +59,22 @@ const withEvent = (shown: IMessage[], event: AnswerEvent): IMessage[] => {
     : shown;
 };
 
+type Failure =
+  | "sendFailed"
+  | "stopFailed"
+  | "regenerateFailed"
+  | "answerLimit"
+  | "tooManyRequests"
+  | "unreachable";
+
+/** For a request that got no answer, or none that says more. */
+const outage = (error: unknown): Failure =>
+  error instanceof TooManyRequests
+    ? "tooManyRequests"
+    : error instanceof LimitReached
+      ? "answerLimit"
+      : "unreachable";
+
 /** The messages of a conversation, with the answer that is being written. */
 export function useMessages(
   { accountId, agentSlug, target }: WidgetSettings,
@@ -63,22 +82,33 @@ export function useMessages(
 ) {
   const [messages, setMessages] = useState(() => adopt(loaded, []));
   const [stopping, setStopping] = useState(false);
-  const [failure, setFailure] = useState<"sendFailed" | "stopFailed">();
-  const sending = useRef<Promise<string | undefined>>(undefined);
+  const [failure, setFailure] = useState<Failure>();
+  /** A request for an answer that is on its way. Resolves to nothing if it failed. */
+  const sending = useRef<Promise<unknown>>(undefined);
+  /** Odd while the server is asked to write an answer again. */
+  const rewrites = useRef(0);
 
   const last = messages.at(-1);
   const running = last !== undefined && !last.is_finished;
 
+  const server = useMemo(
+    () =>
+      [conversationId, target, createFetchConfig(agentSlug, accountId)] as const,
+    [conversationId, target, agentSlug, accountId],
+  );
+
   const reload = useCallback(async () => {
-    const conversation = await loadConversation(
-      conversationId,
-      target,
-      createFetchConfig(agentSlug, accountId),
-    ).catch(() => undefined);
+    const before = rewrites.current;
+    const conversation = await loadConversation(...server).catch(
+      () => undefined,
+    );
     if (!conversation) return [];
-    setMessages((shown) => adopt(conversation.messages, shown));
+    // Otherwise it may still have the answer that is written again.
+    if (before % 2 === 0 && before === rewrites.current) {
+      setMessages((shown) => adopt(conversation.messages, shown));
+    }
     return conversation.messages;
-  }, [conversationId, target, agentSlug, accountId]);
+  }, [server]);
 
   useEffect(
     () =>
@@ -96,9 +126,29 @@ export function useMessages(
     return () => clearInterval(timer);
   }, [running, messages, reload]);
 
+  /** Asks for an answer. Resolves to nothing if that failed. */
+  const ask = async <T>(
+    request: Promise<T | undefined>,
+    refused: Failure,
+    /** Maybe only the answer to the request was lost. */
+    recover: () => Promise<T | undefined>,
+  ) => {
+    let reason = refused;
+    setFailure(undefined);
+    sending.current = request
+      .catch((error: unknown) => {
+        reason = outage(error);
+        return undefined;
+      })
+      .then((result) => result || recover());
+    const result = (await sending.current) as T | undefined;
+    sending.current = undefined;
+    if (!result) setFailure(reason);
+    return result;
+  };
+
   /** Resolves to false if the message could not be sent. */
   const send = async (text: string) => {
-    setFailure(undefined);
     setMessages((shown) => [
       ...shown,
       {
@@ -109,22 +159,15 @@ export function useMessages(
         has_errors: false,
       },
     ]);
-    sending.current = sendMessage(
-      text,
-      conversationId,
-      target,
-      createFetchConfig(agentSlug, accountId),
-    )
-      .catch(() => undefined)
-      .then(async (sentId) => {
-        if (sentId) return sentId;
-        // Maybe only the answer to the request was lost, not the message.
-        const saved = (await reload()).filter(
-          ({ id }) => !messages.some((message) => message.id === id),
-        );
-        return saved.find(({ result }) => result === text)?.id;
-      });
-    const sentId = await sending.current;
+    const sentId = await ask(
+      sendMessage(text, ...server),
+      "sendFailed",
+      async () =>
+        (await reload()).find(
+          ({ id, result }) =>
+            result === text && !messages.some((message) => message.id === id),
+        )?.id,
+    );
     setMessages((shown) =>
       sentId && !shown.some(({ id }) => id === sentId)
         ? shown.map((message) =>
@@ -132,7 +175,6 @@ export function useMessages(
           )
         : shown.filter(({ id }) => id !== SENDING),
     );
-    if (!sentId) setFailure("sendFailed");
     reload();
     return sentId !== undefined;
   };
@@ -140,17 +182,37 @@ export function useMessages(
   const stop = async () => {
     setFailure(undefined);
     setStopping(true);
-    // Until the server has the question, there is nothing to stop.
-    if (last?.id !== SENDING || (await sending.current)) {
-      const stopped = await stopAnswer(
-        conversationId,
-        target,
-        createFetchConfig(agentSlug, accountId),
-      ).catch(() => false);
+    // Until the server has the request, there is nothing to stop.
+    if (!sending.current || (await sending.current)) {
+      const stopped = await stopAnswer(...server).catch(() => false);
       if (!stopped) setFailure("stopFailed");
       await reload();
     }
     setStopping(false);
+  };
+
+  const change = (id: string, update: (shown: IMessage) => IMessage) =>
+    setMessages((shown) =>
+      shown.map((message) => (message.id === id ? update(message) : message)),
+    );
+
+  const regenerate = async (answer: IMessage) => {
+    rewrites.current++;
+    change(answer.id, () => ({
+      ...answer,
+      result: "",
+      is_finished: false,
+      has_errors: false,
+    }));
+    await ask(
+      regenerateAnswer(answer.id, ...server).finally(() => rewrites.current++),
+      "regenerateFailed",
+      async () => {
+        const saved = (await reload()).find(({ id }) => id === answer.id);
+        if (!saved) change(answer.id, () => answer);
+        return saved?.is_finished === false;
+      },
+    );
   };
 
   return {
@@ -161,5 +223,6 @@ export function useMessages(
     failure: failure === "stopFailed" && !running ? undefined : failure,
     send,
     stop,
+    regenerate,
   };
 }
