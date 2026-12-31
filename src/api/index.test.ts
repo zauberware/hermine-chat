@@ -119,7 +119,7 @@ it("hands on what the server sends without writing it to the console", () => {
       close = vi.fn();
     } as never,
   );
-  const callbacks = { connected: vi.fn(), received: vi.fn() };
+  const callbacks = { connected: vi.fn(), received: vi.fn(), stepped: vi.fn() };
   const unsubscribe = subscribeChannel(CONVERSATION_ID, TARGET, callbacks);
   const say = (data: unknown) => socket.onmessage({ data: JSON.stringify(data) });
 
@@ -130,12 +130,16 @@ it("hands on what the server sends without writing it to the console", () => {
   expect(JSON.parse(identifier)).toEqual({
     channel: "ChatbotChannel",
     conversation_id: CONVERSATION_ID,
+    step_locale: "en",
   });
   say({ type: "confirm_subscription", identifier });
   say({ identifier, message: { result: MESSAGE } });
+  const step = { type: "step", id: "s1", state: "running", label: "Thinking" };
+  say({ identifier, message: step });
 
   expect(callbacks.connected).toHaveBeenCalledOnce();
-  expect(callbacks.received).toHaveBeenCalledWith({ result: MESSAGE });
+  expect(callbacks.received.mock.calls).toEqual([[{ result: MESSAGE }]]);
+  expect(callbacks.stepped.mock.calls).toEqual([[step]]);
   expect(debug).not.toHaveBeenCalled();
   unsubscribe();
   expect(socket.close).toHaveBeenCalled();

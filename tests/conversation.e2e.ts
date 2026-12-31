@@ -35,6 +35,11 @@ async function startHermine(page: Page) {
     });
     cable.send(JSON.stringify({ identifier, message: answer }));
   };
+  const step = async (label: string, state = "running") => {
+    await question;
+    const message = { type: "step", id: label, state, label };
+    cable.send(JSON.stringify({ identifier, message }));
+  };
   const finish = (result: string) => write(result, true);
   const fail = () => write("Timeout", true, true);
 
@@ -76,7 +81,7 @@ async function startHermine(page: Page) {
   });
   /** What is written before is lost. */
   const listener = () => new Promise<void>((resolve) => (listens = resolve));
-  return { write, finish, fail, listener };
+  return { write, step, finish, fail, listener };
 }
 
 test.use({ locale: "de-DE" });
@@ -94,8 +99,15 @@ for (const width of [1280, 375]) {
     await chat(page).getByRole("textbox").fill(QUESTION);
     await page.keyboard.press("Enter");
     await expect(chat(page).getByText("Antwort wird erstellt …")).toBeVisible();
+    await hermine.step("Denkt nach", "done");
+    await hermine.step("Sucht im Internet");
+    const search = chat(page).getByText("Sucht im Internet");
+    await expect(search).toBeVisible();
     await hermine.write("Das Rathaus hat");
     await expect(chat(page).getByText("Das Rathaus hat")).toBeVisible();
+    await expect(search).toBeHidden();
+    await chat(page).getByRole("button", { name: "Arbeitsschritte" }).press("Enter");
+    await expect(search).toBeVisible();
 
     const listener = hermine.listener();
     await page.reload();

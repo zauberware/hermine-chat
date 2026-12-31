@@ -10,6 +10,7 @@ import {
   type IConversation,
   type IFeedback,
   type IMessage,
+  type IStep,
 } from "./api";
 import type { WidgetSettings } from "./settings";
 import { createFetchConfig } from "./utils";
@@ -34,12 +35,12 @@ const newer = (known: IMessage | undefined, next: IMessage) =>
     : next;
 
 const adopt = (loaded: IMessage[], shown: IMessage[]) => [
-  ...loaded.map((message) =>
-    newer(
-      shown.find(({ id }) => id === message.id),
-      message.message_type === "ai" ? withoutPlaceholder(message) : message,
-    ),
-  ),
+  ...loaded.map((message) => {
+    const known = shown.find(({ id }) => id === message.id);
+    const next =
+      message.message_type === "ai" ? withoutPlaceholder(message) : message;
+    return newer(known, { ...known, ...next });
+  }),
   // The server had not saved them yet when it answered.
   ...shown.filter(({ id }) => !loaded.some((message) => message.id === id)),
 ];
@@ -59,6 +60,19 @@ const withEvent = (shown: IMessage[], event: AnswerEvent): IMessage[] => {
   return last?.message_type === "user" && !last.is_finished
     ? [...shown, { message_type: "ai", has_errors: false, ...next }]
     : shown;
+};
+
+const lastQuestion = (messages: IMessage[]) =>
+  messages.filter(({ message_type }) => message_type === "user").at(-1);
+
+const withStep = (shown: IMessage[], step: IStep): IMessage[] => {
+  const question = lastQuestion(shown);
+  // A step can be overtaken by the end of the answer.
+  if (!question || shown.at(-1)?.is_finished) return shown;
+  const steps = new Map(question.steps).set(step.id, step);
+  return shown.map((message) =>
+    message === question ? { ...message, steps } : message,
+  );
 };
 
 type Failure =
@@ -118,6 +132,7 @@ export function useMessages(
         // For what was sent while nobody listened.
         connected: reload,
         received: (event) => setMessages((shown) => withEvent(shown, event)),
+        stepped: (step) => setMessages((shown) => withStep(shown, step)),
       }),
     [conversationId, target, reload],
   );
@@ -199,7 +214,11 @@ export function useMessages(
     );
 
   const regenerate = async (answer: IMessage) => {
+    const question = lastQuestion(messages);
+    const setSteps = (steps: IMessage["steps"]) =>
+      question && change(question.id, (shown) => ({ ...shown, steps }));
     rewrites.current++;
+    setSteps(undefined);
     change(answer.id, () => ({
       ...answer,
       result: "",
@@ -209,7 +228,7 @@ export function useMessages(
       feedback_sentiment: null,
       feedback: null,
     }));
-    await ask(
+    const asked = await ask(
       regenerateAnswer(answer.id, ...server).finally(() => rewrites.current++),
       "regenerateFailed",
       async () => {
@@ -218,6 +237,7 @@ export function useMessages(
         return saved?.is_finished === false;
       },
     );
+    if (!asked) setSteps(question?.steps);
   };
 
   /** Resolves to false if the feedback could not be saved. */

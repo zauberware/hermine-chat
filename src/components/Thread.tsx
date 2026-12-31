@@ -5,6 +5,7 @@ import { language, t } from "../translations";
 import { AnswerActions } from "./AnswerActions";
 import { IconButton } from "./IconButton";
 import { Message } from "./Message";
+import { Steps } from "./Steps";
 import { TypingIndicator } from "./TypingIndicator";
 
 /** So close to the end, the thread follows the answer. */
@@ -98,6 +99,9 @@ export function Thread({
           {messages.map((message, index) => (
             <Fragment key={message.id}>
               <Message message={message} target={target} />
+              {message.steps && (
+                <Steps steps={message.steps} answer={messages[index + 1]} />
+              )}
               {actions(message, index)}
             </Fragment>
           ))}
