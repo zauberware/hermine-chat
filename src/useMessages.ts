@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   loadConversation,
   regenerateAnswer,
+  sendFeedback,
   sendMessage,
   stopAnswer,
   TooManyRequests,
   type IConversation,
+  type IFeedback,
   type IMessage,
 } from "./api";
 import type { WidgetSettings } from "./settings";
@@ -213,6 +215,30 @@ export function useMessages(
     else setFailure(reason);
   };
 
+  /** Resolves to false if the feedback could not be saved. */
+  const rate = async (answer: IMessage, feedback: IFeedback) => {
+    const sentiment = await sendFeedback(
+      answer.id,
+      conversationId,
+      target,
+      createFetchConfig(agentSlug, accountId),
+      feedback,
+    ).catch(() => undefined);
+    if (sentiment === undefined) return false;
+    setMessages((shown) =>
+      shown.map((message) =>
+        message.id === answer.id
+          ? {
+              ...message,
+              feedback_sentiment: sentiment,
+              feedback: sentiment && (feedback.comment ?? message.feedback),
+            }
+          : message,
+      ),
+    );
+    return true;
+  };
+
   return {
     messages,
     running,
@@ -222,5 +248,6 @@ export function useMessages(
     send,
     stop,
     regenerate,
+    rate,
   };
 }

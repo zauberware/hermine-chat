@@ -23,8 +23,16 @@ export function Chat({
   onAccept: () => void;
   onSend: () => void;
 }) {
-  const { messages, running, stopping, failure, send, stop, regenerate } =
-    useMessages(settings, conversation);
+  const {
+    messages,
+    running,
+    stopping,
+    failure,
+    send,
+    stop,
+    regenerate,
+    rate,
+  } = useMessages(settings, conversation);
   const [draft, setDraft] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   const { inputPlaceholderDe, inputPlaceholderEn } = conversation;
@@ -47,6 +55,7 @@ export function Chat({
           onSend();
           regenerate(answer);
         }}
+        onRate={rate}
       />
       <p
         role="status"

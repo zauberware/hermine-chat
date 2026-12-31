@@ -1,22 +1,49 @@
+import { Download } from "lucide-react";
+import type { ReactNode } from "react";
 import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { language, t } from "../translations";
+
+/** Not in place of the customer's page. */
+const Link = ({ href, children }: { href: string; children: ReactNode }) => {
+  // A link to a page of a file is a source, to be read there.
+  const isDownload = /^https?:\/\/[^/]+\/rails\/active_storage\/[^#]+$/.test(href);
+  // Without this, the browser opens a PDF or a picture.
+  const download = `${href.includes("?") ? "&" : "?"}disposition=attachment`;
+  return (
+    <a
+      href={isDownload ? href + download : href}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {children}
+      {isDownload && (
+        <>
+          {" "}
+          <Download
+            role="img"
+            lang={language()}
+            aria-label={`(${t("download")})`}
+            className="inline size-3.5 align-[-2px]"
+          />
+        </>
+      )}
+    </a>
+  );
+};
 
 const COMPONENTS: Components = {
-  // Not in place of the customer's page. Refused addresses and marks of footnotes lead nowhere.
+  // Refused addresses and marks of footnotes lead nowhere.
   a: ({ href, children }) =>
     !href || href.startsWith("#") ? (
       children
     ) : (
-      <a href={href} target="_blank" rel="noopener noreferrer">
-        {children}
-      </a>
+      <Link href={href}>{children}</Link>
     ),
   // Only on request: any host could be in there, and would get to know the visitor.
   img: ({ src, alt }) =>
     src ? (
-      <a href={src as string} target="_blank" rel="noopener noreferrer">
-        {alt || src}
-      </a>
+      <Link href={src as string}>{alt || src}</Link>
     ) : (
       alt
     ),

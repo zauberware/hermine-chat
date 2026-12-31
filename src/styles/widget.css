@@ -81,6 +81,7 @@
   --color-accent-foreground: var(--hermine-accent-foreground);
   --color-destructive: var(--hermine-destructive);
   --color-destructive-foreground: var(--hermine-destructive-foreground);
+  --color-brand: var(--hermine-brand);
   --color-placeholder: var(--hermine-placeholder);
 }
 
@@ -147,6 +148,8 @@
   --hermine-destructive: #b3261e;
   --hermine-destructive-foreground: #ffffff;
   --hermine-placeholder: #a8a29b;
+  /* The logo of hermine, whatever the action colour is. */
+  --hermine-brand: #a01f53;
   --hermine-shadow-panel:
     0 18px 50px rgb(76 64 50 / 10%), 0 2px 8px rgb(76 64 50 / 5%);
   --hermine-shadow-pop:
@@ -179,6 +182,7 @@
   --hermine-destructive: #e0574d;
   --hermine-destructive-foreground: #141413;
   --hermine-placeholder: #78736b;
+  --hermine-brand: #ffffff;
   --hermine-shadow-panel:
     0 16px 44px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 30%);
   --hermine-shadow-pop:

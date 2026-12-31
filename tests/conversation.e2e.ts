@@ -166,3 +166,38 @@ test("tries a failed answer again and creates a new one, with the keyboard", asy
   await hermine.finish("Um 8.");
   await expect(chat(page).getByText("Um 8.")).toBeVisible();
 });
+
+test("rates an answer and comments on it, on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  const hermine = await startHermine(page);
+  const feedback: unknown[] = [];
+  await page.route(`${HERMINE}/**/messages/a1/feedback`, (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    const { message } = route.request().postDataJSON();
+    feedback.push(message);
+    return route.fulfill({ json: { feedback: message }, headers: cors });
+  });
+  await openCustomerPage(page, { policy: customerPolicy });
+  await openAndAccept(page);
+  await chat(page).getByRole("button", { name: QUESTION }).click();
+  await hermine.finish("Ab 8 Uhr.");
+
+  const bad = chat(page).getByRole("button", { name: "Schlechte Antwort" });
+  await bad.click();
+  await expect(bad).toHaveAttribute("aria-pressed", "true");
+  await expect(chat(page).getByText("Danke für Ihre Bewertung.")).toBeInViewport();
+  const comment = chat(page).getByRole("button", { name: "Kommentar schreiben" });
+  await comment.click();
+  const dialog = page.getByRole("dialog", { name: "Kommentar zur Antwort" });
+  await dialog.getByRole("textbox").fill("Montag fehlt.");
+  await dialog.getByRole("checkbox").check();
+  await expect(dialog.getByRole("button", { name: "Kommentar senden" })).toBeInViewport();
+  await dialog.getByRole("button", { name: "Kommentar senden" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(chat(page).getByText(/Kommentar ist angekommen/)).toBeInViewport();
+  await expect(comment).toBeFocused();
+  expect(feedback).toEqual([
+    { sentiment: "negative" },
+    { sentiment: "negative", comment: "Montag fehlt.", share_conversation: true },
+  ]);
+});

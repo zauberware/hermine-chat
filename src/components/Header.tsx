@@ -40,8 +40,9 @@ export function Header({
       <div className="min-w-0 flex-1">
         <p className="font-semibold">
           {settings.withConversationManagement && conversation ? (
+            // The page only opens conversations that were started there.
             <a
-              href={`${target}/c/${accountId}/${agentSlug}?conversation_id=${conversation.conversationId}`}
+              href={`${target}/c/${accountId}/${agentSlug}`}
               target="_blank"
               rel="noopener noreferrer"
               title={linkLabel}

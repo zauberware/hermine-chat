@@ -400,6 +400,121 @@ it("stops a new answer only when the server has the request for it", async () =>
   await vi.waitFor(() => expect(paths[1]).toMatch(/\/1\/stop/));
 });
 
+const answered = message({ id: "a1", result: "Ab 8 Uhr." });
+const pressed = (name: string) =>
+  button(name).getAttribute("aria-pressed") === "true";
+/** The server keeps one rating for each answer. */
+const saveFeedback = () => {
+  respond = () => {
+    const { sentiment, toggle } = feedbackSent().at(-1);
+    return Response.json({ feedback: toggle ? null : { sentiment } });
+  };
+};
+const feedbackSent = () =>
+  requests("POST").map(([url, { body }]) => {
+    expect(url).toBe(
+      "https://hermine.example/chat/conversations/1/messages/a1/feedback",
+    );
+    return JSON.parse(body as string).message;
+  });
+
+it("rates an answer, changes the rating and takes it back", async () => {
+  saved = [message({}), question, answered];
+  saveFeedback();
+  show();
+  // Not the welcome.
+  expect(screen.getAllByRole("button", { name: "Gute Antwort" })).toHaveLength(1);
+
+  fireEvent.click(button("Gute Antwort"));
+  // A second click before the server has answered would take it back.
+  fireEvent.click(button("Gute Antwort"));
+  await screen.findByText("Danke für Ihre Bewertung.");
+  expect(pressed("Gute Antwort")).toBe(true);
+  fireEvent.click(button("Schlechte Antwort"));
+  await act(async () => {});
+  expect(pressed("Gute Antwort")).toBe(false);
+  expect(pressed("Schlechte Antwort")).toBe(true);
+  fireEvent.click(button("Schlechte Antwort"));
+  await act(async () => {});
+  expect(pressed("Schlechte Antwort")).toBe(false);
+  expect(screen.queryByText(/Danke/)).toBeNull();
+  expect(feedbackSent()).toEqual([
+    { sentiment: "positive" },
+    { sentiment: "negative" },
+    { sentiment: "negative", toggle: "1" },
+  ]);
+});
+
+it("does not show a rating that the server has not saved", async () => {
+  saved = [message({}), question, { ...answered, feedback_sentiment: "negative" }];
+  respond = () => status(422);
+  show();
+  expect(pressed("Schlechte Antwort")).toBe(true);
+  fireEvent.click(button("Gute Antwort"));
+  await screen.findByText(/konnte nicht gespeichert werden/);
+  expect(pressed("Gute Antwort")).toBe(false);
+  expect(pressed("Schlechte Antwort")).toBe(true);
+});
+
+it("sends a comment, and shares the chat only when the visitor wants it", async () => {
+  saved = [message({}), question, answered];
+  saveFeedback();
+  show();
+  expect(screen.queryByRole("button", { name: "Kommentar schreiben" })).toBeNull();
+  fireEvent.click(button("Schlechte Antwort"));
+  fireEvent.click(await screen.findByRole("button", { name: "Kommentar schreiben" }));
+  const comment = () =>
+    screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Ihr Kommentar" });
+  const send = () =>
+    fireEvent.click(
+      screen.getByRole("button", { name: "Kommentar senden" }),
+    );
+  send();
+  expect(feedbackSent()).toHaveLength(1);
+
+  // What is typed is not lost.
+  const save = respond;
+  respond = () => status(503);
+  fireEvent.change(comment(), { target: { value: " Montag fehlt. " } });
+  send();
+  await screen.findByText(/Kommentar konnte nicht gesendet werden/);
+  respond = save;
+  send();
+  await screen.findByText("Vielen Dank, Ihr Kommentar ist angekommen.");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(feedbackSent().at(-1)).toEqual({
+    sentiment: "negative",
+    comment: "Montag fehlt.",
+    share_conversation: false,
+  });
+
+  // The next one takes its place.
+  fireEvent.click(button("Kommentar schreiben"));
+  expect(comment().value).toBe("Montag fehlt.");
+  fireEvent.click(screen.getByRole("checkbox", { name: /teilen/ }));
+  send();
+  await act(async () => {});
+  expect(feedbackSent().at(-1).share_conversation).toBe(true);
+});
+
+it("offers files of an answer as downloads", () => {
+  const files = "/rails/active_storage/blobs/redirect/abc";
+  saved = [
+    message({
+      result: `[Antrag](https://hermine.example${files}/antrag.pdf) [Satzung](${files}/satzung.pdf#page=3) [Termin](https://rathaus.example/rails)`,
+    }),
+  ];
+  show();
+  const address = (name: string) =>
+    screen.getByRole<HTMLAnchorElement>("link", { name }).href;
+  expect(address("Antrag (Herunterladen)")).toBe(
+    `https://hermine.example${files}/antrag.pdf?disposition=attachment`,
+  );
+  // A source, to read that page.
+  expect(address("Satzung")).toBe(`https://hermine.example${files}/satzung.pdf#page=3`);
+  expect(address("Termin")).toBe("https://rathaus.example/rails");
+});
+
 it("creates only the last answer again, and none without a question or a consent", async () => {
   const again = "Antwort neu erzeugen";
   const { unmount } = show();
