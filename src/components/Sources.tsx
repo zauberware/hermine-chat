@@ -25,9 +25,9 @@ const textOf = (node: Node): string =>
       ? node.value
       : "";
 
-/** The AI often only writes a number as the text of a link, or the address itself. */
+/** The AI often only writes a number as the text of a link, or an address, maybe of another page. */
 const isName = (text: string) =>
-  /\p{L}/u.test(text) && !/^(https?:|www\.)/i.test(text);
+  /\p{L}/u.test(text) && !/^(https?:|www\.)|^\S+\.\p{L}{2,}\S*$/iu.test(text);
 
 const nameOf = (address: string) => {
   const name = isFile(address)
@@ -41,9 +41,27 @@ const nameOf = (address: string) => {
   }
 };
 
+/** The domain, or the name of a file. */
+const siteOf = (address: string) => nameOf(address).split("/")[0];
+
+type Source = { address: string; href: string; name?: string };
+
+/** What a source is called. With the name of another one, it also says where it leads. */
+const labelOf = ({ address, name }: Source, sources: Source[]) => {
+  const whole = nameOf(address);
+  if (!name) return whole;
+  const site = siteOf(address);
+  const twins = sources.filter(
+    (other) => other.name?.toLowerCase() === name.toLowerCase(),
+  );
+  if (twins.length === 1) return name;
+  const onSite = twins.filter((twin) => siteOf(twin.address) === site);
+  return `${name} (${onSite.length === 1 ? site : whole})`;
+};
+
 /** Leaves nothing of an answer but a list of the pages and files it links to, if there are any. */
 const onlySources = (target: string) => (tree: { children: Node[] }) => {
-  const sources = new Map<string, { href: string; name?: string }>();
+  const sources = new Map<string, Source>();
   for (const link of linksIn(tree.children)) {
     const href = resolveUrl(String(link.properties.href), target);
     if (!/^https?:/i.test(href)) continue;
@@ -52,20 +70,21 @@ const onlySources = (target: string) => (tree: { children: Node[] }) => {
     const text = textOf(link).trim();
     const name = isName(text) ? text : undefined;
     const known = sources.get(address);
-    if (!known || (name && !known.name)) sources.set(address, { href, name });
+    if (!known || (name && !known.name)) sources.set(address, { address, href, name });
   }
+  const all = [...sources.values()];
   const list: Element = {
     type: "element",
     tagName: "ul",
     properties: {},
-    children: Array.from(sources, ([address, { href, name }]) => ({
+    children: all.map((source) => ({
       type: "element",
       tagName: "a",
-      properties: { href },
-      children: [{ type: "text", value: name ?? nameOf(address) }],
+      properties: { href: source.href },
+      children: [{ type: "text", value: labelOf(source, all) }],
     })),
   };
-  tree.children = sources.size > 0 ? [list] : [];
+  tree.children = all.length > 0 ? [list] : [];
 };
 
 /** So many fit below an answer without pushing it out of sight. */
@@ -116,7 +135,7 @@ const COMPONENTS: Components = {
           className="flex min-h-7 items-center gap-1.5 rounded-pill border border-border bg-card px-2.5 py-1 font-semibold transition-colors hover:text-foreground pointer-coarse:min-h-11"
         >
           <Icon className="size-3.5 shrink-0 text-primary-text" />
-          <span title={String(children)} className="line-clamp-2 wrap-anywhere">
+          <span title={href} className="line-clamp-2 wrap-anywhere">
             {children}
           </span>
         </Link>

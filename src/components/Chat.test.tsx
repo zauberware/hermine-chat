@@ -598,6 +598,36 @@ it("lists the links of a finished answer as sources, each address once", async (
   expect(sources()).toBeNull();
 });
 
+it("names sources so that they are told apart and show where they lead", async () => {
+  const site = "https://www.rathaus.example";
+  const file = "https://hermine.example/rails/active_storage/blobs/redirect/abc/Satzung.pdf";
+  const links = [
+    `[hier](${site}/pass)`,
+    `[Hier](${site}/umzug)`,
+    "[hier](https://termine.example/buchen)",
+    `[hier](${file}#page=2)`,
+    "[sparkasse.de](https://other.example/login)",
+    "[**Sparkasse.de**/login](https://second.example)",
+    "[Amt für Soziales](https://rathaus.example/soziales)",
+  ];
+  server.saved = [question, message({ id: "a1", result: links.join(" ") })];
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Alle anzeigen (7)" }));
+  const list = screen.getByRole("list", { name: "Quellen" });
+  const names = within(list).getAllByRole("link").map((link) => link.textContent);
+  expect(names).toEqual([
+    "hier (rathaus.example/pass)",
+    "Hier (rathaus.example/umzug)",
+    "hier (termine.example)",
+    "hier (Satzung.pdf)",
+    "other.example/login",
+    "second.example",
+    "Amt für Soziales",
+  ]);
+  expect(within(list).getByTitle(`${site}/pass`).textContent).toBe(names[0]);
+  expect(within(list).getByTitle(`${file}#page=2`).textContent).toBe(names[3]);
+});
+
 it("tells the pages of a site apart that has them behind the #", async () => {
   const page = "https://portal.example/#/service";
   server.saved = [question, message({ id: "a1", result: `[1](${page}/pass) [2](${page}/umzug)` })];
