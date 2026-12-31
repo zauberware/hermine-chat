@@ -168,7 +168,7 @@ export async function openCustomerPage(page: Page, options: Options = {}) {
 export const launcher = (page: Page) =>
   page.locator(".widget-root button[aria-expanded]").last();
 export const chat = (page: Page) => page.locator(".widget-root").getByRole("dialog");
-/** The messages. */
+/** The messages. What is new in them is also in a line next to it, for screen readers. */
 export const log = (page: Page) => chat(page).getByRole("log");
 
 /** Waits for the end of the transitions. An animation such as the spinner has none. */

@@ -109,7 +109,29 @@ export function ChatWindow({
         }
         onClose={onClose}
       />
-      {status === "ready" && conversation ? (
+      {/* Always there: a screen reader only tells what changes in it. */}
+      <div
+        role="status"
+        lang={language()}
+        className="flex flex-col items-center justify-center gap-3 text-center text-muted-foreground not-empty:flex-1 not-empty:p-4"
+      >
+        {status === "loading" && t("loading")}
+        {status === "failed" && (
+          <>
+            {t("loadFailed")}
+            <Button
+              look="outline"
+              onClick={() => {
+                keepFocus();
+                chat.tryAgain();
+              }}
+            >
+              {t("tryAgain")}
+            </Button>
+          </>
+        )}
+      </div>
+      {status === "ready" && conversation && (
         <Chat
           key={conversation.conversationId}
           settings={settings}
@@ -128,28 +150,6 @@ export function ChatWindow({
             setCallIn(undefined);
           }}
         />
-      ) : (
-        <div
-          role="status"
-          lang={language()}
-          className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-4 text-center text-muted-foreground"
-        >
-          {status === "loading" && t("loading")}
-          {status === "failed" && (
-            <>
-              {t("loadFailed")}
-              <Button
-                look="outline"
-                onClick={() => {
-                  keepFocus();
-                  chat.tryAgain();
-                }}
-              >
-                {t("tryAgain")}
-              </Button>
-            </>
-          )}
-        </div>
       )}
       <div className="mx-auto w-full max-w-2xl shrink-0 px-3">
         <p

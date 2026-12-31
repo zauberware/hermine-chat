@@ -3,7 +3,6 @@ import { language, t } from "../translations";
 /** The assistant is at work and has written nothing yet. */
 export const TypingIndicator = () => (
   <p
-    role="status"
     lang={language()}
     className="flex items-center gap-1.5 text-muted-foreground"
   >

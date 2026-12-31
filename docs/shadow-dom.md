@@ -54,6 +54,14 @@ Latin only, letters such as ł come from the system font.
   would add about 110 KB (39 KB with gzip). It works too, as its tooltip does, when
   the portal gets a container inside `.widget-root` and `modal={false}` is set.
 
+## Screen readers
+
+- The messages are silent (`aria-live="off"`), or every piece of an answer would be read out.
+  `src/components/Announcer.tsx` says each step and the complete answer in a line that nobody
+  sees. Texts in the messages are there twice for a moment: tests look in `log(page)`.
+- A `role="status"` has to be there, empty, before its text comes.
+- What is `sr-only` is `absolute`, so its parent in a scrolling box needs `relative`.
+
 ## Tests
 
 `tests/customerPage.ts` embeds the built file the way customers do, without a

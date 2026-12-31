@@ -6,6 +6,7 @@ const de = {
   answering: "Antwort wird erstellt …",
   answerLimit:
     "Der Chat kann zurzeit keine weiteren Fragen beantworten. Bitte nutzen Sie die Kontaktmöglichkeiten auf dieser Website oder versuchen Sie es an einem anderen Tag.",
+  assistant: "Assistent:",
   badAnswer: "Antwort war nicht hilfreich",
   call: "Sprachanruf",
   callAgent: "Anrufen",
@@ -139,6 +140,7 @@ const de = {
   tryAgain: "Erneut versuchen",
   unreachable:
     "Der Chat ist gerade nicht erreichbar. Bitte prüfen Sie Ihre Internetverbindung oder versuchen Sie es in ein paar Minuten erneut.",
+  you: "Sie:",
 };
 
 const en: typeof de = {
@@ -149,6 +151,7 @@ const en: typeof de = {
   answering: "Writing an answer …",
   answerLimit:
     "The chat cannot answer any more questions for now. Please use the contact options on this website or try again another day.",
+  assistant: "Assistant:",
   badAnswer: "Answer was not helpful",
   call: "Voice call",
   callAgent: "Call",
@@ -271,6 +274,7 @@ const en: typeof de = {
   tryAgain: "Try again",
   unreachable:
     "The chat cannot be reached right now. Please check your internet connection or try again in a few minutes.",
+  you: "You:",
 };
 
 /**
