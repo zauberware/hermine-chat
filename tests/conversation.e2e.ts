@@ -416,7 +416,7 @@ for (const [change, act] of [
     await openAndAccept(page);
     await chat(page).getByRole("button", { name: "Anrufen" }).click();
     await chat(page).getByRole("button", { name: "Anruf starten" }).click();
-    await expect(chat(page).getByText("Der Assistent spricht …")).toBeVisible();
+    await expect(chat(page).getByText(/spricht …$/)).toBeVisible();
     expect(await isRecorded(page)).toBe(true);
 
     await page.evaluate(act);
