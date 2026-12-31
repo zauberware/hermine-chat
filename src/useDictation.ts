@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { failureOf, transcribe } from "./api/voice";
 import type { Server } from "./useMessages";
+import { captureMessage } from "./utils/errorReporting";
 import {
   microphoneFailure,
   pageAllowsMicrophone,
@@ -104,11 +105,12 @@ export function useDictation(server: Server, onText: (text: string) => void) {
       if (text) onText(text);
     } catch (error) {
       if (attempt.current === controller) {
-        reset(
-          microphone
-            ? failureOf(error, "dictationRefused", "dictationFailed")
-            : microphoneFailure(error),
-        );
+        const next = microphone
+          ? failureOf(error, "dictationRefused", "dictationFailed")
+          : microphoneFailure(error);
+        // Also when the server never finishes. A refusal or no microphone is no error.
+        if (next === "dictationFailed") captureMessage("Dictation failed");
+        reset(next);
       }
     } finally {
       clearTimeout(timer);

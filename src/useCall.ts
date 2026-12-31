@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Busy } from "./api";
 import { connectCall, failureOf, prepareCall } from "./api/voice";
 import type { Server } from "./useMessages";
-import { reported } from "./utils/errorReporting";
+import { captureMessage, reported } from "./utils/errorReporting";
 import {
   microphoneFailure,
   pageAllowsMicrophone,
@@ -101,6 +101,11 @@ export function useCall(
     const finish = (next: Result) => {
       if (!signal.aborted) end(next);
     };
+    /** For what nobody has decided. Without details, they can point to the visitor. */
+    const fail = (next: Result, report: string) => {
+      if (!signal.aborted) captureMessage(`Voice call: ${report}`);
+      finish(next);
+    };
     /** What still arrives from a call that is over does not count. */
     const become = (next: State) => {
       if (!signal.aborted) setState(next);
@@ -119,12 +124,15 @@ export function useCall(
     signal.addEventListener("abort", release);
     // Unplugged, or not allowed any more. A stop of our own does not count.
     stream.getTracks().forEach((track) => {
-      track.onended = () => finish("microphoneLost");
+      track.onended = () => fail("microphoneLost", "microphone lost");
     });
     setMicrophone(stream);
     setState("callConnecting");
 
-    const timer = setTimeout(() => finish("callFailed"), GIVE_UP_MS);
+    const timer = setTimeout(
+      () => fail("callFailed", "no connection in time"),
+      GIVE_UP_MS,
+    );
     try {
       const { id, ice_servers } = await prepareCall(...server, signal);
       const peer = new RTCPeerConnection({ iceServers: ice_servers });
@@ -140,7 +148,7 @@ export function useCall(
         };
         // Long before the connection counts as failed.
         next.onclose = () => {
-          if (channel === next) finish("callLost");
+          if (channel === next) fail("callLost", "connection lost");
         };
       };
       listenTo(peer.createDataChannel("control"));
@@ -169,7 +177,8 @@ export function useCall(
           // Comes back on its own, or fails.
           become("callInterrupted");
         } else if (peer.connectionState === "failed") {
-          finish(wasConnected ? "callLost" : "callFailed");
+          if (wasConnected) fail("callLost", "connection lost");
+          else fail("callFailed", "connection failed");
         }
       };
 
@@ -179,11 +188,12 @@ export function useCall(
       const sdp = await connectCall(id, peer.localDescription!.sdp, ...server, signal);
       await peer.setRemoteDescription({ type: "answer", sdp });
     } catch (error) {
-      finish(
+      const next =
         error instanceof Busy
           ? "callBusy"
-          : failureOf(error, "callRefused", "callFailed"),
-      );
+          : failureOf(error, "callRefused", "callFailed");
+      if (next === "callFailed") fail(next, "could not be set up");
+      else finish(next);
     }
   };
 
