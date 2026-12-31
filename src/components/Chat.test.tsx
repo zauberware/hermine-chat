@@ -927,14 +927,11 @@ const microphone = (error?: string) => {
   class Recorder {
     static isTypeSupported = (type: string) => type === "audio/mp4";
     mimeType = "audio/mp4";
-    state = "inactive";
     ondataavailable?: (event: { data: Blob }) => void;
     onstop?: () => void;
-    start() {
-      this.state = "recording";
-    }
+    constructor(readonly stream: MediaStream) {}
+    start() {}
     stop() {
-      this.state = "inactive";
       this.ondataavailable?.({ data: new Blob(["sound"]) });
       this.onstop?.();
     }
@@ -944,9 +941,9 @@ const microphone = (error?: string) => {
 };
 const voice = { call: false, dictation: false, readAloud: false };
 const dictating = { voice: { ...voice, dictation: true } };
-const click = (name: string) =>
+const click = (target: string | HTMLElement) =>
   act(async () => {
-    fireEvent.click(button(name));
+    fireEvent.click(typeof target === "string" ? button(target) : target);
   });
 const seconds = (count: number) =>
   act(() => vi.advanceTimersByTimeAsync(count * 1000));

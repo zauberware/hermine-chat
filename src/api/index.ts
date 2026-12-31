@@ -82,6 +82,12 @@ export class LimitReached extends Error {}
 /** The server will not do this, also not when it is asked again. */
 export class Refused extends Error {}
 
+/** What to tell the visitor. */
+export const failureOf = <T extends string>(error: unknown, refused: T, failed: T) => {
+  if (error instanceof Refused) return refused;
+  return error instanceof TooManyRequests ? "tooManyRequests" : failed;
+};
+
 /** Throws while the server cannot or may not do its work. Any other answer is for the caller. */
 const request = async (url: string, init?: RequestInit) => {
   const response = await reported(fetch(url, init));

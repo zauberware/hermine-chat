@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Refused, TooManyRequests, transcribe } from "./api";
-import type { WidgetSettings } from "./settings";
-import { createFetchConfig } from "./utils";
+import { failureOf, transcribe } from "./api";
+import type { Server } from "./useMessages";
 
 const MAX_RECORDING_MS = 5 * 60_000;
 /** The server does not always say that it has failed. */
 const GIVE_UP_MS = 2 * 60_000;
+/** Enough for a voice. By default the file is almost three times as large. */
+const BITS_PER_SECOND = 48_000;
 
 /** The first format that the browser and the server know. Undefined where the browser cannot record, also on a page without HTTPS. */
 const recordingType = () =>
@@ -28,24 +29,12 @@ const microphoneFailure = (error: unknown): Failure =>
     ? "microphoneDenied"
     : "microphoneFailed";
 
-const failureOf = (error: unknown): Failure =>
-  error instanceof Refused
-    ? "dictationRefused"
-    : error instanceof TooManyRequests
-      ? "tooManyRequests"
-      : "dictationFailed";
-
 /** Turns what the visitor says into a text. */
-export function useDictation(
-  { accountId, agentSlug, target }: WidgetSettings,
-  conversationId: string,
-  onText: (text: string) => void,
-) {
-  /** The microphone, while it is recorded. */
-  const [stream, setStream] = useState<MediaStream>();
+export function useDictation(server: Server, onText: (text: string) => void) {
+  /** Set while it records. */
+  const [recorder, setRecorder] = useState<MediaRecorder>();
   const [transcribing, setTranscribing] = useState(false);
   const [failure, setFailure] = useState<Failure>();
-  const recorder = useRef<MediaRecorder>(undefined);
   /** From the click on the microphone until there is a text. */
   const attempt = useRef<AbortController>(undefined);
 
@@ -53,8 +42,7 @@ export function useDictation(
   const reset = (reason?: Failure) => {
     attempt.current?.abort();
     attempt.current = undefined;
-    recorder.current = undefined;
-    setStream(undefined);
+    setRecorder(undefined);
     setTranscribing(false);
     setFailure(reason);
   };
@@ -63,8 +51,7 @@ export function useDictation(
 
   /** Before the server has done it, the field is back for the focus. */
   const finish = () => {
-    recorder.current = undefined;
-    setStream(undefined);
+    setRecorder(undefined);
     setTranscribing(true);
   };
 
@@ -72,7 +59,10 @@ export function useDictation(
   const record = async (microphone: MediaStream, signal: AbortSignal) => {
     // The chat can be closed while the browser asks the visitor.
     signal.throwIfAborted();
-    const media = new MediaRecorder(microphone, { mimeType: recordingType() });
+    const media = new MediaRecorder(microphone, {
+      mimeType: recordingType(),
+      audioBitsPerSecond: BITS_PER_SECOND,
+    });
     const pieces: Blob[] = [];
     media.ondataavailable = ({ data }) => pieces.push(data);
     const ended = new Promise((resolve, reject) => {
@@ -80,8 +70,7 @@ export function useDictation(
       signal.addEventListener("abort", reject);
     });
     media.start();
-    recorder.current = media;
-    setStream(microphone);
+    setRecorder(media);
     const limit = setTimeout(() => media.stop(), MAX_RECORDING_MS);
     await ended.finally(() => clearTimeout(limit));
     return new Blob(pieces, { type: media.mimeType });
@@ -101,19 +90,17 @@ export function useDictation(
       );
       finish();
       timer = setTimeout(() => controller.abort(), GIVE_UP_MS);
-      const text = await transcribe(
-        recording,
-        conversationId,
-        target,
-        createFetchConfig(agentSlug, accountId),
-        signal,
-      );
+      const text = await transcribe(recording, ...server, signal);
       if (attempt.current !== controller) return;
       reset(text ? undefined : "dictationEmpty");
       if (text) onText(text);
     } catch (error) {
       if (attempt.current === controller) {
-        reset(microphone ? failureOf(error) : microphoneFailure(error));
+        reset(
+          microphone
+            ? failureOf(error, "dictationRefused", "dictationFailed")
+            : microphoneFailure(error),
+        );
       }
     } finally {
       clearTimeout(timer);
@@ -122,14 +109,14 @@ export function useDictation(
 
   return {
     possible: recordingType() !== undefined,
-    stream,
+    stream: recorder?.stream,
     transcribing,
     failure,
     dismissFailure: () => setFailure(undefined),
     /** Starts a recording or finishes it. */
     toggle: () => {
-      if (recorder.current) {
-        recorder.current.stop();
+      if (recorder) {
+        recorder.stop();
         finish();
       } else if (!attempt.current) start();
     },

@@ -47,7 +47,8 @@ export function Composer({
   }, [value, stream]);
 
   const submit = () => {
-    if (text) onSend(text);
+    // While it records, the text in the field is not complete yet.
+    if (text && !stream) onSend(text);
     else field.current?.focus();
   };
 
@@ -104,10 +105,8 @@ export function Composer({
           label={t(running ? "stop" : "send")}
           disabled={running ? stopping : !text || stream !== undefined}
           onClick={() => {
-            if (!running) {
-              // The text in the field is not complete yet.
-              if (!stream) submit();
-            } else if (!stopping) {
+            if (!running) submit();
+            else if (!stopping) {
               onStop();
               focusField();
             }

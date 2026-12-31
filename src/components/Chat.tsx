@@ -25,6 +25,7 @@ export function Chat({
   onSend: () => void;
 }) {
   const {
+    server,
     messages,
     running,
     stopping,
@@ -36,10 +37,8 @@ export function Chat({
   } = useMessages(settings, conversation);
   const [draft, setDraft] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
-  const dictation = useDictation(
-    settings,
-    conversation.conversationId,
-    (text) => setDraft((typed) => (typed.trim() ? `${typed.trimEnd()} ${text}` : text)),
+  const dictation = useDictation(server, (text) =>
+    setDraft((typed) => (typed.trim() ? `${typed.trimEnd()} ${text}` : text)),
   );
   const { inputPlaceholderDe, inputPlaceholderEn } = conversation;
 
