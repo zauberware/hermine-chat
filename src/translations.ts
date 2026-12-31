@@ -33,7 +33,7 @@ const de = {
   callSpeaking: "Die KI spricht …",
   callStart: "Anruf starten",
   callThinking: "Einen Moment bitte …",
-  callUnmute: "Mikrofon an",
+  callUnmute: "Mikrofon einschalten",
   cancel: "Abbrechen",
   close: "Schließen",
   closeChat: "Chat schließen",
@@ -129,7 +129,7 @@ const de = {
   sending: "Wird gesendet …",
   share: "Diese Unterhaltung mit dem Kommentar teilen",
   shareHint:
-    "Das Team hinter diesem Chat und der Support von hermine.ai können dann alle Nachrichten über einen Link lesen, auch spätere, bis Sie den Chat löschen. Ihr Kommentar wird auch ohne Häkchen gesendet.",
+    "Alle, die den Link dazu haben, können dann alle Nachrichten lesen, zum Beispiel das Team hinter diesem Chat und der Support von hermine.ai. Das gilt auch für spätere Nachrichten, bis der Chat gelöscht wird. Ihr Kommentar wird auch ohne Häkchen gesendet.",
   showNotice: "Datenschutzhinweis anzeigen",
   sources: "Quellen",
   sourcesAll: "Alle anzeigen",
@@ -143,7 +143,7 @@ const de = {
   stepRunning: "läuft",
   steps: "Arbeitsschritte",
   stop: "Antwort anhalten",
-  stopFailed: "Die Antwort konnte nicht angehalten werden.",
+  stopFailed: "Die Antwort konnte nicht angehalten werden. Bitte versuchen Sie es erneut.",
   teaserSubText: "Klicken Sie hier, um zu chatten",
   teaserText: "Hallo!",
   tooManyRequests:
@@ -156,7 +156,7 @@ const de = {
   withdraw: "Zustimmung widerrufen",
   withdrawn: "Ihre Zustimmung ist widerrufen.",
   withdrawnChatStays:
-    "Ihre Zustimmung ist widerrufen. Der bisherige Chat bleibt gespeichert, bis Sie ihn hier unter „Datenschutz“ löschen.",
+    "Ihre Zustimmung ist widerrufen. Der bisherige Chat bleibt gespeichert, bis Sie ihn hier unter „Datenschutz“ löschen oder seine Speicherdauer abläuft.",
   withdrawnChatStored:
     "Ihre Zustimmung ist widerrufen. Der bisherige Chat bleibt auf dem Server gespeichert.",
   you: "Sie:",
@@ -283,7 +283,7 @@ const en: typeof de = {
   sending: "Sending …",
   share: "Share this conversation with the comment",
   shareHint:
-    "The team behind this chat and the support of hermine.ai can then read all messages through a link, also later ones, until you delete the chat. Your comment is sent without the tick too.",
+    "Everyone who has the link can then read all messages, for example the team behind this chat and the support of hermine.ai. This includes later messages, until the chat is deleted. Your comment is sent without the tick too.",
   showNotice: "Show privacy notice",
   sources: "Sources",
   sourcesAll: "Show all",
@@ -296,7 +296,7 @@ const en: typeof de = {
   stepRunning: "in progress",
   steps: "What the assistant did",
   stop: "Stop the answer",
-  stopFailed: "The answer could not be stopped.",
+  stopFailed: "The answer could not be stopped. Please try again.",
   teaserSubText: "Click here to chat",
   teaserText: "Hello!",
   tooManyRequests:
@@ -309,7 +309,7 @@ const en: typeof de = {
   withdraw: "Withdraw consent",
   withdrawn: "Your consent has been withdrawn.",
   withdrawnChatStays:
-    "Your consent has been withdrawn. The previous chat stays stored until you delete it here under “Data privacy”.",
+    "Your consent has been withdrawn. The previous chat stays stored until you delete it here under “Data privacy” or its storage time is over.",
   withdrawnChatStored:
     "Your consent has been withdrawn. The previous chat stays stored on the server.",
   you: "You:",

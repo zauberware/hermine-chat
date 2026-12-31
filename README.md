@@ -51,6 +51,8 @@ Do not load the widget in the `<head>` if your page uses an import map (`<script
 
 #### Versions
 
+This README describes version 2. `current` still serves version 1, where the options marked as new have no effect. The README of version 1 is on [`main`](https://github.com/zauberware/hermine-chat/tree/main).
+
 The example above always fetches the most recent version (`current`). Be aware that there might be some breaking changes. To use a specific version number, load the widget from this address instead:
 
 ```html
@@ -186,9 +188,9 @@ Yes, in two ways:
 - Give an element of your page the class `hermine-chat-opener`, and a click on it opens the chat window. With `hermine-chat-toggler`, a click also closes it. It does not matter when the element is added to the page.
 - Add the query parameter `?hermine_chat_open=true` to a link, and the chat window opens with the page, for example `https://hermine.ai/agents?hermine_chat_open=true`. The widget removes the parameter from the address again, everything else in the address and in `history.state` stays.
 
-### How to change the avatar in the ai chat messages?
+### How to change the picture of the chat?
 
-The image from the floating button is loaded from the hermine.ai application. The property used for the image is the `ai_icon`.
+The header of the chat, and the button with `floatingButtonIcon: "image"`, show the picture of the agent. Change it at the agent in hermine.ai.
 
 ## Development
 

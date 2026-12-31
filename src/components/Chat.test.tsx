@@ -200,7 +200,7 @@ it("says when the answer cannot be stopped, and lets the visitor try again", asy
   await askAndWait();
   server.respond = () => status(502);
   fireEvent.click(button("Antwort anhalten"));
-  await screen.findByText("Die Antwort konnte nicht angehalten werden.");
+  await screen.findByText("Die Antwort konnte nicht angehalten werden. Bitte versuchen Sie es erneut.");
   expect(button("Antwort anhalten").getAttribute("aria-disabled")).toBe(
     "false",
   );
