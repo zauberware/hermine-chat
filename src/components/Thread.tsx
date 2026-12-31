@@ -3,6 +3,7 @@ import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import type { IConversation, IFeedback, IMessage } from "../api";
 import { language, t } from "../translations";
 import type { useReadAloud } from "../useReadAloud";
+import { Announcer } from "./Announcer";
 import { AnswerActions } from "./AnswerActions";
 import { IconButton } from "./IconButton";
 import { hasFailed, Message } from "./Message";
@@ -15,6 +16,7 @@ const END_PX = 64;
 
 export function Thread({
   messages,
+  refused,
   target,
   accepted,
   prompts,
@@ -24,6 +26,8 @@ export function Thread({
   onRate,
 }: {
   messages: IMessage[];
+  /** The last question or the wish for a new answer has failed. */
+  refused: boolean;
   target: string;
   /** Without the consent, nothing here can be sent to the server. */
   accepted: boolean;
@@ -36,17 +40,15 @@ export function Thread({
   onRate: (answer: IMessage, feedback: IFeedback) => Promise<boolean>;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
+  const lastMessage = useRef<HTMLDivElement>(null);
   const [atEnd, setAtEnd] = useState(true);
   const last = messages.at(-1);
   const start = messages.findIndex(({ message_type }) => message_type === "user");
   const started =
     start >= 0 || messages.some(({ message_type }) => message_type === "voice_call");
   // The last question and its answer.
-  const working = messages
-    .slice(-2)
-    .some(({ steps }) =>
-      Array.from(steps?.values() ?? []).some(({ state }) => state === "running"),
-    );
+  const steps = messages.slice(-2).flatMap((message) => [...(message.steps?.values() ?? [])]);
+  const working = steps.some(({ state }) => state === "running");
   const examples = accepted ? prompts.filter((prompt) => prompt?.trim()) : [];
 
   const scrollToEnd = () => {
@@ -117,9 +119,12 @@ export function Thread({
 
   return (
     <div className="relative min-h-0 flex-1">
+      <Announcer last={last} steps={steps} refused={refused} answer={lastMessage} />
       <div
         ref={scroller}
         role="log"
+        // The announcer speaks for it.
+        aria-live="off"
         aria-label={t("messages")}
         tabIndex={0}
         onScroll={({ currentTarget }) => {
@@ -129,12 +134,16 @@ export function Thread({
         className="h-full overflow-y-auto overscroll-contain px-4 focus-visible:-outline-offset-2"
       >
         <div
-          className={`flex min-h-full flex-col gap-6 py-6 text-[15px] leading-relaxed ${started ? "" : "justify-end"}`}
+          className={`relative flex min-h-full flex-col gap-6 py-6 text-[15px] leading-relaxed ${started ? "" : "justify-end"}`}
         >
           {started && notice}
           {messages.map((message, index) => (
             <Fragment key={message.id}>
-              <Message message={message} target={target} />
+              <Message
+                ref={message === last ? lastMessage : undefined}
+                message={message}
+                target={target}
+              />
               {message.steps && (
                 <Steps steps={message.steps} answer={messages[index + 1]} />
               )}

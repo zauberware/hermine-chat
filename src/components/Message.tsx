@@ -1,5 +1,5 @@
 import { Phone } from "lucide-react";
-import { memo } from "react";
+import { memo, type Ref } from "react";
 import type { IMessage } from "../api";
 import { language, t } from "../translations";
 import { MarkdownText } from "./MarkdownText";
@@ -8,11 +8,20 @@ import { MarkdownText } from "./MarkdownText";
 export const hasFailed = ({ has_errors, is_finished, result }: IMessage) =>
   has_errors || (is_finished && !result?.trim());
 
+/** Who has written it. On the screen, the looks tell. */
+const Speaker = ({ name }: { name: string }) => (
+  <span lang={language()} className="sr-only select-none">
+    {name}{" "}
+  </span>
+);
+
 /** A question in a bubble, an answer, or the beginning of a call. */
 export const Message = memo(function Message({
+  ref,
   message,
   target,
 }: {
+  ref?: Ref<HTMLDivElement>;
   message: IMessage;
   target: string;
 }) {
@@ -20,6 +29,7 @@ export const Message = memo(function Message({
   if (message_type === "user") {
     return (
       <p className="max-w-[80%] self-end rounded-lg border border-border bg-card px-4 py-3 wrap-break-word whitespace-pre-wrap shadow-(--hermine-shadow-bubble)">
+        <Speaker name={t("you")} />
         {result}
       </p>
     );
@@ -39,7 +49,7 @@ export const Message = memo(function Message({
 
   if (hasFailed(message)) {
     return (
-      <p lang={language()} className="text-destructive">
+      <p ref={ref} lang={language()} className="text-destructive">
         {t(
           error_reason === "limit"
             ? "answerLimit"
@@ -52,8 +62,11 @@ export const Message = memo(function Message({
   }
   if (!result?.trim()) return null;
   return (
-    <MarkdownText target={target} busy={!is_finished}>
-      {result}
-    </MarkdownText>
+    <div ref={ref}>
+      <Speaker name={t("assistant")} />
+      <MarkdownText target={target} busy={!is_finished}>
+        {result}
+      </MarkdownText>
+    </div>
   );
 });

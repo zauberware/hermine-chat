@@ -53,8 +53,7 @@ export function Steps({
       {(!canFold || open) && (
         <ol aria-label={t("steps")} className="space-y-2 py-1">
           {lines.map(([label, done]) => (
-            // Atomic, so that a screen reader says what is done.
-            <li key={label} aria-atomic className="flex items-center gap-2.5">
+            <li key={label} className="flex items-center gap-2.5">
               {done ? (
                 <Check
                   role="img"

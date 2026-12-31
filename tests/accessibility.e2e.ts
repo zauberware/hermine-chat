@@ -8,6 +8,7 @@ import {
   HERMINE,
   launcher,
   log,
+  openAndAccept,
   openCustomerPage,
 } from "./customerPage";
 import { QUESTION, startHermine } from "./hermine";
@@ -184,4 +185,55 @@ test("can be read with a zoom of 400 %", async ({ page }) => {
   await press(page, "Tab", text);
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => text.evaluate((it) => it.scrollTop)).toBeGreaterThan(0);
+});
+
+test("tells a screen reader each step and the complete answer, once", async ({
+  page,
+}) => {
+  const hermine = await startHermine(page);
+  await openCustomerPage(page, { policy: customerPolicy });
+  await openAndAccept(page);
+  await expect(log(page)).toHaveAttribute("aria-live", "off");
+  const line = chat(page).locator("[role=status]:has(+ [role=log])");
+  await expect(line).toHaveText("");
+
+  await chat(page).getByRole("button", { name: QUESTION }).click();
+  await expect(line).toHaveText("Antwort wird erstellt …");
+  await hermine.step("Sucht im Internet");
+  await expect(line).toHaveText("Sucht im Internet");
+  await hermine.write("Das **Rathaus** ist");
+  await expect(log(page).getByText("Das Rathaus ist")).toBeVisible();
+  await expect(line).toHaveText("Sucht im Internet");
+  await hermine.finish("Das **Rathaus** ist offen:\n\n- Mo\n- Di");
+  await expect(line).toHaveText("Assistent: Das Rathaus ist offen: Mo Di");
+  // Then it is only in the messages.
+  await expect(line).toHaveText("", { timeout: 7000 });
+
+  await page.reload();
+  await launcher(page).click();
+  await expect(log(page).getByText("Das Rathaus ist offen:")).toBeVisible();
+  await expect(line).toHaveText("");
+});
+
+test("holds still for visitors who want less motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const hermine = await startHermine(page);
+  await openCustomerPage(page);
+  await openAndAccept(page);
+  const moving = () =>
+    page.locator(".widget-root").evaluate((root) =>
+      root
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation instanceof CSSAnimation)
+        .map((animation) => (animation as CSSAnimation).animationName),
+    );
+  await chat(page).getByRole("button", { name: QUESTION }).click();
+  await expect(log(page)).toContainText("Antwort wird erstellt …");
+  expect(await moving()).toEqual([]);
+  await hermine.step("Sucht im Internet");
+  await expect(chat(page).getByRole("img", { name: "läuft" })).toBeVisible();
+  expect(await moving()).toEqual([]);
+  await hermine.write("Das Rathaus");
+  await expect(log(page).getByText("Das Rathaus", { exact: true })).toBeVisible();
+  expect(await moving()).toEqual([]);
 });

@@ -90,6 +90,8 @@ const show = (
 };
 
 const status = (code: number) => new Response(null, { status: code });
+/** What is on the screen. A screen reader hears the same from a line next to it. */
+const log = () => within(screen.getByRole("log"));
 const field = () => screen.getByRole<HTMLTextAreaElement>("textbox");
 const button = (name: string) => screen.getByRole("button", { name });
 const ask = (text = "Wann ist offen?") => {
@@ -132,6 +134,7 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(HTMLElement.prototype, "innerText");
   localStorage.clear();
 });
 
@@ -160,11 +163,11 @@ it("shows the answer while it is written, then as it was saved", async () => {
   show();
   await askAndWait();
   expect(field().value).toBe("");
-  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(log().getByText("Antwort wird erstellt …")).toBeTruthy();
 
   await receive({ result: "Das Rathaus" });
   expect(screen.getByText("Das Rathaus")).toBeTruthy();
-  expect(screen.queryByText("Antwort wird erstellt …")).toBeNull();
+  expect(log().queryByText("Antwort wird erstellt …")).toBeNull();
   // A saved conversation that is older than the last piece.
   await act(async () => channel().connected());
   expect(screen.getByText("Das Rathaus")).toBeTruthy();
@@ -184,7 +187,7 @@ it("shows a piece of the answer that is faster than the saved conversation", asy
   await receive({ result: "Das" });
   await receive({ result: "Das Rathaus" });
   expect(screen.getByText("Das Rathaus")).toBeTruthy();
-  expect(screen.queryByText("Antwort wird erstellt …")).toBeNull();
+  expect(log().queryByText("Antwort wird erstellt …")).toBeNull();
 });
 
 it("keeps a question that a slow request for the conversation does not know", async () => {
@@ -207,7 +210,7 @@ it("starts again when the server does, after an error", async () => {
   await askAndWait();
   await receive({ result: "Das Rathaus" });
   await receive({ result: "..." });
-  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(log().getByText("Antwort wird erstellt …")).toBeTruthy();
   await receive({ result: "Das" });
   expect(screen.getByText("Das")).toBeTruthy();
 });
@@ -220,7 +223,7 @@ it("does not call a question lost when only the answer to it was", async () => {
   show();
   await askAndWait();
   expect(screen.getAllByText("Wann ist offen?")).toHaveLength(1);
-  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(log().getByText("Antwort wird erstellt …")).toBeTruthy();
   expect(screen.queryByText(/nicht gesendet/)).toBeNull();
   expect(field().value).toBe("");
 });
@@ -335,7 +338,7 @@ it.each([
   ask();
   await screen.findByText(text);
   expect(field().value).toBe("Wann ist offen?");
-  expect(screen.queryByText("Antwort wird erstellt …")).toBeNull();
+  expect(log().queryByText("Antwort wird erstellt …")).toBeNull();
 });
 
 it.each([
@@ -371,7 +374,7 @@ it("starts a failed answer again and shows the new one", async () => {
     return Response.json({ status: "ok" });
   };
   fireEvent.click(button("Erneut versuchen"));
-  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(log().getByText("Antwort wird erstellt …")).toBeTruthy();
   expect(screen.queryByText(/konnte nicht erstellt werden/)).toBeNull();
   expect(document.activeElement).toBe(screen.getByRole("log"));
   await act(async () => {});
@@ -399,7 +402,7 @@ it("does not go back to the last answer that is loaded once more in between", as
   fireEvent.click(button("Erneut versuchen"));
   await act(async () => channel().connected());
   await act(async () => start(Response.json({ status: "ok" })));
-  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(log().getByText("Antwort wird erstellt …")).toBeTruthy();
 });
 
 it("keeps a new answer that is faster than the reply to the request", async () => {
@@ -693,7 +696,7 @@ it("keeps the answer when it cannot be created again", async () => {
     Response.json({ messages: [message({}), question, unwritten], prompts: [] });
   fireEvent.click(button("Antwort neu erzeugen"));
   await act(async () => {});
-  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(log().getByText("Antwort wird erstellt …")).toBeTruthy();
   expect(screen.queryByText(/nicht erreichbar/)).toBeNull();
 });
 
@@ -793,14 +796,14 @@ it("shows the recorded steps, one line for each kind, and folds them away when t
     "Sucht im Internet: läuft",
   ]);
   expect(summary()).toBeNull();
-  expect(screen.queryByText("Antwort wird erstellt …")).toBeNull();
+  expect(log().queryByText("Antwort wird erstellt …")).toBeNull();
   // The saved conversation knows nothing of the steps.
   await act(async () => channel().connected());
   expect(steps()).toHaveLength(3);
 
   await next("Liest eine Webseite", "done");
   // Between two steps.
-  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(log().getByText("Antwort wird erstellt …")).toBeTruthy();
   await next("Sucht im Internet", "running");
   expect(steps()).toEqual([
     "Denkt nach: erledigt",
@@ -840,7 +843,7 @@ it("lets no step run on after a stop, although its end never came", async () => 
   // It does not count for the next question either.
   respond = () => new Promise(() => {});
   ask("Und am Samstag?");
-  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(log().getByText("Antwort wird erstellt …")).toBeTruthy();
 });
 
 it("shows no steps as done and no sources for an answer that failed", async () => {
@@ -884,7 +887,123 @@ it("ends a step without an end when the text goes on, and forgets all when the s
 
   await receive({ result: "..." });
   expect(screen.queryByRole("list")).toBeNull();
-  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(log().getByText("Antwort wird erstellt …")).toBeTruthy();
+});
+
+/** What a screen reader has heard, one after the other. */
+const listen = () => {
+  // jsdom has no layout and so no innerText.
+  const { get } = Object.getOwnPropertyDescriptor(Node.prototype, "textContent")!;
+  Object.defineProperty(HTMLElement.prototype, "innerText", { get, configurable: true });
+  const heard: string[] = [];
+  const line = screen.getByRole("log").parentElement!.querySelector("[role=status]")!;
+  new MutationObserver(() => {
+    if (line.textContent) heard.push(line.textContent);
+  }).observe(line, { childList: true, characterData: true, subtree: true });
+  return heard;
+};
+
+it("tells a screen reader each step and the complete answer, once", async () => {
+  show();
+  const heard = listen();
+  await askAndWait();
+  await replay(
+    step("s1", "running", "Sucht im Internet"),
+    step("s1", "done", "Sucht im Internet"),
+    step("s2", "running", "Liest eine Webseite"),
+  );
+  await receive({ result: "Ab" });
+  await receive({ result: "Ab **8**" });
+  saved = [message({}), question, message({ id: "a1", result: "Ab **8** Uhr." })];
+  await receive({ result: "Ab **8** Uhr.", is_finished: true });
+  await act(async () => channel().connected());
+  expect(heard).toEqual([
+    "Antwort wird erstellt …",
+    "Sucht im Internet",
+    "Liest eine Webseite",
+    "Assistent: Ab 8 Uhr.",
+  ]);
+});
+
+it("tells a screen reader each failure, also the same one again", async () => {
+  saved = [message({}), question, failed];
+  show();
+  const heard = listen();
+  for (let tries = 0; tries < 2; tries++) {
+    fireEvent.click(button("Erneut versuchen"));
+    await act(async () => {});
+    await receive({ ...failed });
+  }
+  const failure = "Die Antwort konnte nicht erstellt werden.";
+  expect(heard).toEqual([
+    "Antwort wird erstellt …",
+    failure,
+    "Antwort wird erstellt …",
+    failure,
+  ]);
+});
+
+it("tells a screen reader an answer although the reply to the request was lost", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  saved = [message({}), question, message({ id: "a1", result: "Ab 8 Uhr." })];
+  const loadSaved = load;
+  const offline = () => Promise.reject(new TypeError("Failed"));
+  show();
+  const heard = listen();
+
+  respond = load = offline;
+  fireEvent.click(button("Antwort neu erzeugen"));
+  await screen.findByText(/nicht erreichbar/);
+  // It was written all the same.
+  await receive({ result: "Um 8.", is_finished: true });
+
+  ask("Und am Samstag?");
+  await vi.waitFor(() => expect(screen.queryByText("Und am Samstag?", { selector: "p" })).toBeNull());
+  const next = message({ id: "q2", message_type: "user", result: "Und am Samstag?" });
+  saved = [...saved, next, message({ id: "a2", result: "...", is_finished: false })];
+  load = loadSaved;
+  await act(async () => channel().connected());
+  await receive({ id: "a2", result: "Nie.", is_finished: true });
+
+  load = offline;
+  ask("Und am Sonntag?");
+  await vi.waitFor(() =>
+    expect(screen.queryByText("Und am Sonntag?", { selector: "p" })).toBeNull(),
+  );
+  // This time the answer is complete when the connection is back.
+  saved = [
+    ...saved,
+    message({ id: "q3", message_type: "user", result: "Und am Sonntag?" }),
+    message({ id: "a3", result: "Auch nicht." }),
+  ];
+  load = loadSaved;
+  await act(async () => channel().connected());
+  // The text of a call has been heard.
+  saved = [...saved, message({ id: "c1", result: "Guten Tag.", voice_session_id: "7" })];
+  await act(async () => channel().connected());
+  expect(heard).toEqual([
+    "Antwort wird erstellt …",
+    "Assistent: Um 8.",
+    "Antwort wird erstellt …",
+    "Antwort wird erstellt …",
+    "Assistent: Nie.",
+    "Antwort wird erstellt …",
+    "Assistent: Auch nicht.",
+  ]);
+});
+
+it("does not read the last answer out again when a question is refused", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const last = message({ id: "a1", result: "Ab 8 Uhr." });
+  saved = [message({}), question, last];
+  show();
+  const heard = listen();
+  respond = () => status(404);
+  ask("Und am Samstag?");
+  await screen.findByText(/konnte nicht gesendet werden/);
+  fireEvent.click(button("Antwort neu erzeugen"));
+  await screen.findByText(/konnte nicht neu erzeugt werden/);
+  expect(heard).toEqual(["Antwort wird erstellt …", "Antwort wird erstellt …"]);
 });
 
 it("lets a step that is done run again", async () => {

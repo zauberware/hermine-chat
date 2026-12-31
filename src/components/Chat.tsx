@@ -104,6 +104,7 @@ export function Chat({
     <div className="mx-auto flex min-h-60 w-full max-w-2xl flex-1 flex-col">
       <Thread
         messages={messages}
+        refused={failure !== undefined}
         target={settings.target}
         accepted={accepted}
         prompts={conversation.prompts}
@@ -130,7 +131,7 @@ export function Chat({
       <p
         role="status"
         lang={language()}
-        className="px-4 pb-2 text-xs text-destructive empty:hidden"
+        className="px-4 text-xs text-destructive not-empty:pb-2"
       >
         {failure && t(failure)}
       </p>
