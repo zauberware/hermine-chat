@@ -45,7 +45,8 @@ const settle = (page: Page) =>
 const openWithField = async (page: Page) => {
   // Not with the pointer, a real page can cover the button with a cookie banner.
   await launcher(page).evaluate((button: HTMLElement) => button.click());
-  await expect(chat(page).getByText("Fragen zum Rathaus")).toBeVisible();
+  // Not by a text, the settings of a real page can replace it.
+  await expect(chat(page).getByRole("status")).toBeEmpty();
   await page
     .locator(".widget-root")
     .evaluate((root) => root.append(document.createElement("textarea")));
@@ -482,6 +483,43 @@ test("keeps the close button of a long teaser on a low screen", async ({
   const dismiss = page.getByRole("button", { name: /^(Hinweis|Hide)/ });
   await expect(dismiss).toBeInViewport({ ratio: 1 });
   await expect(launcher(page)).toBeInViewport({ ratio: 1 });
+  const teaser = page.getByRole("button", { name: /Sehr lang/ });
+  await teaser.hover();
+  await page.mouse.wheel(0, 200);
+  await expect
+    .poll(() => teaser.evaluate(({ scrollTop }) => scrollTop))
+    .toBeGreaterThan(0);
+});
+
+test("moves the focus without moving the page", async ({ page }) => {
+  await openCustomerPage(page, {
+    css: "body { height: 5000px }",
+    settings: { teaserEnabled: true },
+  });
+  await expect(launcher(page)).toBeVisible();
+  await page.evaluate(() =>
+    document.body.insertAdjacentHTML(
+      "afterbegin",
+      '<button class="hermine-chat-opener">Fragen</button>',
+    ),
+  );
+  await page.evaluate(() => window.scrollTo(0, 1500));
+  await page.getByRole("button", { name: /^(Hinweis|Hide)/ }).click();
+  await expect(launcher(page)).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(1500);
+
+  const opener = page.getByText("Fragen", { exact: true });
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await expect(chat(page)).toBeFocused();
+  await page.evaluate(() => window.scrollTo(0, 1500));
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(1500);
+
+  await launcher(page).click();
+  await expect(chat(page)).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(1500);
 });
 
 test("fills the screen on request and always on a phone", async ({ page }) => {

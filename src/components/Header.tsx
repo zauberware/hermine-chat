@@ -27,6 +27,7 @@ export function Header({
   onClose: () => void;
 }) {
   const subtitle = settings.chatSubTitle || conversation?.subtitle;
+  const linkLabel = `${title}, ${t("openInNewTab")}`;
   const { target, accountId, agentSlug } = settings;
 
   return (
@@ -43,8 +44,8 @@ export function Header({
               href={`${target}/c/${accountId}/${agentSlug}?conversation_id=${conversation.conversationId}`}
               target="_blank"
               rel="noopener noreferrer"
-              title={t("openInNewTab")}
-              aria-label={`${title}, ${t("openInNewTab")}`}
+              title={linkLabel}
+              aria-label={linkLabel}
               className="inline-flex max-w-full items-center gap-1.5 rounded-sm hover:underline pointer-coarse:py-1"
             >
               <span className="truncate">{title}</span>

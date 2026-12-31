@@ -79,10 +79,12 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
     const before = document.activeElement as HTMLElement | null;
     chatWindow.current?.focus();
     return () => {
+      const button = launcher.current;
+      const { host } = (button?.getRootNode() ?? {}) as Partial<ShadowRoot>;
       const now = document.activeElement;
       // The visitor has gone on in the page.
-      if (now && now !== document.body && !now.shadowRoot) return;
-      launcher.current?.focus();
+      if (now && now !== document.body && now !== host) return;
+      button?.focus({ preventScroll: true });
       if (before !== document.body) before?.focus({ preventScroll: true });
     };
   }, [isOpen]);

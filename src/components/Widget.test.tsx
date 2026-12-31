@@ -1,5 +1,12 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 import { adoptSettings, type ISettings } from "../settings";
 import { Widget } from "./Widget";
 
@@ -78,9 +85,12 @@ it("shows the picture of the agent as soon as it is loaded", async () => {
   expect(container.querySelector("svg")).toBeNull();
 });
 
-it("shows the picture where the browser refuses the storage", async () => {
-  vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
-    throw new DOMException("Denied", "SecurityError");
+it.each([
+  ["refuses the storage", () => vi.spyOn(window, "localStorage", "get")],
+  ["has no room left in it", () => vi.spyOn(Storage.prototype, "setItem")],
+])("shows the picture where the browser %s", async (_, spy) => {
+  (spy() as MockInstance).mockImplementation(() => {
+    throw new DOMException("Denied");
   });
   const { container } = show({ floatingButtonIcon: "image" });
   await vi.waitFor(() =>
@@ -161,9 +171,12 @@ it("says that it loads, then that it failed, and tries again", async () => {
 
 it("tries again on opening if the picture could not be loaded with the page", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+  // As a wrapper of the page around fetch can write it.
+  fetchMock.mockRejectedValue(new TypeError("Failed: /conversations/1"));
   show({ floatingButtonIcon: "image" });
   await vi.waitFor(() => expect(console.error).toHaveBeenCalled());
+  // The page can record its console.
+  expect(String(vi.mocked(console.error).mock.calls)).not.toContain("/1");
 
   fetchMock.mockImplementation(answer("2"));
   click("Chat");
