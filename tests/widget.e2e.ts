@@ -133,10 +133,39 @@ test("takes a spacing without a unit for px, as version 1 did", async ({
   page,
 }) => {
   await openCustomerPage(page, {
-    settings: { spacingBottom: 30, spacingRight: 40 } as never,
+    settings: { spacingBottom: 30, spacingRight: 40 },
   });
   await expect(launcher(page)).toHaveCSS("margin-bottom", "30px");
   await expect(launcher(page)).toHaveCSS("margin-right", "40px");
+});
+
+test("does not take its place from a variable of the page", async ({
+  page,
+}) => {
+  await openCustomerPage(page, {
+    css: ":root { --widget-right: 300px; --widget-bottom: 200px }",
+  });
+  await expect(launcher(page)).toHaveCSS("margin-right", "24px");
+  await expect(launcher(page)).toHaveCSS("margin-bottom", "24px");
+});
+
+test("sits at the top with location top", async ({ page }) => {
+  await openCustomerPage(page, {
+    settings: { location: "top", spacingTop: "50px" },
+  });
+  expect((await launcher(page).boundingBox())!.y).toBeCloseTo(50);
+});
+
+test("shows the focus on light and on dark pages", async ({ page }) => {
+  await openCustomerPage(page);
+  await expect(launcher(page)).toHaveCSS("outline-style", "none");
+  await launcher(page).focus();
+  await expect(launcher(page)).toHaveCSS("outline-style", "solid");
+  await expect(launcher(page)).toHaveCSS("outline-color", "rgb(28, 28, 28)");
+  await expect(launcher(page)).toHaveCSS(
+    "box-shadow",
+    /rgb\(255, 255, 255\) 0px 0px 0px 2px/,
+  );
 });
 
 test("sits in the middle of the edge with location center", async ({
@@ -161,20 +190,26 @@ for (const location of ["bottom", "center"] as const) {
   });
 }
 
-test("stays below what the page puts on top, for example a cookie banner", async ({
-  page,
-}) => {
-  await openCustomerPage(page, {
-    css: "h1 { position: fixed; inset: 0; margin: 0; z-index: 10000 }",
+for (const [layer, onTop] of [
+  [9998, "DIV"],
+  [10000, "H1"],
+] as const) {
+  // Above the content, below for example a cookie banner.
+  test(`lies on layer 9999 as in version 1, page on ${layer}`, async ({
+    page,
+  }) => {
+    await openCustomerPage(page, {
+      css: `h1 { position: fixed; inset: 0; margin: 0; z-index: ${layer} }`,
+    });
+    await expect(launcher(page)).toBeVisible();
+    const box = await launcher(page).boundingBox();
+    const found = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.tagName,
+      [box!.x + 20, box!.y + 20],
+    );
+    expect(found).toBe(onTop);
   });
-  await expect(launcher(page)).toBeVisible();
-  const box = await launcher(page).boundingBox();
-  const onTop = await page.evaluate(
-    ([x, y]) => document.elementFromPoint(x, y)?.tagName,
-    [box!.x + 20, box!.y + 20],
-  );
-  expect(onTop).toBe("H1");
-});
+}
 
 test("can be hidden by the page as in version 1", async ({ page }) => {
   await openCustomerPage(page, {
@@ -216,8 +251,8 @@ for (const [name, settings, background, colour] of [
     ink,
   ],
   [
-    "a white surface of version 1, then a colour",
-    { floatingButtonBackgroundColor: "ivory", chatTitleColor: "navy" },
+    "a light surface of version 1, then a colour",
+    { messageBackgroundColor: "#e5e7eb", chatTitleColor: "navy" },
     "rgb(0, 0, 128)",
     white,
   ],
@@ -250,6 +285,20 @@ for (const [name, settings, background, colour] of [
     await expect(launcher(page)).toHaveCSS("color", colour);
   });
 }
+
+test("keeps the icon readable while the pointer is on the button", async ({
+  page,
+}) => {
+  await openCustomerPage(page, {
+    settings: { buttonBackgroundColor: "#ff0000" },
+  });
+  await expect(launcher(page)).toHaveCSS("color", ink);
+  await launcher(page).hover();
+  await expect(launcher(page)).toHaveCSS(
+    "background-color",
+    "rgb(255, 51, 51)",
+  );
+});
 
 test("leaves the page alone in a browser that is too old", async ({ page }) => {
   const errors: Error[] = [];

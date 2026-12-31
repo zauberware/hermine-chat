@@ -14,13 +14,16 @@ const LOCATIONS: Record<string, string> = {
 const inPx = (spacing?: string | number) =>
   typeof spacing === "number" ? `${spacing}px` : spacing;
 
-/** The round button at the edge of the page. It opens the chat as soon as there is a window. */
+/**
+ * The round button at the edge of the page. It opens the chat as soon as there is a window.
+ * High contrast modes make the transparent border visible.
+ */
 export function Launcher({ settings }: { settings: WidgetSettings }) {
   return (
     <button
       type="button"
       aria-label={settings.chatTitle ?? "Chat"}
-      className={`fixed right-0 mr-[10px] grid size-14 cursor-pointer place-items-center rounded-pill bg-primary text-primary-foreground shadow-(--shadow-float) transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground xs:mr-(--widget-right,24px) ${LOCATIONS[settings.location] ?? LOCATIONS.bottom}`}
+      className={`fixed right-0 mr-[10px] grid border border-transparent size-14 cursor-pointer place-items-center rounded-pill bg-primary text-primary-foreground shadow-(--shadow-float) transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground xs:mr-(--widget-right,24px) ${LOCATIONS[settings.location] ?? LOCATIONS.bottom}`}
       style={
         {
           "--widget-top": inPx(settings.spacingTop),

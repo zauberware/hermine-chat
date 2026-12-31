@@ -9,8 +9,8 @@ function readColour(colour: string, probe: HTMLElement) {
     /^color\(srgb ([^)]+)\)$/.exec(getComputedStyle(probe).color) ?? [];
   if (!channels) return undefined;
   const [red, green, blue, alpha = 1] = channels.split(/[ /]+/).map(Number);
-  // White was a surface or a text in version 1, never the colour of an action.
-  if (alpha === 0 || Math.min(red, green, blue) > 0.9) return undefined;
+  // White and light grey were surfaces or text in version 1, not the colour of an action.
+  if (alpha === 0 || Math.min(red, green, blue) > 0.85) return undefined;
   return [red, green, blue];
 }
 
@@ -32,15 +32,19 @@ export function actionColourTokens(colours: string[], shadow: ShadowRoot) {
   probe.remove();
   if (!channels) return {};
 
-  const rgb = (factor: number, alpha = 1) =>
-    `rgb(${channels.map((channel) => Math.round(channel * factor * 255)).join(" ")} / ${alpha})`;
+  const rgb = (values: number[], alpha = 1) =>
+    `rgb(${values.map((value) => Math.round(value * 255)).join(" ")} / ${alpha})`;
+  // From here on #1c1c1c has a higher contrast than white.
+  const isLight = luminance(channels) > 0.2;
   return {
-    "--primary": rgb(1),
-    // From here on #1c1c1c has the higher contrast.
-    "--primary-foreground": luminance(channels) > 0.2 ? "#1c1c1c" : "#ffffff",
-    "--primary-hover": rgb(0.8),
-    "--primary-soft": rgb(1, 0.12),
-    "--ring": rgb(1),
-    "--ring-soft": rgb(1, 0.28),
+    "--primary": rgb(channels),
+    "--primary-foreground": isLight ? "#1c1c1c" : "#ffffff",
+    // Away from the foreground, so that it stays readable.
+    "--primary-hover": rgb(
+      channels.map((channel) => channel * 0.8 + (isLight ? 0.2 : 0)),
+    ),
+    "--primary-soft": rgb(channels, 0.12),
+    "--ring": rgb(channels),
+    "--ring-soft": rgb(channels, 0.28),
   };
 }

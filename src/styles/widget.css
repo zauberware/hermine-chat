@@ -81,6 +81,11 @@
   font: 400 14px/1.5 --theme(--font-sans);
   color: var(--foreground);
 
+  /* Set by the button. A variable of the same name on the page must not get here. */
+  --widget-top: initial;
+  --widget-right: initial;
+  --widget-bottom: initial;
+
   /* Light colours of the hermine design system. */
   --background: #ffffff;
   --foreground: #1c1c1c;

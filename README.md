@@ -80,8 +80,8 @@ If you installed the widget via npm, only failed requests to hermine.ai and conv
 | `chatSubTitle` | Line below the title. | `string` | `We are here to help` |
 | `chatDescription` | Second line of the teaser if there is no `teaserSubText`. | `string` | `Ask us anything` |
 | `textInputPlaceholder` | Placeholder of the message field. | `string` | `Your question` |
-| `location` | Where the chat button sits at the right edge, by default `bottom`. | `'top' \| 'center' \| 'bottom'` | `top` |
-| `spacingTop` | Space to the top of the screen (with location `top`). | `number \| css size` | `10 \| '10px' \| '10%'` |
+| `location` | Where the chat button sits at the right edge, by default `bottom`. On phones `center` is `bottom`. | `'top' \| 'center' \| 'bottom'` | `top` |
+| `spacingTop` | Space to the top of the screen (with location `top`), or below the middle (with location `center`). | `number \| css size` | `10 \| '10px' \| '10%'` |
 | `spacingBottom` | Space to the bottom of the screen (with location `bottom`). | `number \| css size` | `10 \| '10px' \| '10%'` |
 | `spacingRight` | Space to the right of the screen. On phones all three are 10px. | `number \| css size` | `10 \| '10px' \| '10%'` |
 | `floatingButtonIcon` | Icon of the chat button. `image` shows the picture of the agent. | `'robot' \| 'chat' \| 'logo' \| 'image'` | `image` |
@@ -100,7 +100,7 @@ If you installed the widget via npm, only failed requests to hermine.ai and conv
 
 ### Colors
 
-Version 2 has one color of yours, the action color for buttons, links and focus. Everything else comes from the hermine design. These settings of version 1 set it, the first one with a valid value that is not white or nearly white wins. A value such as `var(--brand)` is read once, when the widget starts.
+Version 2 has one color of yours, the action color for buttons, links and focus. Everything else comes from the hermine design. These settings of version 1 set it, the first one with a valid value that is not transparent, white or nearly white wins. A value such as `var(--brand)` is read once, when the widget starts.
 
 | Option | Description | Type | Example |
 | --- | --- | --- | --- |
@@ -119,7 +119,7 @@ The widget names the ones you use in the browser console. You can remove them.
 
 ### Your page and the widget
 
-The widget lives in a shadow root. The CSS and the selectors of your page do not reach into it, and it does not change your page. You can still hide it with `display` or `visibility` on `#hermine-chat-container`.
+The widget lives in a shadow root. The CSS and the selectors of your page do not reach into it, and it does not change your page. You can still hide it with `display` or `visibility` on `#hermine-chat-container`. It lies on layer 9999, a `z-index` on that element has no effect.
 
 It needs Chrome 111, Safari 16.4, Firefox 128 or newer. In older browsers it may look different or not appear at all, your page is not affected.
 
