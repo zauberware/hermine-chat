@@ -8,7 +8,7 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { language, t } from "../translations";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
@@ -44,6 +44,10 @@ export function PrivacyMenu({
   const isOpen = open === "menu";
   const close = () => setOpen(undefined);
 
+  // Withdrawn in another tab. The notice would come back with the next consent.
+  useLayoutEffect(() => {
+    if (!notice) close();
+  }, [notice]);
   useEffect(() => {
     if (!isOpen) return;
     const onPointerDown = (event: PointerEvent) => {

@@ -19,6 +19,7 @@ export function Chat({
   settings,
   agent,
   conversation,
+  isAccepted,
   starting,
   onStarted,
   onSend,
@@ -33,6 +34,8 @@ export function Chat({
   settings: WidgetSettings;
   agent: IAgent;
   conversation: IConversation;
+  /** Whether the visitor still agrees to the privacy notice. */
+  isAccepted: () => boolean;
   /** The visitor has just agreed to the privacy notice and is about to write. */
   starting: boolean;
   onStarted: () => void;
@@ -61,7 +64,7 @@ export function Chat({
     stop,
     regenerate,
     rate,
-  } = useMessages(settings, conversation);
+  } = useMessages(settings, conversation, isAccepted);
   const [draft, setDraft] = useState(takeAlong.current);
   const started = hasStarted(messages, unsent);
   useLayoutEffect(() => {

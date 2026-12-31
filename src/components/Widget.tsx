@@ -94,13 +94,10 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
     isOpen || showsTeaser || settings.floatingButtonIcon === "image",
     () => loadAgent(settings),
   );
-  const consent = useConsent(
-    settings,
-    agent.value && (agent.value.privacyDisclaimer ?? ""),
-  );
+  const consent = useConsent(settings, agent.value?.privacyDisclaimer);
   // Creating it stores data of the visitor on the server.
-  const chat = useLoaded(isOpen && consent.accepted, (fresh) =>
-    loadOrCreateConversation(settings, fresh),
+  const chat = useLoaded(isOpen && consent.accepted, (left) =>
+    loadOrCreateConversation(settings, left, consent.isAccepted),
   );
   const image = agent.value?.imageUrl;
   const title = settings.chatTitle || agent.value?.agentName || "Chat";

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { WidgetSettings } from "./settings";
 import { keyFor, readJson, storage } from "./utils/storage";
 
@@ -32,9 +32,17 @@ export function useConsent(
     return () => window.removeEventListener("storage", onStorage);
   }, [key]);
 
+  /** Without a notice there is nothing to agree to. */
+  const accepted = notice !== undefined && (!notice.trim() || agreedTo === notice);
+  const latest = useRef(accepted);
+  useLayoutEffect(() => {
+    latest.current = accepted;
+  });
+
   return {
-    /** Without a notice there is nothing to agree to. */
-    accepted: notice !== undefined && (!notice.trim() || agreedTo === notice),
+    accepted,
+    /** For what waits for something else first. The consent can be over then. */
+    isAccepted: useCallback(() => latest.current, []),
     /** For every opening. An open chat keeps its consent, also when the time is up. */
     check: () => setAgreedTo(read()),
     accept: () => {

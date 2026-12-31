@@ -1,5 +1,6 @@
 import type { WidgetSettings } from "../settings";
 import {
+  adoptConversation,
   forgetDeletedConversation,
   getOwnershipToken,
   storeConversation,
@@ -100,7 +101,9 @@ export const loadAgent = async ({
     `${target}/chat/agent`,
     createFetchConfig(agentSlug, accountId)
   );
-  if (response.ok) return readJson(response);
+  const agent: IAgent | undefined = response.ok ? await readJson(response) : undefined;
+  // Without the notice, nobody knows whether there is something to agree to.
+  if (typeof agent?.privacyDisclaimer === "string") return agent;
   console.error(
     `HermineChat: could not load the agent (HTTP ${response.status}). ` +
       "Check that it is publicly accessible."
@@ -230,23 +233,32 @@ export const loadConversation = async (
   return { ...(await readJson(response)), conversationId };
 };
 
-/** The conversation the visitor had last with this agent, or a new one if there is none or on request. */
+/** The conversation the visitor had last with this agent, or a new one if there is none. */
 export const loadOrCreateConversation = async (
   settings: WidgetSettings,
-  fresh: boolean
+  /** The ids of those the visitor does not want any more. */
+  left: string[],
+  /** Whether the visitor still agrees to the privacy notice. */
+  isAccepted: () => boolean
 ): Promise<IConversation | undefined> => {
   const { accountId, agentSlug, target } = settings;
   const fetchConfig = createFetchConfig(agentSlug, accountId);
   // Can be gone: deleted by the visitor, or by the server after its time.
   // Of version 1, it can also be one with another agent of the website.
-  for (const { id } of fresh ? [] : storedConversations(settings)) {
+  const done = new Set(left);
+  // Reads the storage again each time: another tab can have started the next one.
+  const nextId = () => storedConversations(settings).find((id) => !done.has(id));
+  for (let id = nextId(); id && isAccepted(); id = nextId()) {
+    done.add(id);
     const conversation = await loadConversation(id, target, fetchConfig);
     if (!conversation) continue;
-    storeConversation(settings, id);
+    adoptConversation(settings, id);
     return conversation;
   }
 
+  if (!isAccepted()) return undefined;
   const id = await createConversation(settings);
+  if (!isAccepted()) return undefined;
   const conversation = id && (await loadConversation(id, target, fetchConfig));
   if (conversation) return conversation;
   // For example because the agent is no longer public. Without the id: it points

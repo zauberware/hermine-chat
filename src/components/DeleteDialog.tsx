@@ -3,9 +3,12 @@ import { RequestDialog } from "./RequestDialog";
 
 /** Asks before the chat is deleted, and stays until the server has done it. */
 export const DeleteDialog = ({
+  endsCall,
   onDelete,
   onClose,
 }: {
+  /** The visitor is in a call. */
+  endsCall: boolean;
   /** Resolves to false if the chat is still there. */
   onDelete: () => Promise<boolean>;
   onClose: () => void;
@@ -20,6 +23,9 @@ export const DeleteDialog = ({
     onConfirm={onDelete}
     onClose={onClose}
   >
-    <p lang={language()}>{t("deleteText")}</p>
+    <div lang={language()} className="space-y-2">
+      {endsCall && <p>{t("endsCall")}</p>}
+      <p>{t("deleteText")}</p>
+    </div>
   </RequestDialog>
 );

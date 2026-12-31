@@ -8,6 +8,7 @@ import {
   createConversation,
   deleteConversationRemote,
   exportConversation,
+  loadAgent,
   loadOrCreateConversation,
   sendMessage,
   sendFeedback,
@@ -42,7 +43,7 @@ it("reports a conversation that could not be loaded without its id", async () =>
   startErrorReporting();
 
   localStorage.setItem("hermine_conversation_ids", JSON.stringify([CONVERSATION_ID]));
-  await loadOrCreateConversation(AGENT, false);
+  await loadOrCreateConversation(AGENT, [], () => true);
 
   expect(sent(fetchMock, CONVERSATION_ID)).toHaveLength(1);
   await vi.waitFor(() =>
@@ -62,7 +63,7 @@ it.each([429, 503])(
     );
     const fetchMock = vi.fn(async (..._args: any[]) => answer(status));
     vi.stubGlobal("fetch", fetchMock);
-    const load = () => loadOrCreateConversation(AGENT, false);
+    const load = () => loadOrCreateConversation(AGENT, [], () => true);
     await expect(load()).rejects.toThrow();
 
     fetchMock.mockImplementation(async () => answer(200, { messages: [] }));
@@ -91,7 +92,7 @@ it.each([200, 404])(
     const config = createFetchConfig("agent", "account");
 
     await createConversation(AGENT);
-    await loadOrCreateConversation(AGENT, false);
+    await loadOrCreateConversation(AGENT, [], () => true);
     await sendMessage(MESSAGE, CONVERSATION_ID, TARGET, config);
     await sendFeedback(CONVERSATION_ID, CONVERSATION_ID, TARGET, config, {
       sentiment: "positive",
@@ -178,8 +179,8 @@ const hermineWith = (conversations: Record<string, string>) => {
   });
   return requests;
 };
-const load = async (settings = AGENT, fresh = false) =>
-  (await loadOrCreateConversation(settings, fresh))?.conversationId;
+const load = async (settings = AGENT, left: string[] = [], isAccepted = () => true) =>
+  (await loadOrCreateConversation(settings, left, isAccepted))?.conversationId;
 const storeAsVersion1 = (...ids: string[]) => {
   localStorage.setItem("hermine_conversation_ids", JSON.stringify(ids));
   localStorage.setItem(
@@ -198,7 +199,7 @@ it("keeps the conversations with two agents of a website apart", async () => {
 
   expect(await load(agent("a"))).toBe(a);
   expect(await load(agent("b"))).toBe(b);
-  const next = await load(agent("b"), true);
+  const next = await load(agent("b"), [b!]);
   expect(next).not.toBe(b);
   expect(await load(agent("b"))).toBe(next);
   expect(await load(agent("a"))).toBe(a);
@@ -238,7 +239,7 @@ it("forgets a deleted conversation of version 1 everywhere, and no other one", a
 it("keeps the conversation another tab has started when the last one is deleted here", async () => {
   hermineWith({});
   const last = await load();
-  const next = await load(AGENT, true);
+  const next = await load(AGENT, [last!]);
   expect(await deleteConversationRemote(last!, AGENT)).toBe("deleted");
   expect(await load()).toBe(next);
 });
@@ -253,3 +254,59 @@ it("keeps the token of a conversation that the server does not find for a deleti
   expect(await deleteConversationRemote(b!, agent("b"))).toBe("gone");
   expect({ ...localStorage }).toEqual(stored);
 });
+
+/** Another tab stores a conversation while this one is loading. */
+const storesDuringRequest = (id: string) => {
+  const hermine = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    const response = await hermine(url, init);
+    vi.stubGlobal("fetch", hermine);
+    localStorage.setItem(OWN, JSON.stringify({ id, token: `token of ${id}` }));
+    return response;
+  });
+};
+const OWN = "hermine_chat_conversation:account/agent";
+const storedId = () => JSON.parse(localStorage.getItem(OWN)!).id;
+
+it.each([
+  ["of its own", () => localStorage.setItem(OWN, '{"id":"7","token":"token of 7"}')],
+  ["of version 1", () => storeAsVersion1("7")],
+])("does not replace what another tab has stored while it loads one %s", async (_, store) => {
+  hermineWith({ 7: "agent", 8: "agent" });
+  store();
+  storesDuringRequest("8");
+  expect(await load()).toBe("7");
+  expect(storedId()).toBe("8");
+});
+
+it("goes on with what another tab has started, instead of creating one more", async () => {
+  const requests = hermineWith({ 8: "agent" });
+  localStorage.setItem(OWN, '{"id":"7","token":"token of 7"}');
+  storesDuringRequest("8");
+  expect(await load()).toBe("8");
+  // The same for a visitor who wants to leave 7.
+  expect(await load(AGENT, ["7"])).toBe("8");
+  expect(requests.filter((request) => request.includes("/new"))).toEqual([]);
+});
+
+it.each([
+  ["the last one turns out to be gone", ["7"], "/chat/conversations/7"],
+  ["one of version 1 turns out to be gone", ["7", "8"], "/chat/conversations/7"],
+  ["there is a new one", [], "/new"],
+])("asks for nothing more if the consent is over when %s", async (_, ids, path) => {
+  storeAsVersion1(...ids);
+  const requests = hermineWith({ 8: "agent" });
+  expect(await load(AGENT, [], () => requests.length === 0)).toBeUndefined();
+  expect(requests).toEqual([expect.stringContaining(path)]);
+});
+
+it.each([[{}], [{ privacyDisclaimer: null }], [null]])(
+  "takes an agent without a notice for a fault, not for one that needs no consent: %j",
+  async (body) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", async () => answer(200, body));
+    expect(await loadAgent(AGENT)).toBeUndefined();
+    vi.stubGlobal("fetch", async () => answer(200, { privacyDisclaimer: "" }));
+    expect(await loadAgent(AGENT)).toEqual({ privacyDisclaimer: "" });
+  },
+);
