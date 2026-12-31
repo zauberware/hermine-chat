@@ -55,10 +55,12 @@ class Peer {
   close = vi.fn();
   onconnectionstatechange?: () => void;
   ontrack?: (event: unknown) => void;
+  ondatachannel?: (event: unknown) => void;
   channel = {
     readyState: "open",
     send: vi.fn(),
     onmessage: undefined as ((event: { data: string }) => void) | undefined,
+    onclose: undefined as (() => void) | undefined,
   };
   constructor(readonly configuration: RTCConfiguration) {
     Peer.last = this;
@@ -71,6 +73,16 @@ class Peer {
     });
   says = (event: object) =>
     act(async () => this.channel.onmessage?.({ data: JSON.stringify(event) }));
+}
+
+/** What plays the sound of the assistant. */
+class Loudspeaker {
+  static last: Loudspeaker;
+  srcObject: { tracks: unknown[] } | null = null;
+  play = vi.fn(async () => {});
+  constructor() {
+    Loudspeaker.last = this;
+  }
 }
 
 let track: { stop: ReturnType<typeof vi.fn>; enabled: boolean };
@@ -122,10 +134,7 @@ beforeEach(() => {
   vi.stubGlobal("MediaStream", class {
     constructor(readonly tracks: unknown[]) {}
   });
-  vi.stubGlobal("Audio", class {
-    srcObject = null;
-    play = vi.fn(async () => {});
-  });
+  vi.stubGlobal("Audio", Loudspeaker);
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
@@ -176,6 +185,10 @@ it("calls the assistant, mutes, hangs up and shows what was said", async () => {
   expect(peer.setRemoteDescription).toHaveBeenCalledWith({ type: "answer", sdp: "answer" });
   expect(screen.getByText("Verbindung wird aufgebaut …")).toBeTruthy();
 
+  const sound = {};
+  peer.ontrack!({ track: sound });
+  expect(Loudspeaker.last.srcObject?.tracks).toEqual([sound]);
+  expect(Loudspeaker.last.play).toHaveBeenCalled();
   await peer.becomes("connected");
   expect(screen.getByText("Ich höre zu …")).toBeTruthy();
   await peer.says({ type: "state", state: "speaking" });
@@ -192,7 +205,8 @@ it("calls the assistant, mutes, hangs up and shows what was said", async () => {
   await click("Auflegen");
   expect(track.stop).toHaveBeenCalled();
   expect(peer.channel.send).toHaveBeenCalledWith('{"type":"bye"}');
-  await vi.waitFor(() => expect(peer.close).toHaveBeenCalled());
+  expect(peer.close).toHaveBeenCalled();
+  expect(Loudspeaker.last.srcObject).toBeNull();
   expect(await screen.findByText("Um acht Uhr.")).toBeTruthy();
   expect(screen.getByText("Sprachanruf")).toBeTruthy();
   // The server has no request for it that it could repeat.
@@ -243,14 +257,42 @@ it("waits for a connection that comes back, and says so when it does not", async
   await dial();
   const peer = Peer.last;
   await peer.becomes("connected");
+  await peer.says({ type: "state", state: "speaking" });
+  button("Stummschalten").focus();
   await peer.becomes("disconnected");
   expect(screen.getByText(/Verbindung ist unterbrochen/)).toBeTruthy();
   expect(track.stop).not.toHaveBeenCalled();
+  // Whoever uses the keyboard must not end up in the page.
+  expect(document.activeElement).toBe(button("Stummschalten"));
   await peer.becomes("connected");
-  expect(screen.getByText("Ich höre zu …")).toBeTruthy();
+  expect(screen.getByText("Der Assistent spricht …")).toBeTruthy();
   await peer.becomes("failed");
   expect(screen.getByText(/Verbindung ist abgebrochen/)).toBeTruthy();
   expect(track.stop).toHaveBeenCalled();
+});
+
+it("ignores what it does not understand, and a line that the server has replaced", async () => {
+  await dial();
+  const peer = Peer.last;
+  await peer.becomes("connected");
+  for (const data of ["ping", "null", "1"]) {
+    expect(() => peer.channel.onmessage!({ data })).not.toThrow();
+  }
+  const own = { ...peer.channel };
+  peer.ondatachannel!({ channel: own });
+  await act(async () => peer.channel.onclose!());
+  expect(button("Auflegen")).toBeTruthy();
+  await act(async () => own.onclose!());
+  expect(screen.getByText(/Verbindung ist abgebrochen/)).toBeTruthy();
+});
+
+it("does not end a call that is on when the time to connect is over", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await dial();
+  await Peer.last.becomes("connected");
+  await seconds(46);
+  expect(button("Auflegen")).toBeTruthy();
+  expect(track.stop).not.toHaveBeenCalled();
 });
 
 it("gives up when nobody answers", async () => {

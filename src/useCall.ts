@@ -43,6 +43,15 @@ const ENDS: Record<string, Result> = {
   cost_cap: "callEndedLimit",
 };
 
+/** What the server says during a call. Anything else must not become an error in the customer's page. */
+const readEvent = (data: string): { type?: string; state?: string; reason?: string } => {
+  try {
+    return JSON.parse(data) ?? {};
+  } catch {
+    return {};
+  }
+};
+
 /** The server wants an offer that already names all ways to the browser. */
 const gathered = (peer: RTCPeerConnection) =>
   new Promise<void>((resolve) => {
@@ -106,16 +115,20 @@ export function useCall(server: Server) {
     try {
       const { id, ice_servers } = await prepareCall(...server, signal);
       const peer = new RTCPeerConnection({ iceServers: ice_servers });
+      /** Whose turn it is, also during an interruption. */
+      let turn: State = "listening";
       let channel: RTCDataChannel;
       const listenTo = (next: RTCDataChannel) => {
         channel = next;
         channel.onmessage = ({ data }) => {
-          const { type, state, reason } = JSON.parse(data);
-          if (type === "state") become(TURNS[state] ?? "listening");
-          else if (type === "session_end") finish(ENDS[reason] ?? "callEnded");
+          const { type, state, reason } = readEvent(data);
+          if (type === "state") become((turn = TURNS[state!] ?? "listening"));
+          else if (type === "session_end") finish(ENDS[reason!] ?? "callEnded");
         };
         // Long before the connection counts as failed.
-        channel.onclose = () => finish("callLost");
+        next.onclose = () => {
+          if (channel === next) finish("callLost");
+        };
       };
       listenTo(peer.createDataChannel("control"));
       // The server can use this one or open its own.
@@ -132,15 +145,17 @@ export function useCall(server: Server) {
         audio.srcObject = new MediaStream([track]);
         reported(audio.play()).catch(() => finish("callFailed"));
       };
+      let wasConnected = false;
       peer.onconnectionstatechange = () => {
         if (peer.connectionState === "connected") {
           clearTimeout(timer);
-          become("listening");
+          wasConnected = true;
+          become(turn);
         } else if (peer.connectionState === "disconnected") {
           // Comes back on its own, or fails.
           become("callInterrupted");
         } else if (peer.connectionState === "failed") {
-          finish("callLost");
+          finish(wasConnected ? "callLost" : "callFailed");
         }
       };
 

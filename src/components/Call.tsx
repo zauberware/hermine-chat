@@ -62,7 +62,8 @@ export function Call({
         {/* The keys keep a button from turning into another one under the finger. */}
         {active ? (
           <Fragment key="call">
-            {connected && (
+            {/* Stays during an interruption, it can have the focus. */}
+            {(connected || state === "callInterrupted") && (
               <Button look="outline" onClick={toggleMute}>
                 {muted ? <MicOff /> : <Mic />}
                 {t(muted ? "callUnmute" : "callMute")}
