@@ -32,7 +32,8 @@ const de = {
   deleting: "Wird gelöscht …",
   dictate: "Diktieren",
   dictated: "Text eingefügt. Bitte prüfen Sie ihn vor dem Senden.",
-  dictateHint: "Mit dem Häkchen beenden, spätestens nach 5 Minuten.",
+  dictateDiscard: "Aufnahme verwerfen",
+  dictateHint: "Mit dem Häkchen beenden. Sie können den Text vor dem Senden prüfen.",
   dictateStop: "Aufnahme beenden",
   dictationEmpty:
     "Es wurde nichts verstanden. Bitte sprechen Sie etwas lauter oder näher am Mikrofon.",
@@ -145,7 +146,8 @@ const en: typeof de = {
   deleting: "Deleting …",
   dictate: "Dictate",
   dictated: "Text added. Please check it before you send it.",
-  dictateHint: "Finish with the check mark, after 5 minutes at the latest.",
+  dictateDiscard: "Discard recording",
+  dictateHint: "Finish with the check mark. You can check the text before you send it.",
   dictateStop: "Finish recording",
   dictationEmpty:
     "Nothing could be understood. Please speak a little louder or closer to the microphone.",
@@ -166,7 +168,7 @@ const en: typeof de = {
   goodAnswer: "Answer was helpful",
   idCopied: "Chat ID copied. Include it when you ask about data privacy.",
   idToCopy: "Your chat ID, please copy it:",
-  listening: "I am listening …",
+  listening: "Listening …",
   loadFailed: "The chat could not be loaded. Please try again in a few minutes.",
   loading: "Loading chat …",
   message: "Message",

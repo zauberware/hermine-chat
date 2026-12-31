@@ -1027,9 +1027,10 @@ it("asks for the microphone again when the visitor has not answered the browser"
   expect(screen.getByText(/Bitte erlauben Sie/)).toBeTruthy();
   await click("Diktieren");
   expect(screen.getByText(/Ich höre zu/)).toBeTruthy();
+  expect(screen.queryByText(/Bitte erlauben Sie/)).toBeNull();
 });
 
-it("has one button while it records, and Escape only discards the recording", async () => {
+it("does not send while it records, and discards only the recording", async () => {
   const { track } = microphone();
   saved = [message({}), question, unwritten];
   show(dictating);
@@ -1049,6 +1050,11 @@ it("has one button while it records, and Escape only discards the recording", as
   expect(track.stop).toHaveBeenCalled();
   expect(button("Diktieren")).toBeTruthy();
   expect(button("Antwort anhalten")).toBeTruthy();
+  // A phone has no Escape.
+  await click("Diktieren");
+  await click("Aufnahme verwerfen");
+  expect(track.stop).toHaveBeenCalledTimes(2);
+  expect(button("Diktieren")).toBeTruthy();
   expect(requests("POST")).toHaveLength(0);
 });
 
