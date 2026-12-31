@@ -1,4 +1,4 @@
-import { Maximize2, Minimize2, Phone, SquarePen, X } from "lucide-react";
+import { ExternalLink, Maximize2, Minimize2, Phone, SquarePen, X } from "lucide-react";
 import type { IConversation } from "../api";
 import type { WidgetSettings } from "../settings";
 import { t } from "../translations";
@@ -37,23 +37,29 @@ export function Header({
         className="size-8"
       />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">
+        <p className="font-semibold">
           {settings.withConversationManagement && conversation ? (
             <a
               href={`${target}/c/${accountId}/${agentSlug}?conversation_id=${conversation.conversationId}`}
               target="_blank"
               rel="noopener noreferrer"
               title={t("openInNewTab")}
-              className="hover:underline"
+              aria-label={`${title}, ${t("openInNewTab")}`}
+              className="inline-flex max-w-full items-center gap-1.5 rounded-sm hover:underline pointer-coarse:py-1"
             >
-              {title}
+              <span className="truncate">{title}</span>
+              <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" />
             </a>
           ) : (
-            title
+            <span title={title} className="block truncate">
+              {title}
+            </span>
           )}
         </p>
         {subtitle && (
-          <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+          <p title={subtitle} className="truncate text-xs text-muted-foreground">
+            {subtitle}
+          </p>
         )}
       </div>
       <div className="flex shrink-0 items-center">

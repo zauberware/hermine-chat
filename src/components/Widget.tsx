@@ -66,6 +66,8 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
   const open = () => {
     if (showsTeaser) dismissTeaser();
     if (!isOpen) setView("window");
+    // The picture may have failed long ago, with the page.
+    if (chat.status === "failed") chat.tryAgain();
   };
   const close = () => setView("closed");
   const toggle = isOpen ? close : open;
@@ -117,7 +119,10 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
           image={image}
           name={title}
           onOpen={open}
-          onDismiss={dismissTeaser}
+          onDismiss={() => {
+            dismissTeaser();
+            launcher.current?.focus();
+          }}
         />
       )}
       <Launcher

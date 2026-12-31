@@ -18,8 +18,11 @@ export function useConversation(settings: WidgetSettings, needed: boolean) {
     if (!request) return;
     let outdated = false;
     loadOrCreateConversation(accountId, agentSlug, target, request.fresh)
-      // The api has written to the console why there is none.
-      .catch(() => undefined)
+      .catch((error: Error) => {
+        // Without its text, which can name the conversation.
+        console.error("HermineChat: could not load the chat.", error.name);
+        return undefined;
+      })
       .then((loaded) => {
         if (outdated) return;
         if (loaded) setConversation(loaded);

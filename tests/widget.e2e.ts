@@ -472,6 +472,18 @@ for (const location of ["top", "center", "bottom"] as const) {
   });
 }
 
+test("keeps the close button of a long teaser on a low screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 800, height: 400 });
+  await openCustomerPage(page, {
+    settings: { teaserEnabled: true, teaserSubText: "Sehr lang. ".repeat(60) },
+  });
+  const dismiss = page.getByRole("button", { name: /^(Hinweis|Hide)/ });
+  await expect(dismiss).toBeInViewport({ ratio: 1 });
+  await expect(launcher(page)).toBeInViewport({ ratio: 1 });
+});
+
 test("fills the screen on request and always on a phone", async ({ page }) => {
   await openCustomerPage(page);
   await launcher(page).click();

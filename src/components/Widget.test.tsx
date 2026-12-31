@@ -140,10 +140,24 @@ it("says that it loads, then that it failed, and tries again", async () => {
   await screen.findByText("Der Chat konnte nicht geladen werden.");
 
   fetchMock.mockImplementation(answer("2"));
+  screen.getByRole("button", { name: "Erneut versuchen" }).focus();
   click("Erneut versuchen");
   expect(screen.getByText("Chat wird geladen …")).toBeTruthy();
+  // The button is gone. Outside of the chat, Escape would not close it any more.
+  expect(document.activeElement).toBe(chat());
   await screen.findByRole("dialog", { name: "Bürgerservice" });
   expect(screen.queryByText("Der Chat konnte nicht geladen werden.")).toBeNull();
+});
+
+it("tries again on opening if the picture could not be loaded with the page", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+  show({ floatingButtonIcon: "image" });
+  await vi.waitFor(() => expect(console.error).toHaveBeenCalled());
+
+  fetchMock.mockImplementation(answer("2"));
+  click("Chat");
+  await screen.findByRole("dialog", { name: "Bürgerservice" });
 });
 
 it("starts a new conversation and stays open", async () => {
@@ -193,7 +207,10 @@ it("links the title to the conversation on hermine.ai on request", async () => {
   cleanup();
 
   await openLoaded({ withConversationManagement: true });
-  expect((await screen.findByRole<HTMLAnchorElement>("link")).href).toBe(
+  const link = await screen.findByRole<HTMLAnchorElement>("link", {
+    name: "Bürgerservice, Unterhaltung in neuem Tab öffnen",
+  });
+  expect(link.href).toBe(
     "https://hermine.example/c/account/agent?conversation_id=1",
   );
 });
@@ -213,6 +230,9 @@ it("puts the teaser away for this visit", () => {
   click("Hinweis ausblenden");
   expect(screen.queryByText("Hallo!")).toBeNull();
   expect(chat()).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Chat" }),
+  );
   cleanup();
 
   show({ teaserEnabled: true });

@@ -70,7 +70,7 @@ export function Launcher({
         <span
           id={tooltipId}
           role="tooltip"
-          className={`pointer-events-none invisible absolute right-0 w-max max-w-[240px] rounded-md bg-foreground px-3 py-1.5 text-xs text-background opacity-0 transition-opacity peer-focus-visible:visible peer-focus-visible:opacity-100 peer-[:hover]:visible peer-[:hover]:opacity-100 ${settings.location === "top" ? "top-full mt-3" : "bottom-full mb-3"} ${tooltipOnTouch === false ? "[@media(hover:none)]:hidden" : ""}`}
+          className={`pointer-events-none invisible absolute right-0 w-max max-w-[240px] rounded-md wrap-break-word bg-foreground px-3 py-1.5 text-xs text-background opacity-0 transition-opacity peer-focus-visible:visible peer-focus-visible:opacity-100 peer-[:hover]:visible peer-[:hover]:opacity-100 ${settings.location === "top" ? "top-full mt-3" : "bottom-full mb-3"} ${tooltipOnTouch === false ? "[@media(hover:none)]:hidden" : ""}`}
         >
           {tooltip}
         </span>

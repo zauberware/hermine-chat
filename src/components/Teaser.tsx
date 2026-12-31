@@ -22,11 +22,11 @@ export function Teaser({
   onDismiss: () => void;
 }) {
   return (
-    <div className="flex max-w-xs items-start rounded-card border border-border bg-card text-card-foreground shadow-(--hermine-shadow-pop)">
+    <div className="flex max-h-full min-h-0 max-w-xs rounded-card border border-border bg-card text-card-foreground shadow-(--hermine-shadow-pop)">
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-card p-4 pr-0 text-left whitespace-pre-line"
+        className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 overflow-y-auto rounded-card p-4 pr-0 text-left whitespace-pre-line focus-visible:-outline-offset-2"
       >
         <AgentAvatar image={image} name={name} className="size-10" />
         <span className="min-w-0 wrap-break-word">

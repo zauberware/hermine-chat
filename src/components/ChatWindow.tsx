@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import type { WidgetSettings } from "../settings";
-import { t } from "../translations";
+import { language, t } from "../translations";
 import type { useConversation } from "../useConversation";
 import { Header } from "./Header";
 
@@ -53,6 +53,7 @@ export function ChatWindow({
       />
       <div
         role="status"
+        lang={language()}
         className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-4 text-center text-muted-foreground"
       >
         {status === "loading" && t("loading")}
@@ -61,7 +62,11 @@ export function ChatWindow({
             {t("loadFailed")}
             <button
               type="button"
-              onClick={chat.tryAgain}
+              onClick={({ currentTarget }) => {
+                // This button goes away, the focus has to stay in the chat.
+                currentTarget.closest<HTMLElement>("[role=dialog]")?.focus();
+                chat.tryAgain();
+              }}
               className="min-h-9 cursor-pointer rounded-md border border-border-strong px-4 font-medium text-foreground transition-colors hover:bg-accent pointer-coarse:min-h-11"
             >
               {t("tryAgain")}

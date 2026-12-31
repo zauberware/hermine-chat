@@ -28,6 +28,10 @@ const en: typeof de = {
   tryAgain: "Try again",
 };
 
-/** German where the browser is, English for everybody else, as in version 1. */
-export const t = (key: keyof typeof de) =>
-  (/^de\b/i.test(navigator.language) ? de : en)[key];
+/**
+ * German where the browser is, English for everybody else, as in version 1.
+ * Elements with these texts need it as their `lang`, the page can have another one.
+ */
+export const language = () => (/^de\b/i.test(navigator.language) ? "de" : "en");
+
+export const t = (key: keyof typeof de) => ({ de, en })[language()][key];

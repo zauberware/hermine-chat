@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { language } from "../translations";
 
 export const IconButton = ({
   icon: Icon,
@@ -13,6 +14,7 @@ export const IconButton = ({
 }) => (
   <button
     type="button"
+    lang={language()}
     aria-label={label}
     title={label}
     onClick={onClick}
