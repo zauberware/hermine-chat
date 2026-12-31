@@ -1,4 +1,4 @@
-import { keyFor, storage, type AgentAddress } from "./utils/storage";
+import { keyFor, readJson, storage, type AgentAddress } from "./utils/storage";
 
 /** The entry of an agent. Empty after its conversation is gone. */
 const NAME = "hermine_chat_conversation";
@@ -11,15 +11,7 @@ const TOKENS_V1 = "hermine_conversation_tokens";
  * A conversation of the visitor. The token proves that it is theirs: it authorizes the
  * export (GDPR Art. 15) and the deletion (Art. 17). The server sends it only once.
  */
-export type StoredConversation = { id: string; token?: string };
-
-const read = (key: string): any => {
-  try {
-    return JSON.parse(storage.getItem(key) ?? "null");
-  } catch {
-    return null;
-  }
-};
+type StoredConversation = { id: string; token?: string };
 
 const write = (agent: AgentAddress, entry: Partial<StoredConversation>) =>
   storage.setItem(keyFor(NAME, agent), JSON.stringify(entry));
@@ -28,14 +20,14 @@ const write = (agent: AgentAddress, entry: Partial<StoredConversation>) =>
 const usedTokens = new Map<string, string>();
 
 export const getOwnershipToken = (id: string): string | undefined =>
-  usedTokens.get(id) ?? read(TOKENS_V1)?.[id];
+  usedTokens.get(id) ?? readJson(TOKENS_V1)?.[id];
 
 /** The conversation with this agent. More than one only from version 1, and maybe with another agent. */
 export const storedConversations = (agent: AgentAddress): StoredConversation[] => {
-  const own: StoredConversation | null = read(keyFor(NAME, agent));
+  const own: StoredConversation | null = readJson(keyFor(NAME, agent));
   if (own?.token) usedTokens.set(own.id, own.token);
   if (own) return own.id ? [own] : [];
-  const ids: unknown = read(IDS_V1);
+  const ids: unknown = readJson(IDS_V1);
   return Array.isArray(ids) ? ids.map((id) => ({ id })) : [];
 };
 
@@ -59,11 +51,11 @@ export const forgetConversation = (agent: AgentAddress, id: string) => {
 export const forgetDeletedConversation = (agent: AgentAddress, id: string) => {
   forgetConversation(agent, id);
   usedTokens.delete(id);
-  const ids: unknown = read(IDS_V1);
+  const ids: unknown = readJson(IDS_V1);
   if (Array.isArray(ids) && ids.includes(id)) {
     storage.setItem(IDS_V1, JSON.stringify(ids.filter((other) => other !== id)));
   }
-  const tokens = read(TOKENS_V1);
+  const tokens = readJson(TOKENS_V1);
   if (tokens?.[id]) {
     delete tokens[id];
     storage.setItem(TOKENS_V1, JSON.stringify(tokens));
