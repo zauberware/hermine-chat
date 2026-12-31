@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import readme from "../README.md?raw";
-import { adoptSettings } from "./settings";
+import { adoptSettings, type ISettings } from "./settings";
 
 const REQUIRED = { accountId: "account", agentSlug: "agent" };
 
@@ -57,22 +57,19 @@ const IGNORED = {
   useCustomLogo: true,
 };
 
-const documented = (key: string) =>
-  readme.split("\n").find((line) => line.startsWith(`| \`${key}\` `));
+// Does not compile if a key is missing above.
+({ ...ADOPTED, ...ACTION_COLOURS, ...IGNORED }) satisfies Required<ISettings>;
+
+const documentedUnder = (heading: string) =>
+  readme.split(/^#+ /m).find((section) => section.startsWith(heading));
 
 describe("settings of version 1", () => {
-  it("knows all of them", () => {
-    expect(
-      Object.keys({ ...ADOPTED, ...ACTION_COLOURS, ...IGNORED })
-    ).toHaveLength(43);
-  });
-
   it.each(Object.entries(ADOPTED))("adopts %s", (key, value) => {
     const { settings, unused } = adoptSettings({ ...REQUIRED, [key]: value });
 
     expect(settings).toHaveProperty(key, value);
     expect(unused).toEqual([]);
-    expect(documented(key)).toBeDefined();
+    expect(documentedUnder("Configuration Options")).toContain(`\`${key}\``);
   });
 
   it.each(Object.entries(ACTION_COLOURS))(
@@ -85,8 +82,8 @@ describe("settings of version 1", () => {
 
       expect(actionColours).toEqual([value]);
       expect(unused).toEqual([]);
-      expect(documented(key)).toContain("action color");
-    }
+      expect(documentedUnder("Colors")).toContain(`\`${key}\``);
+    },
   );
 
   it.each(Object.entries(IGNORED))("ignores %s, documented", (key, value) => {
@@ -94,7 +91,7 @@ describe("settings of version 1", () => {
 
     expect(settings).toEqual(adoptSettings(REQUIRED).settings);
     expect(unused).toEqual([key]);
-    expect(documented(key)).toContain("No effect");
+    expect(documentedUnder("Without effect")).toContain(`\`${key}\``);
   });
 });
 

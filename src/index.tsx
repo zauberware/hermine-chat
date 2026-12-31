@@ -14,7 +14,7 @@ function mount(given: ISettings) {
   const { settings, actionColours, unused } = adoptSettings(given);
   if (unused.length > 0) {
     console.info(
-      `HermineChat: settings without effect in version 2: ${unused.join(", ")}.`
+      `HermineChat: settings without effect in version 2: ${unused.join(", ")}.`,
     );
   }
 
@@ -26,11 +26,7 @@ function mount(given: ISettings) {
   loadFonts();
 
   document.body.append(host);
-  // Read outside of the wrapper, whose own variables would answer for a var() of the page.
-  const probe = shadow.appendChild(document.createElement("span"));
-  const tokens = actionColourTokens(actionColours, probe);
-  probe.remove();
-
+  const tokens = actionColourTokens(actionColours, shadow);
   const root = shadow.appendChild(document.createElement("div"));
   root.className = "widget-root";
   for (const [name, value] of Object.entries(tokens)) {
@@ -39,7 +35,7 @@ function mount(given: ISettings) {
   createRoot(root).render(
     <StrictMode>
       <Launcher settings={settings} />
-    </StrictMode>
+    </StrictMode>,
   );
 }
 

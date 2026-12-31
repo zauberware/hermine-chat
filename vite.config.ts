@@ -9,19 +9,11 @@ export default defineConfig(({ command }) => ({
     tailwindcss(),
     // Leaves the id in the file by which Sentry finds the source map.
     // Without inject: false it also sets a release on the customer's window.
-    sentryVitePlugin({
-      authToken: process.env.SENTRY_AUTH_TOKEN,
-      org: process.env.SENTRY_ORG,
-      project: process.env.SENTRY_PROJECT,
-      url: process.env.SENTRY_URL,
-      release: { inject: false },
-      telemetry: false,
-    }),
+    sentryVitePlugin({ release: { inject: false }, telemetry: false }),
   ],
   // Vite leaves this one in when it builds a library.
   define: command === "build" ? { "process.env.NODE_ENV": '"production"' } : {},
   build: {
-    outDir: "dist",
     sourcemap: true,
     lib: { entry: "src/index.tsx", formats: ["es"], fileName: "esm/index" },
     // One file, because customers' pages allow exactly one address.

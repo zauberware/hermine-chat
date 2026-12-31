@@ -21,7 +21,11 @@ type Options = {
  */
 export async function openCustomerPage(page: Page, options: Options = {}) {
   const requests: string[] = [];
-  const settings = { accountId: "account", agentSlug: "agent", ...options.settings };
+  const settings = {
+    accountId: "account",
+    agentSlug: "agent",
+    ...options.settings,
+  };
 
   await page.route("**/*", (route) => {
     const url = route.request().url();
@@ -34,12 +38,17 @@ export async function openCustomerPage(page: Page, options: Options = {}) {
       });
     }
     if (url === `${PAGE}page.css`) {
-      return route.fulfill({ body: options.css ?? "", contentType: "text/css" });
+      return route.fulfill({
+        body: options.css ?? "",
+        contentType: "text/css",
+      });
     }
     if (url !== PAGE) return route.abort();
     return route.fulfill({
       contentType: "text/html",
-      headers: options.policy ? { "Content-Security-Policy": options.policy } : {},
+      headers: options.policy
+        ? { "Content-Security-Policy": options.policy }
+        : {},
       body: `<!doctype html>
         <html lang="de">
           <head>

@@ -18,7 +18,7 @@ function setInitialValues(sheet: CSSStyleSheet) {
     });
   sheet.insertRule(
     `@layer properties { *, ::before, ::after, ::backdrop { ${declarations.join(" ")} } }`,
-    sheet.cssRules.length
+    sheet.cssRules.length,
   );
 }
 

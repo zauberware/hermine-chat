@@ -2,8 +2,7 @@
 @import "tailwindcss/theme.css" layer(theme) theme(inline);
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
-@source "../";
-@source not "../**/*.test.ts";
+@source "../components";
 
 /* px, because the page decides what a rem is. The scales are reset, so that a
    class with a rem value does not exist.
@@ -41,12 +40,11 @@
   --radius-panel: 20px;
   --radius-pill: 999px;
 
-  --font-sans: "Hermine Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    "Hermine Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Hermine Onest", ui-sans-serif, system-ui, sans-serif;
 
   --color-*: initial;
-  --color-transparent: transparent;
-  --color-current: currentcolor;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

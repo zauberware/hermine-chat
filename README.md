@@ -113,23 +113,9 @@ Version 2 has one color of yours, the action color for buttons, links and focus.
 
 The widget names the ones you use in the browser console. You can remove them.
 
-| Option | Description |
-| --- | --- |
-| `aiMessageBackgroundColor` | No effect: the design sets the colors of the messages. |
-| `aiMessageTextColor` | No effect: the design sets the colors of the messages. |
-| `buttonColor` | No effect: follows from the action color. |
-| `chatBackgroundColor` | No effect: the design sets the background. |
-| `chatDescriptionColor` | No effect: had no effect in version 1 either. |
-| `chatSubTitleColor` | No effect: the design sets the text colors. |
-| `floatingButtonBorderColor` | No effect: the chat button has no border. |
-| `floatingButtonIconColor` | No effect: follows from the action color. |
-| `fontFamily` | No effect: the widget brings its own fonts. |
-| `messageColor` | No effect: the design sets the colors of the messages. |
-| `messageTextColor` | No effect: follows from the action color. |
-| `teaserBackgroundColor` | No effect: the design sets the colors of the teaser. |
-| `teaserBorderColor` | No effect: the design sets the colors of the teaser. |
-| `teaserTextColor` | No effect: the design sets the colors of the teaser. |
-| `useCustomLogo` | No effect: had no effect in version 1 either. |
+- Set by the design: `aiMessageBackgroundColor`, `aiMessageTextColor`, `chatBackgroundColor`, `chatSubTitleColor`, `floatingButtonBorderColor`, `fontFamily`, `messageColor`, `teaserBackgroundColor`, `teaserBorderColor`, `teaserTextColor`
+- Follow from the action color: `buttonColor`, `floatingButtonIconColor`, `messageTextColor`
+- Had no effect in version 1 either: `chatDescriptionColor`, `useCustomLogo`
 
 ### Your page and the widget
 

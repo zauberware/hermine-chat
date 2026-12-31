@@ -16,7 +16,7 @@ export function loadFonts() {
     ["Hermine Plus Jakarta Sans", jakarta],
   ]) {
     const bytes = Uint8Array.from(atob(url.split(",")[1]), (character) =>
-      character.charCodeAt(0)
+      character.charCodeAt(0),
     );
     document.fonts.add(new FontFace(family, bytes, { weight: "300 700" }));
   }

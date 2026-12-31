@@ -40,7 +40,7 @@ it("reports a conversation that could not be loaded without its id", async () =>
 
   expect(sent(fetchMock, CONVERSATION_ID)).toHaveLength(1);
   await vi.waitFor(() =>
-    expect(sent(fetchMock, "sentry.zauberware.com")).toHaveLength(1)
+    expect(sent(fetchMock, "sentry.zauberware.com")).toHaveLength(1),
   );
   const [report] = sent(fetchMock, "sentry.zauberware.com");
   expect(report).toContain("Could not load or recreate conversation");
@@ -51,7 +51,7 @@ it.each([200, 500])(
   "writes no ids and messages to the console, HTTP %i",
   async (status) => {
     const written = (["debug", "log", "info", "warn", "error"] as const).map(
-      (level) => vi.spyOn(console, level).mockImplementation(() => {})
+      (level) => vi.spyOn(console, level).mockImplementation(() => {}),
     );
     const body = {
       conversation_id: CONVERSATION_ID,
@@ -63,7 +63,7 @@ it.each([200, 500])(
     Object.assign(URL, { createObjectURL: () => "#", revokeObjectURL() {} });
     localStorage.setItem(
       "hermine_conversation_tokens",
-      JSON.stringify({ [CONVERSATION_ID]: "token" })
+      JSON.stringify({ [CONVERSATION_ID]: "token" }),
     );
     const config = createFetchConfig("agent", "account");
 
@@ -76,7 +76,7 @@ it.each([200, 500])(
       MESSAGE,
       "agent",
       "account",
-      TARGET
+      TARGET,
     ).catch(() => {});
     await exportConversation(CONVERSATION_ID, TARGET, config);
     await deleteConversationRemote(CONVERSATION_ID, TARGET, config);
@@ -84,13 +84,18 @@ it.each([200, 500])(
     const output = JSON.stringify(written.map(({ mock }) => mock.calls));
     expect(output).not.toContain(CONVERSATION_ID);
     expect(output).not.toContain(MESSAGE);
-  }
+  },
 );
 
 it("hands on what the server sends without writing it to the console", () => {
   const debug = vi.spyOn(console, "debug").mockImplementation(() => {});
   const received = vi.fn();
-  vi.stubGlobal("WebSocket", class { close() {} });
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
   const subscription = subscribeChannel(CONVERSATION_ID, TARGET, received);
 
   subscription.received({ result: MESSAGE });

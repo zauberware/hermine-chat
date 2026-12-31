@@ -20,6 +20,7 @@ Playwright 1.66.1.
   without it.
 - `:root` does not match in a shadow root, and a `*` rule of the page wins over
   `:host`. That is why the tokens sit on `.widget-root` and the theme is `inline`.
+- Tailwind only looks for classes in `src/components`.
 - `animate-in`, `fade-in-0` and the like come from the package `tw-animate-css`.
 - Styles are constructed stylesheets and inline styles are set through the DOM.
   A `<style>` element fails on pages with a strict content security policy.
