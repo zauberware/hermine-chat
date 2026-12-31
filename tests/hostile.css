@@ -13,7 +13,9 @@ body {
 }
 
 button,
-svg {
+img,
+svg,
+textarea {
   margin: 20px !important;
   height: 90px !important;
   border: 6px solid red !important;

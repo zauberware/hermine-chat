@@ -1,5 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
-import { hostileCss, openCustomerPage, PAGE, WIDGET } from "./customerPage";
+import {
+  customerPolicy,
+  fontFaces,
+  hostileCss,
+  IMAGE,
+  openCustomerPage,
+  openRealPage,
+  PAGE,
+  WIDGET,
+} from "./customerPage";
 
 const launcher = (page: Page) => page.getByRole("button", { name: "Chat" });
 
@@ -20,7 +29,7 @@ const readStyles = (page: Page) =>
   );
 
 const settle = async (page: Page) => {
-  await launcher(page).focus();
+  await page.locator(".widget-root button").focus();
   await page
     .locator(".widget-root")
     .evaluate((root) =>
@@ -30,15 +39,54 @@ const settle = async (page: Page) => {
     );
 };
 
-test("looks the same on a hostile page as without a shadow root", async ({
-  page,
-}) => {
-  // In the centre it is moved, with the focus it has a ring: both need Tailwind's initial values.
-  await openCustomerPage(page, {
-    css: hostileCss,
-    settings: { location: "center" },
+/** Stands in for the message field and the agent's picture until the widget has them. */
+const addFieldAndImage = async (page: Page) => {
+  // By its place, because a real page gives the button a name of its own.
+  await expect(page.locator(".widget-root button")).toBeVisible();
+  await page.locator(".widget-root").evaluate(async (root, src) => {
+    const image = new Image();
+    root.append(document.createElement("textarea"), image);
+    await new Promise((done) => {
+      image.onload = image.onerror = done;
+      image.src = src;
+    });
+  }, IMAGE);
+};
+
+/** Collects what the content security policy refuses, call it before the page opens. */
+const watchViolations = async (page: Page) => {
+  const violations: string[] = [];
+  await page.exposeFunction("reportViolation", (violation: string) =>
+    violations.push(violation),
+  );
+  await page.addInitScript(() => {
+    const { reportViolation } = window as never as {
+      reportViolation(violation: string): void;
+    };
+    document.addEventListener("securitypolicyviolation", (event) =>
+      reportViolation(`${event.effectiveDirective} ${event.blockedURI}`),
+    );
   });
-  await expect(launcher(page)).toBeVisible();
+  return violations;
+};
+
+const expectFontsAndImage = async (page: Page) => {
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.fonts]
+          .filter(({ family }) => family.includes("Hermine "))
+          .map(({ status }) => status),
+      ),
+    )
+    .toEqual(["loaded", "loaded"]);
+  const image = page.locator(".widget-root img");
+  await expect(image).toBeVisible();
+  await expect(image).toHaveJSProperty("naturalWidth", 40);
+};
+
+/** Compares with the same widget on an empty page, without a shadow root. Leaves the page. */
+const expectUntouchedLooks = async (page: Page) => {
   await settle(page);
   const actual = await readStyles(page);
 
@@ -52,44 +100,67 @@ test("looks the same on a hostile page as without a shadow root", async ({
         ({ cssText }) => cssText,
       ).slice(0, -1),
     }));
-  await page.unrouteAll();
   await page.goto("about:blank");
   await page.setContent(
-    `<!doctype html><style>${css.join("\n")}</style>${html}`,
+    `<!doctype html><style>${fontFaces}${css.join("\n")}</style>${html}`,
+  );
+  await page.evaluate(() =>
+    Promise.all(Array.from(document.fonts, (font) => font.load())),
   );
   await settle(page);
 
   expect(actual).toEqual(await readStyles(page));
-});
+};
 
-test("is one file and runs under a strict content security policy", async ({
+test("looks the same on a hostile page as without a shadow root", async ({
   page,
 }) => {
-  const violations: string[] = [];
-  await page.exposeFunction("reportViolation", (directive: string) =>
-    violations.push(directive),
-  );
-  await page.addInitScript(() => {
-    const { reportViolation } = window as never as {
-      reportViolation(directive: string): void;
-    };
-    document.addEventListener("securitypolicyviolation", (event) =>
-      reportViolation(event.effectiveDirective),
-    );
+  // In the centre it is moved, with the focus it has a ring: both need Tailwind's initial values.
+  await openCustomerPage(page, {
+    css: hostileCss,
+    policy: customerPolicy,
+    settings: { location: "center" },
   });
+  await addFieldAndImage(page);
+  await expectUntouchedLooks(page);
+});
 
-  const requests = await openCustomerPage(page, {
-    policy: `default-src 'none'; style-src 'self'; img-src data:; script-src 'nonce-embed' ${WIDGET}`,
+for (const [name, policy] of [
+  ["the policy of a customer", customerPolicy],
+  [
+    "a strict policy",
+    `default-src 'none'; style-src 'self'; img-src data: https://app.hermine.ai; script-src 'nonce-embed' ${WIDGET}`,
+  ],
+]) {
+  test(`is one file and runs under ${name}`, async ({ page }) => {
+    const violations = await watchViolations(page);
+    const requests = await openCustomerPage(page, { policy });
+    await addFieldAndImage(page);
+
+    expect(violations).toEqual([]);
+    await expectFontsAndImage(page);
+    expect(requests).toEqual([PAGE, `${PAGE}page.css`, WIDGET, IMAGE]);
   });
+}
 
-  await expect(launcher(page)).toBeVisible();
-  await expect
-    .poll(() =>
-      page.evaluate(() => [...document.fonts].map(({ status }) => status)),
-    )
-    .toEqual(["loaded", "loaded"]);
-  expect(violations).toEqual([]);
-  expect(requests).toEqual([PAGE, `${PAGE}page.css`, WIDGET]);
+test.describe("on a real page", () => {
+  const address = process.env.REAL_PAGE;
+  test.skip(!address, "needs REAL_PAGE, see README.md");
+  // Requests of a service worker would get past the test.
+  test.use({ serviceWorkers: "block" });
+
+  test("runs under its policy and keeps its looks", async ({
+    page,
+  }, testInfo) => {
+    const violations = await watchViolations(page);
+    await openRealPage(page, address!);
+    await addFieldAndImage(page);
+
+    await page.screenshot({ path: testInfo.outputPath("page.png") });
+    expect(violations).toEqual([]);
+    await expectFontsAndImage(page);
+    await expectUntouchedLooks(page);
+  });
 });
 
 test("has no measures and variables that the page can change", async ({

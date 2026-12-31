@@ -158,6 +158,15 @@ docker run --rm --init --ipc=host --ulimit core=0 -v "$PWD":/widget -w /widget \
   mcr.microsoft.com/playwright:v1.66.1-noble npx playwright test
 ```
 
+One more test tries the build on a real page that embeds the widget, under the content security policy the page really has. It is skipped without an address:
+
+```bash
+npm run build
+REAL_PAGE=https://www.customer.example/ npx playwright test -g "real page" --project chromium
+```
+
+With Docker, add `-e REAL_PAGE` to the command above. The test answers the address of `current` with the local file. Only GET requests to the page's own host leave it, nothing reaches hermine.ai or Sentry. A screenshot of the page is in `test-results/`. The page is a live website: load it a few times at most, never in a CI.
+
 Read [docs/shadow-dom.md](docs/shadow-dom.md) before you add styles, menus or dialogs.
 
 ## Release
