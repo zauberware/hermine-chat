@@ -233,7 +233,13 @@ it("calls the assistant, mutes, hangs up and shows what was said", async () => {
   expect(screen.getByText("Sprachanruf")).toBeTruthy();
   // The server has no request for it that it could repeat.
   expect(screen.queryByRole("button", { name: "Antwort neu erzeugen" })).toBeNull();
-  expect(button("Anrufen")).toBeTruthy();
+
+  await click("Anrufen");
+  await click("Anruf starten");
+  await Peer.last.becomes("connected");
+  messages = [...messages, message({ id: "a2", result: "Bis bald.", voice_session_id: "8" })];
+  await click("Auflegen");
+  expect(await screen.findByText("Bis bald.")).toBeTruthy();
 });
 
 it("says that a new conversation ends the call, and hangs up before the chat is deleted", async () => {
