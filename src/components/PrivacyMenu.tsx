@@ -9,11 +9,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import {
-  deleteConversationRemote,
-  exportConversation,
-  type IConversation,
-} from "../api";
+import { deleteConversationRemote, exportConversation } from "../api";
 import type { WidgetSettings } from "../settings";
 import { language, t } from "../translations";
 import { createFetchConfig } from "../utils";
@@ -25,15 +21,16 @@ import { MarkdownText } from "./MarkdownText";
 /** What visitors can do with their data: read the notice, copy the chat id, export and delete. */
 export function PrivacyMenu({
   settings,
-  conversation: { conversationId, privacyDisclaimer },
-  withNotice,
+  conversationId,
+  notice,
   onResult,
   onDeleted,
 }: {
   settings: WidgetSettings;
-  conversation: IConversation;
-  /** Offers the privacy notice, for when it is not on the screen anyway. */
-  withNotice: boolean;
+  /** Not set if there is no chat yet. */
+  conversationId?: string;
+  /** The privacy notice, if it is not on the screen anyway. */
+  notice?: string;
   /** Something to tell the visitor. */
   onResult: (result: ReactNode) => void;
   onDeleted: () => void;
@@ -55,7 +52,7 @@ export function PrivacyMenu({
       document.removeEventListener("pointerdown", onPointerDown, true);
   }, [isOpen]);
 
-  const copyId = async () => {
+  const copyId = async (conversationId: string) => {
     try {
       await navigator.clipboard.writeText(conversationId);
       onResult(t("idCopied"));
@@ -72,7 +69,7 @@ export function PrivacyMenu({
     }
   };
 
-  const download = async () => {
+  const download = async (conversationId: string) => {
     onResult(t("exporting"));
     setExporting(true);
     const { target, agentSlug, accountId } = settings;
@@ -91,7 +88,7 @@ export function PrivacyMenu({
     );
   };
 
-  const deleteChat = async () => {
+  const deleteChat = async (conversationId: string) => {
     const outcome = await deleteConversationRemote(conversationId, settings).catch(
       () => undefined,
     );
@@ -129,8 +126,9 @@ export function PrivacyMenu({
     </li>
   );
 
-  const withActions = settings.privacyActionsEnabled !== false;
-  if (!withNotice && !withActions) return null;
+  /** The chat that the actions are for. */
+  const chat = settings.privacyActionsEnabled === false ? undefined : conversationId;
+  if (!notice && !chat) return null;
   return (
     <>
       <div
@@ -169,12 +167,12 @@ export function PrivacyMenu({
         </button>
         {isOpen && (
           <ul className="absolute bottom-full left-0 z-10 w-64 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-(--hermine-shadow-menu)">
-            {withNotice &&
+            {notice &&
               item(FileText, t("showNotice"), () => setOpen("notice"))}
-            {withActions && (
+            {chat && (
               <>
-                {item(Copy, t("copyId"), copyId)}
-                {item(Download, t("export"), !exporting && download)}
+                {item(Copy, t("copyId"), () => copyId(chat))}
+                {item(Download, t("export"), !exporting && (() => download(chat)))}
                 {item(
                   Trash2,
                   t("deleteChat"),
@@ -187,7 +185,7 @@ export function PrivacyMenu({
           </ul>
         )}
       </div>
-      {open === "notice" && (
+      {open === "notice" && notice && (
         <Dialog
           title={t("noticeTitle")}
           toRead
@@ -198,11 +196,11 @@ export function PrivacyMenu({
             </Button>
           }
         >
-          <MarkdownText>{privacyDisclaimer}</MarkdownText>
+          <MarkdownText>{notice}</MarkdownText>
         </Dialog>
       )}
-      {open === "deletion" && (
-        <DeleteDialog onDelete={deleteChat} onClose={close} />
+      {open === "deletion" && chat && (
+        <DeleteDialog onDelete={() => deleteChat(chat)} onClose={close} />
       )}
     </>
   );

@@ -14,21 +14,23 @@ import {
   type MockInstance,
 } from "vitest";
 import { adoptSettings, type ISettings } from "../settings";
+import { subscribeChannel } from "../utils/channels/conversation_channel";
 import { storage } from "../utils/storage";
 import { Widget } from "./Widget";
 
 // Nothing leaves the test.
 vi.mock("../utils/channels/conversation_channel", () => ({
-  subscribeChannel: () => () => {},
+  subscribeChannel: vi.fn(() => disconnect),
 }));
+const disconnect = vi.fn();
 
 const IMAGE = "https://hermine.example/agent.png";
-const LOADED = {
-  messages: [],
+const AGENT = {
   prompts: ["Wann ist offen?"],
   imageUrl: IMAGE,
   agentName: "Bürgerservice",
   subtitle: "Fragen zum Rathaus",
+  welcomeMessage: "Willkommen im **Rathaus**.",
   privacyDisclaimer:
     "Es antwortet eine **KI**. [Mehr dazu](/datenschutz)",
 };
@@ -42,7 +44,9 @@ const answer = (id: string) => async (url: string) =>
   Response.json(
     url.endsWith("/new")
       ? { conversation_id: id, ownership_token: "token" }
-      : LOADED,
+      : url.endsWith("/chat/agent")
+        ? AGENT
+        : { messages: [] },
   );
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -72,7 +76,12 @@ const openLoaded = async (settings?: Partial<ISettings>) => {
   });
 };
 
+const requested = () =>
+  fetchMock.mock.calls.map(([url]) => url.replace("https://hermine.example", ""));
+
 beforeEach(() => {
+  vi.mocked(subscribeChannel).mockClear();
+  disconnect.mockClear();
   localStorage.clear();
   sessionStorage.clear();
   localStorage.setItem(CONSENT, String(Date.now()));
@@ -87,12 +96,69 @@ afterEach(() => {
   vi.restoreAllMocks();
   // Also from the memory that stands in for the storage.
   storage.setItem(CONVERSATION, "");
+  storage.setItem(CONSENT, "");
   vi.unstubAllGlobals();
 });
 
 it("starts no conversation as long as nothing shows the agent", () => {
   show();
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it("starts no conversation and no connection before the consent", async () => {
+  localStorage.removeItem(CONSENT);
+  show({ teaserEnabled: true, floatingButtonIcon: "image" });
+  await vi.waitFor(() => expect(requested()).toEqual(["/chat/agent"]));
+  click("Chat");
+  await screen.findByRole("dialog", { name: "Bürgerservice" });
+  expect(screen.getByText("Rathaus")).toBeTruthy();
+  // Nothing to export or to delete.
+  expect(screen.queryByRole("button", { name: "Datenschutz" })).toBeNull();
+  await act(async () => {});
+  expect(requested()).toEqual(["/chat/agent"]);
+  expect(subscribeChannel).not.toHaveBeenCalled();
+
+  click("Akzeptieren und loslegen");
+  // Impatient visitors.
+  click("Chat wird geladen …");
+  await screen.findByRole("textbox");
+  expect(requested()).toEqual([
+    "/chat/agent",
+    "/c/account/agent/new",
+    "/chat/conversations/1",
+  ]);
+  expect(subscribeChannel).toHaveBeenCalledOnce();
+});
+
+it("starts the conversation when the chat is opened if there is no notice", async () => {
+  localStorage.removeItem(CONSENT);
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/chat/agent")
+      ? Response.json({ ...AGENT, privacyDisclaimer: " " })
+      : answer("1")(url),
+  );
+  show({ floatingButtonIcon: "image" });
+  await screen.findByRole("button", { name: "Chat" });
+  await act(async () => {});
+  expect(requested()).toEqual(["/chat/agent"]);
+  click("Chat");
+  await screen.findByRole("textbox");
+  expect(requested()).toContain("/c/account/agent/new");
+});
+
+it("lets visitors delete the last conversation without agreeing again, and loads nothing of it", async () => {
+  localStorage.removeItem(CONSENT);
+  localStorage.setItem(CONVERSATION, '{"id":"7","token":"token"}');
+  await openLoaded();
+  click("Datenschutz");
+  click("Chat endgültig löschen");
+  await act(async () => click("Endgültig löschen"));
+  expect(screen.getByText("Ihr Chat wurde endgültig gelöscht.")).toBeTruthy();
+  expect(requested()).toEqual(["/chat/agent", "/chat/conversations/7"]);
+  expect(deletions()).toHaveLength(1);
+  expect(localStorage.getItem(CONVERSATION)).toBe("{}");
+  expect(screen.queryByRole("button", { name: "Datenschutz" })).toBeNull();
+  expect(document.activeElement).toBe(chat());
 });
 
 it("shows the picture of the agent as soon as it is loaded", async () => {
@@ -111,13 +177,14 @@ it.each([
   ["refuses the storage", () => vi.spyOn(window, "localStorage", "get")],
   ["has no room left in it", () => vi.spyOn(Storage.prototype, "setItem")],
 ])("goes on with the conversation where the browser %s", async (_, spy) => {
+  localStorage.removeItem(CONSENT);
   (spy() as MockInstance).mockImplementation(() => {
     throw new DOMException("Denied");
   });
-  const { container } = show({ floatingButtonIcon: "image" });
-  await vi.waitFor(() =>
-    expect(container.querySelector("img")?.src).toBe(IMAGE),
-  );
+  await openLoaded();
+  // The consent is not stored either.
+  fireEvent.click(await screen.findByRole("button", { name: "Akzeptieren und loslegen" }));
+  await screen.findByRole("textbox");
   const [, { headers }] = fetchMock.mock.lastCall!;
   expect(headers.get("X-Conversation-Token")).toBe("token");
 });
@@ -180,7 +247,10 @@ it("asks for the consent before the first question, once", async () => {
   expect(screen.queryByRole("button", { name: "Wann ist offen?" })).toBeNull();
 
   click("Akzeptieren und loslegen");
-  expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  // Until the chat is there, Escape has to close it.
+  expect(document.activeElement).toBe(chat());
+  const field = await screen.findByRole("textbox");
+  expect(document.activeElement).toBe(field);
   expect(screen.getByRole("button", { name: "Wann ist offen?" })).toBeTruthy();
   expect(screen.queryByText("Mehr dazu")).toBeNull();
 
@@ -206,15 +276,19 @@ it.each([
 it("asks at every opening with 0 hours and keeps what the visitor has written", async () => {
   await openLoaded({ privacyDisclaimerTtlHours: 0 });
   fireEvent.click(await screen.findByText("Akzeptieren und loslegen"));
-  fireEvent.change(screen.getByRole("textbox"), {
+  fireEvent.change(await screen.findByRole("textbox"), {
     target: { value: "Wann haben Sie" },
   });
 
   click("Chat schließen");
+  expect(disconnect).toHaveBeenCalledOnce();
   click("Chat");
   expect(screen.queryByRole("textbox")).toBeNull();
+  await act(async () => {});
+  expect(subscribeChannel).toHaveBeenCalledOnce();
   click("Akzeptieren und loslegen");
-  expect(screen.getByDisplayValue("Wann haben Sie")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByDisplayValue("Wann haben Sie"));
+  expect(subscribeChannel).toHaveBeenCalledTimes(2);
 });
 
 it("keeps what is typed in the chat from the shortcuts of the page", async () => {
@@ -251,6 +325,45 @@ it("speaks English where the browser is not German", async () => {
   vi.spyOn(navigator, "language", "get").mockReturnValue("fr");
   await openLoaded();
   expect(screen.getByRole("button", { name: "New conversation" })).toBeTruthy();
+});
+
+it("creates one conversation for one consent, also after the last one was deleted before", async () => {
+  localStorage.removeItem(CONSENT);
+  localStorage.setItem(CONVERSATION, '{"id":"7","token":"token"}');
+  await openLoaded();
+  click("Datenschutz");
+  click("Chat endgültig löschen");
+  await act(async () => click("Endgültig löschen"));
+  await act(async () => click("Akzeptieren und loslegen"));
+  await screen.findByRole("textbox");
+  expect(requested().filter((path) => path.endsWith("/new"))).toHaveLength(1);
+});
+
+it("creates no conversation without a consent when the last try has failed", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const works = answer("1");
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/new") ? new Response(null, { status: 503 }) : works(url),
+  );
+  await openLoaded({ privacyDisclaimerTtlHours: 0 });
+  await act(async () => click("Akzeptieren und loslegen"));
+  await screen.findByText(/konnte nicht geladen werden/);
+  click("Chat schließen");
+  fetchMock.mockImplementation(works);
+  fetchMock.mockClear();
+  await act(async () => click("Chat"));
+  expect(requested()).toEqual([]);
+  await act(async () => click("Akzeptieren und loslegen"));
+  await screen.findByRole("textbox");
+  expect(requested()).toEqual(["/c/account/agent/new", "/chat/conversations/1"]);
+});
+
+it("offers no actions for a conversation of version 1 that can be with another agent", async () => {
+  localStorage.removeItem(CONSENT);
+  localStorage.setItem("hermine_conversation_ids", '["7"]');
+  await openLoaded();
+  expect(screen.queryByRole("button", { name: "Datenschutz" })).toBeNull();
+  localStorage.removeItem("hermine_conversation_ids");
 });
 
 it("says that it loads, then that it failed, and tries again", async () => {
@@ -327,9 +440,8 @@ it("keeps the last conversation until there is a new one", async () => {
 it("goes on with the last conversation of the visitor", async () => {
   localStorage.setItem(CONVERSATION, '{"id":"7","token":"token"}');
   await openLoaded();
-  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-    "https://hermine.example/chat/conversations/7",
-  ]);
+  await screen.findByRole("textbox");
+  expect(requested()).toEqual(["/chat/agent", "/chat/conversations/7"]);
 });
 
 it("offers no new conversation as long as one is loading", async () => {
@@ -684,6 +796,7 @@ it.each([
 ])("takes the texts along from a chat that another tab has deleted, with the button %s", async (_, index) => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   await openLoaded();
+  await screen.findByRole("textbox");
   fetchMock.mockImplementation(async () => new Response(null, { status: 404 }));
   const field = () => screen.getByRole<HTMLTextAreaElement>("textbox");
   const type = (value: string) => fireEvent.change(field(), { target: { value } });

@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  agent,
   chat,
-  conversation,
   cors,
   customerPolicy,
   expectNoViolations,
@@ -80,7 +80,7 @@ test("darkens the links on every surface when the action colour is light", async
 test("has no violations that axe finds when the chat cannot be loaded", async ({
   page,
 }) => {
-  await page.route(`${HERMINE}/chat/conversations/1`, (route) => route.abort());
+  await page.route(`${HERMINE}/chat/agent`, (route) => route.abort());
   await openCustomerPage(page);
   await launcher(page).click();
   await expect(chat(page).getByRole("button", { name: "Erneut versuchen" })).toBeVisible();
@@ -167,8 +167,8 @@ test("can be read with a zoom of 400 %", async ({ page }) => {
   // 1280 x 1024.
   await page.setViewportSize({ width: 320, height: 256 });
   const privacyDisclaimer = "Ihre Nachrichten werden gespeichert. ".repeat(30);
-  await page.route(`${HERMINE}/chat/conversations/1`, (route) =>
-    route.fulfill({ json: { ...conversation, privacyDisclaimer }, headers: cors }),
+  await page.route(`${HERMINE}/chat/agent`, (route) =>
+    route.fulfill({ json: { ...agent, privacyDisclaimer }, headers: cors }),
   );
   await openCustomerPage(page);
   await launcher(page).click();
@@ -176,6 +176,7 @@ test("can be read with a zoom of 400 %", async ({ page }) => {
   await consent.scrollIntoViewIfNeeded();
   expect((await consent.boundingBox())!.height).toBeGreaterThan(80);
   await chat(page).getByRole("button", { name: /^Akzeptieren/ }).click();
+  await expect(chat(page).getByRole("textbox")).toBeVisible();
   expect((await log(page).boundingBox())!.height).toBeGreaterThan(120);
   expect(await chat(page).evaluate((it) => it.scrollWidth - it.clientWidth)).toBe(0);
   await chat(page).getByRole("button", { name: "Datenschutz" }).click();

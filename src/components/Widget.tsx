@@ -8,8 +8,10 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react";
+import { loadAgent, loadOrCreateConversation } from "../api";
 import type { WidgetSettings } from "../settings";
-import { useConversation } from "../useConversation";
+import { useConsent } from "../useConsent";
+import { useLoaded } from "../useLoaded";
 import { usePageOpeners } from "../usePageOpeners";
 import { ChatWindow } from "./ChatWindow";
 import { Launcher } from "./Launcher";
@@ -88,12 +90,21 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
   const wide = useSyncExternalStore(onWidth, isWide);
   /** Nobody may get lost in a page that cannot be seen. */
   const covers = isOpen && (view === "fullScreen" || !wide);
-  const chat = useConversation(
-    settings,
+  const agent = useLoaded(
     isOpen || showsTeaser || settings.floatingButtonIcon === "image",
+    () => loadAgent(settings),
   );
-  const image = chat.conversation?.imageUrl;
-  const title = settings.chatTitle || chat.conversation?.agentName || "Chat";
+  const consent = useConsent(settings.privacyDisclaimerTtlHours);
+  const accepted =
+    agent.value !== undefined &&
+    // Without a notice there is nothing to agree to.
+    (consent.accepted || !agent.value.privacyDisclaimer?.trim());
+  // Creating it stores data of the visitor on the server.
+  const chat = useLoaded(isOpen && accepted, (fresh) =>
+    loadOrCreateConversation(settings, fresh),
+  );
+  const image = agent.value?.imageUrl;
+  const title = settings.chatTitle || agent.value?.agentName || "Chat";
 
   const dismissTeaser = () => {
     setShowsTeaser(false);
@@ -105,8 +116,12 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
   };
   const open = () => {
     if (showsTeaser) dismissTeaser();
-    if (!isOpen) setView("window");
+    if (!isOpen) {
+      consent.check();
+      setView("window");
+    }
     // The picture may have failed long ago, with the page.
+    if (agent.status === "failed") agent.tryAgain();
     if (chat.status === "failed") chat.tryAgain();
   };
   const close = () => setView("closed");
@@ -160,6 +175,9 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
             ref={chatWindow}
             settings={settings}
             title={title}
+            agent={agent}
+            accepted={accepted}
+            onAccept={consent.accept}
             chat={chat}
             fullScreen={view === "fullScreen"}
             covers={covers}

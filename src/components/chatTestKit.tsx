@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { Activity } from "react";
 import { afterEach, beforeEach, expect, vi } from "vitest";
-import type { IConversation, IMessage } from "../api";
+import type { IAgent, IConversation, IMessage } from "../api";
 import { adoptSettings, type ISettings } from "../settings";
 import {
   subscribeChannel,
@@ -52,7 +52,7 @@ export const requests = (method: string) =>
 export const show = (
   conversation: Partial<IConversation> = {},
   settings: Partial<ISettings> = {},
-  accepted = true,
+  agent: Partial<IAgent> = {},
 ) => {
   const chat = (calling = false) => (
     <Chat
@@ -64,15 +64,18 @@ export const show = (
           ...settings,
         }).settings
       }
+      agent={{
+        prompts: ["Wann ist offen?", "", null],
+        privacyDisclaimer: "Hinweis",
+        ...agent,
+      }}
       conversation={{
         conversationId: "1",
         messages: server.saved,
-        prompts: ["Wann ist offen?", "", null],
-        privacyDisclaimer: "Hinweis",
         ...conversation,
       }}
-      accepted={accepted}
-      onAccept={() => {}}
+      starting={false}
+      onStarted={() => {}}
       onSend={() => {}}
       takeAlong={{ current: "" }}
       onStartNew={() => {}}
@@ -122,7 +125,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   localStorage.setItem("hermine_conversation_tokens", '{"1":"token"}');
   server.saved = [message({})];
-  server.load = () => Response.json({ messages: server.saved, prompts: [] });
+  server.load = () => Response.json({ messages: server.saved });
   server.respond = (path) => {
     if (path === "/conversations/1/messages") {
       server.saved = [message({}), question, unwritten];
