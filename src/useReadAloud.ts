@@ -13,10 +13,18 @@ export type SpeechState =
   | "speechRefused"
   | "tooManyRequests";
 
-/** Safari on an iPhone mutes Web Audio in silent mode, unless the page says that it plays something. */
-const setAudioSession = (type: "playback" | "auto") => {
+/**
+ * Safari on an iPhone mutes Web Audio in silent mode, unless the page says that it plays
+ * something. Returns how to give the page its own setting back.
+ */
+const playInSilentMode = () => {
   const { audioSession } = navigator as { audioSession?: { type: string } };
-  if (audioSession) audioSession.type = type;
+  if (!audioSession) return () => {};
+  const { type } = audioSession;
+  audioSession.type = "playback";
+  return () => {
+    audioSession.type = type;
+  };
 };
 
 /** Reads answers aloud, one at a time. With Web Audio, pages forbid an audio element with our address. */
@@ -39,16 +47,16 @@ export function useReadAloud(server: Server) {
     const { signal } = controller;
     attempt.current = controller;
     setSpeech({ answerId, state: "speechPreparing" });
-    // In the click itself. Later, Safari does not take it as a wish of the visitor.
-    const context = new AudioContext();
-    context.resume().catch(() => {});
-    setAudioSession("playback");
-    signal.addEventListener("abort", () => {
-      context.close();
-      setAudioSession("auto");
-    });
     const timer = setTimeout(() => controller.abort(), GIVE_UP_MS);
     try {
+      // In the click itself. Later, Safari does not take it as a wish of the visitor.
+      const context = new AudioContext();
+      context.resume().catch(() => {});
+      const restore = playInSilentMode();
+      signal.addEventListener("abort", () => {
+        context.close();
+        restore();
+      });
       const file = await loadSpeech(answerId, ...server, signal);
       const sound = context.createBufferSource();
       sound.buffer = await reported(context.decodeAudioData(file));

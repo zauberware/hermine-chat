@@ -86,6 +86,7 @@ export function AnswerActions({
             icon={speaks ? Square : Volume2}
             label={t(speaks ? "readAloudStop" : "readAloud")}
             onClick={speaks ? readAloud.stop : readAloud.start}
+            look={`rounded-md ${speaks ? "bg-primary-soft text-primary-text *:fill-current" : "hover:bg-accent"}`}
           />
         )}
         {thumb("positive", ThumbsUp, t("goodAnswer"))}
