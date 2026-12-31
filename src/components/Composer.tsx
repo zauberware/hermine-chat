@@ -38,8 +38,9 @@ export function Composer({
 }) {
   const text = value.trim();
   const { waiting, stream, transcribing, result } = dictation ?? {};
-  // Until the dictated text is there, the message is not complete.
-  const canSend = text !== "" && !stream && !transcribing;
+  // Until the dictated text is there or discarded, the message is not complete.
+  const dictating = Boolean(stream || transcribing);
+  const canSend = text !== "" && !dictating;
 
   // Grows with the text, up to the height the class allows.
   useLayoutEffect(() => {
@@ -61,7 +62,7 @@ export function Composer({
       tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || isComposing(event)) return;
-        if (!waiting && !stream && !transcribing) return;
+        if (!waiting && !dictating) return;
         // The next one closes the chat.
         event.stopPropagation();
         dictation?.cancel();
@@ -69,8 +70,7 @@ export function Composer({
       className="shrink-0 border-t border-border p-3 outline-none"
     >
       <div className="flex items-end gap-2 rounded-panel border border-input bg-card py-1.5 pr-1.5 pl-4 focus-within:border-foreground">
-        {/* Also while the server works on it: nothing can be sent until then. */}
-        {(stream || transcribing) && (
+        {dictating && (
           <IconButton
             icon={X}
             label={t("dictateDiscard")}
