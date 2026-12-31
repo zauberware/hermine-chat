@@ -129,6 +129,58 @@ test("puts the button where the settings of version 1 say", async ({
   expect(width - box!.x - box!.width).toBeCloseTo(width / 10);
 });
 
+test("sits in the middle of the edge with location center", async ({
+  page,
+}) => {
+  await openCustomerPage(page, { settings: { location: "center" } });
+  const box = await launcher(page).boundingBox();
+  expect(box!.y + box!.height / 2).toBeCloseTo(page.viewportSize()!.height / 2);
+});
+
+for (const location of ["bottom", "center"] as const) {
+  test(`stays in the corner of a phone as in version 1, ${location}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await openCustomerPage(page, {
+      settings: { location, spacingBottom: "120px", spacingRight: "200px" },
+    });
+    const box = await launcher(page).boundingBox();
+    expect(375 - box!.x - box!.width).toBeCloseTo(10);
+    expect(700 - box!.y - box!.height).toBeCloseTo(10);
+  });
+}
+
+test("stays below what the page puts on top, for example a cookie banner", async ({
+  page,
+}) => {
+  await openCustomerPage(page, {
+    css: "h1 { position: fixed; inset: 0; margin: 0; z-index: 10000 }",
+  });
+  await expect(launcher(page)).toBeVisible();
+  const box = await launcher(page).boundingBox();
+  const onTop = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x, y)?.tagName,
+    [box!.x + 20, box!.y + 20],
+  );
+  expect(onTop).toBe("H1");
+});
+
+test("can be hidden by the page as in version 1", async ({ page }) => {
+  await openCustomerPage(page, {
+    css: "@media (max-width: 600px) { #hermine-chat-container { display: none } }",
+  });
+  await expect(launcher(page)).toBeVisible();
+  await page.setViewportSize({ width: 500, height: 700 });
+  await expect(launcher(page)).toBeHidden();
+  await page.setViewportSize({ width: 800, height: 700 });
+  await expect(launcher(page)).toBeVisible();
+  await page
+    .locator("#hermine-chat-container")
+    .evaluate((host: HTMLElement) => (host.hidden = true));
+  await expect(launcher(page)).toBeHidden();
+});
+
 const wine = "rgb(160, 31, 83)";
 const white = "rgb(255, 255, 255)";
 const ink = "rgb(28, 28, 28)";

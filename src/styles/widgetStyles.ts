@@ -22,9 +22,25 @@ function setInitialValues(sheet: CSSStyleSheet) {
   );
 }
 
+/**
+ * Rules of the page must not move or paint the element the widget hangs in. Only
+ * !important wins over them from in here. Not `all`, because pages hide the
+ * widget with `display`.
+ */
+function protectHost(sheet: CSSStyleSheet) {
+  const declarations = Array.from(getComputedStyle(document.documentElement))
+    .filter((name) => name !== "display" && !name.startsWith("--"))
+    .map((name) => `${name}: initial !important;`);
+  sheet.insertRule(
+    `:host { ${declarations.join(" ")} }`,
+    sheet.cssRules.length,
+  );
+}
+
 export function createWidgetStyles() {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(css);
+  protectHost(sheet);
   // Firefox before 128 knows no @property, Tailwind brings its own fallback for it.
   if ("CSSPropertyRule" in window) setInitialValues(sheet);
   return sheet;

@@ -11,6 +11,7 @@
   --spacing: 4px;
 
   --breakpoint-*: initial;
+  --breakpoint-xs: 481px;
   --breakpoint-sm: 640px;
   --breakpoint-md: 768px;
   --breakpoint-lg: 1024px;
@@ -69,19 +70,13 @@
   --color-placeholder: var(--placeholder);
 }
 
-/* Rules of the page must not hide or move the element the widget hangs in.
-   Only !important wins over them from in here. */
-:host {
-  all: initial !important;
-}
-
 /* A wrapper instead of :host, because rules of the page win over :host.
    Fixed, so that it takes no room in the page. */
 .widget-root {
   all: initial;
   position: fixed;
   inset: 0 auto auto 0;
-  z-index: 2147483647;
+  z-index: 9999;
   font: 400 14px/1.5 --theme(--font-sans);
   color: var(--foreground);
 

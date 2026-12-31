@@ -83,7 +83,7 @@ If you installed the widget via npm, only failed requests to hermine.ai and conv
 | `location` | Where the chat button sits at the right edge, by default `bottom`. | `'top' \| 'center' \| 'bottom'` | `top` |
 | `spacingTop` | Space to the top of the screen (with location `top`). | `css size` | `10px \| 10% \| 10vh` |
 | `spacingBottom` | Space to the bottom of the screen (with location `bottom`). | `css size` | `10px \| 10% \| 10vh` |
-| `spacingRight` | Space to the right of the screen. | `css size` | `10px \| 10% \| 10vh` |
+| `spacingRight` | Space to the right of the screen. On phones all three are 10px. | `css size` | `10px \| 10% \| 10vh` |
 | `floatingButtonIcon` | Icon of the chat button. `image` shows the picture of the agent. | `'robot' \| 'chat' \| 'logo' \| 'image'` | `image` |
 | `floatingButtonWidth` | Width of the chat button. | `number \| string` | `70 \| '70px' \| '5rem'` |
 | `floatingButtonHeight` | Height of the chat button. | `number \| string` | `70 \| '70px' \| '5rem'` |
@@ -119,7 +119,7 @@ The widget names the ones you use in the browser console. You can remove them.
 
 ### Your page and the widget
 
-The widget lives in a shadow root. The CSS and the selectors of your page do not reach into it, and it does not change your page. That includes `#hermine-chat-container { display: none }`: to leave the widget out on some pages, do not call `HermineChat()` there.
+The widget lives in a shadow root. The CSS and the selectors of your page do not reach into it, and it does not change your page. Only the element around it can still be hidden, for example with `#hermine-chat-container { display: none }`.
 
 It needs Chrome 111, Safari 16.4, Firefox 128 or newer. In older browsers it may look different or not appear at all, your page is not affected.
 

@@ -21,6 +21,8 @@ function mount(given: ISettings) {
   const host = document.createElement("div");
   host.id = "hermine-chat-container";
   host.className = "hermine-chat-container";
+  // Not rendered. Without it, a rule of the page for div:empty would hide the widget.
+  host.textContent = " ";
   const shadow = host.attachShadow({ mode: "open" });
   shadow.adoptedStyleSheets = [createWidgetStyles()];
   loadFonts();
