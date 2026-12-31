@@ -1,5 +1,5 @@
-import { Bot, MessageCircle } from "lucide-react";
-import { useId } from "react";
+import { Bot, ChevronDown, MessageCircle } from "lucide-react";
+import { useId, type Ref } from "react";
 import type { WidgetSettings } from "../settings";
 import { AgentImage } from "./AgentImage";
 import { HermineLogo } from "./HermineLogo";
@@ -19,28 +19,40 @@ const SHADOWS = {
 };
 
 /**
- * The round button at the edge of the page. It opens the chat as soon as there is a window.
+ * The round button at the edge of the page, opens and closes the chat.
  * High contrast modes make the transparent border visible.
  */
 export function Launcher({
+  ref,
   settings,
   image,
+  tooltip,
+  open,
+  onClick,
+  className,
 }: {
+  ref: Ref<HTMLButtonElement>;
   settings: WidgetSettings;
   image?: string | null;
+  tooltip?: string;
+  open: boolean;
+  onClick: () => void;
+  className: string;
 }) {
   const tooltipId = useId();
   const {
     floatingButtonIcon: icon,
-    floatingButtonTooltipText: tooltip,
     floatingButtonTooltipShowOnMobile: tooltipOnTouch,
   } = settings;
-  const Icon = ICONS[icon];
+  const Icon = open ? ChevronDown : ICONS[icon];
 
   return (
-    <div className="relative shrink-0">
+    <div className={`relative shrink-0 ${className}`}>
       <button
+        ref={ref}
         type="button"
+        onClick={onClick}
+        aria-expanded={open}
         aria-label={settings.chatTitle ?? "Chat"}
         aria-describedby={tooltip && tooltipId}
         className={`peer grid size-14 cursor-pointer place-items-center overflow-hidden rounded-pill border border-transparent bg-primary text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-background focus-visible:outline-offset-2 ${SHADOWS[settings.shadow]}`}
@@ -49,7 +61,7 @@ export function Launcher({
           height: settings.floatingButtonHeight,
         }}
       >
-        <AgentImage src={icon === "image" ? image : undefined}>
+        <AgentImage src={icon === "image" && !open ? image : undefined}>
           <Icon className="size-[45%]" />
         </AgentImage>
       </button>

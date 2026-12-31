@@ -5,14 +5,19 @@ import type { WidgetSettings } from "./settings";
 /** Loads the visitor's conversation, or starts one, the first time it is `needed`. */
 export function useConversation(settings: WidgetSettings, needed: boolean) {
   const { accountId, agentSlug, target } = settings;
+  // While a new one is loading, the last one still tells who the agent is.
   const [conversation, setConversation] = useState<IConversation>();
-  const [wanted, setWanted] = useState(needed);
-  if (needed && !wanted) setWanted(true);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">(
+    "loading",
+  );
+  /** A new object starts the next try. */
+  const [request, setRequest] = useState<{ fresh: boolean }>();
+  if (needed && !request) setRequest({ fresh: false });
 
   useEffect(() => {
-    if (!wanted) return;
+    if (!request) return;
     let outdated = false;
-    loadOrCreateConversation(accountId, agentSlug, target)
+    loadOrCreateConversation(accountId, agentSlug, target, request.fresh)
       .catch((error: unknown) => {
         // Without its text, which can name the conversation. A wrapper of the
         // page around fetch can reject with anything, also with nothing.
@@ -21,12 +26,25 @@ export function useConversation(settings: WidgetSettings, needed: boolean) {
         return undefined;
       })
       .then((loaded) => {
-        if (!outdated) setConversation(loaded);
+        if (outdated) return;
+        if (loaded) setConversation(loaded);
+        setStatus(loaded ? "ready" : "failed");
       });
     return () => {
       outdated = true;
     };
-  }, [wanted, accountId, agentSlug, target]);
+  }, [request, accountId, agentSlug, target]);
 
-  return conversation;
+  const start = (fresh: boolean) => {
+    if (status === "loading") return;
+    setStatus("loading");
+    setRequest({ fresh });
+  };
+
+  return {
+    conversation,
+    status,
+    tryAgain: () => start(request?.fresh ?? false),
+    startNew: () => start(true),
+  };
 }

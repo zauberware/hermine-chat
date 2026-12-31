@@ -27,6 +27,9 @@ export interface IConversation {
   inputPlaceholderDe?: string;
   inputPlaceholderEn?: string;
   imageUrl?: string | null;
+  agentName?: string;
+  subtitle?: string | null;
+  voice?: { call: boolean };
   ownershipToken?: string;
 }
 
@@ -62,19 +65,6 @@ const storage = {
       memory.set(key, value);
     }
   },
-  removeItem: (key: string) => {
-    memory.delete(key);
-    try {
-      localStorage.removeItem(key);
-    } catch (e) {
-      // Nothing was stored.
-    }
-  },
-};
-
-export const resetLocalConversation = () => {
-  storage.removeItem(CONVERSATION_KEY);
-  storage.removeItem(TOKEN_KEY);
 };
 
 const readConversationIds = (): string[] => {
@@ -268,18 +258,22 @@ export const getConversation: (
   return undefined;
 };
 
-/** The conversation the visitor had last on this page, or a new one. */
+/** The conversation the visitor had last on this page, or a new one if there is none or on request. */
 export const loadOrCreateConversation = async (
   accountId: string,
   agentSlug: string,
-  baseUrl: string
+  baseUrl: string,
+  fresh: boolean
 ): Promise<IConversation | undefined> => {
   const fetchConfig = createFetchConfig(agentSlug, accountId);
-  const [lastId] = readConversationIds();
+  const lastIds = readConversationIds();
   const id =
-    lastId ??
+    (!fresh && lastIds[0]) ||
     (await createConversation(accountId, agentSlug, baseUrl, fetchConfig));
-  return id ? getConversation(id, baseUrl, fetchConfig) : undefined;
+  if (!id) return undefined;
+  // Not before there is a new one. As in version 1, it takes the place of all others.
+  if (fresh) lastIds.forEach(removeLocalConversation);
+  return getConversation(id, baseUrl, fetchConfig);
 };
 
 export const getTheme = async (

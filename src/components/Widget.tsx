@@ -1,7 +1,16 @@
-import type { CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
 import type { WidgetSettings } from "../settings";
 import { useConversation } from "../useConversation";
+import { usePageOpeners } from "../usePageOpeners";
+import { ChatWindow } from "./ChatWindow";
 import { Launcher } from "./Launcher";
+import { Teaser } from "./Teaser";
 
 // On phones always in the corner with 10px, the spacing of the page applies from xs on.
 // The centre is the middle of what the margins leave, so the spacing counts twice.
@@ -16,15 +25,77 @@ const LOCATIONS = {
 const inPx = (spacing?: string | number) =>
   typeof spacing === "number" ? `${spacing}px` : spacing;
 
+// The same key as in version 1.
+const TEASER_DISMISSED = "hermine_teaser_dismissed";
+
+const wantsTeaser = (settings: WidgetSettings) => {
+  // As in version 1, a phone has no room for it.
+  if (!settings.teaserEnabled || window.innerWidth <= 480) return false;
+  try {
+    return sessionStorage.getItem(TEASER_DISMISSED) !== "true";
+  } catch {
+    // The browser refuses the storage, for example without cookies.
+    return true;
+  }
+};
+
 /** What the widget puts at the edge of the page. The page stays usable between the parts. */
 export function Widget({ settings }: { settings: WidgetSettings }) {
-  const conversation = useConversation(
-    settings,
-    settings.floatingButtonIcon === "image",
+  const [view, setView] = useState<"closed" | "window" | "fullScreen">(
+    "closed",
   );
+  const [showsTeaser, setShowsTeaser] = useState(() => wantsTeaser(settings));
+  const launcher = useRef<HTMLButtonElement>(null);
+  const chatWindow = useRef<HTMLDivElement>(null);
+  const isOpen = view !== "closed";
+  const chat = useConversation(
+    settings,
+    isOpen || showsTeaser || settings.floatingButtonIcon === "image",
+  );
+  const image = chat.conversation?.imageUrl;
+  const title = settings.chatTitle || chat.conversation?.agentName || "Chat";
+
+  const dismissTeaser = () => {
+    setShowsTeaser(false);
+    try {
+      sessionStorage.setItem(TEASER_DISMISSED, "true");
+    } catch {
+      // Then it comes back with the next page.
+    }
+  };
+  const open = () => {
+    if (showsTeaser) dismissTeaser();
+    if (!isOpen) setView("window");
+    // The picture may have failed long ago, with the page.
+    if (chat.status === "failed") chat.tryAgain();
+  };
+  const close = () => setView("closed");
+  const toggle = isOpen ? close : open;
+  usePageOpeners(open, toggle);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    // Seen from the page, everything in the widget is its host. That one takes no focus.
+    const before = document.activeElement as HTMLElement | null;
+    chatWindow.current?.focus();
+    return () => {
+      const button = launcher.current;
+      const { host } = (button?.getRootNode() ?? {}) as Partial<ShadowRoot>;
+      const now = document.activeElement;
+      // The visitor has gone on in the page.
+      if (now && now !== document.body && now !== host) return;
+      button?.focus({ preventScroll: true });
+      if (before !== document.body) before?.focus({ preventScroll: true });
+    };
+  }, [isOpen]);
+
+  const onKeyDown = ({ key }: KeyboardEvent) => {
+    if (key === "Escape") close();
+  };
 
   return (
     <div
+      onKeyDown={onKeyDown}
       className={`pointer-events-none fixed inset-0 m-[10px] flex items-end gap-3 *:pointer-events-auto xs:mr-(--hermine-spacing-right,24px) ${LOCATIONS[settings.location]}`}
       style={
         {
@@ -34,7 +105,45 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
         } as CSSProperties
       }
     >
-      <Launcher settings={settings} image={conversation?.imageUrl} />
+      {isOpen && (
+        <ChatWindow
+          ref={chatWindow}
+          settings={settings}
+          title={title}
+          chat={chat}
+          fullScreen={view === "fullScreen"}
+          onFullScreen={() =>
+            setView(view === "fullScreen" ? "window" : "fullScreen")
+          }
+          onClose={close}
+        />
+      )}
+      {showsTeaser && (
+        <Teaser
+          settings={settings}
+          image={image}
+          name={title}
+          onOpen={open}
+          onDismiss={() => {
+            dismissTeaser();
+            launcher.current?.focus();
+          }}
+        />
+      )}
+      <Launcher
+        ref={launcher}
+        settings={settings}
+        image={image}
+        tooltip={
+          isOpen || showsTeaser ? undefined : settings.floatingButtonTooltipText
+        }
+        open={isOpen}
+        onClick={toggle}
+        // Covered by the window then.
+        className={
+          view === "fullScreen" ? "invisible" : isOpen ? "max-md:invisible" : ""
+        }
+      />
     </div>
   );
 }
