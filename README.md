@@ -99,7 +99,7 @@ Call `HermineChat()` once per page. While the widget is there, every further cal
 | `fullScreenEnabled` | `false` removes the button for the full screen. On screens below 768px the chat always fills it. | `boolean` | `false` |
 | `theme` | New in version 2. `dark` for dark pages, `auto` follows the system of the visitor. By default `light`. | `'light' \| 'dark' \| 'auto'` | `auto` |
 | `shadow` | Shadow of the chat button and window, by default `large`. | `'none' \| 'small' \| 'large'` | `small` |
-| `privacyDisclaimerTtlHours` | Hours until visitors are asked for their consent again. `0` asks every time, without a value once is enough. | `number` | `24` |
+| `privacyDisclaimerTtlHours` | Hours until visitors are asked for their consent again. `0` asks every time the chat is opened, without a value once is enough. The text is the privacy notice of the agent. A consent given in version 1 still holds. | `number` | `24` |
 | `privacyActionsEnabled` | `false` hides copying the chat id, the data export and the deletion. | `boolean` | `false` |
 | `teaserEnabled` | Shows a teaser next to the chat button, until a visitor closes it or opens the chat. Not on phones. | `boolean` | `true` |
 | `teaserText` | First line of the teaser, by default the `chatTitle`. | `string` | `Do you have a question?` |

@@ -19,11 +19,16 @@ vi.mock("../utils/channels/conversation_channel", () => ({
 const IMAGE = "https://hermine.example/agent.png";
 const LOADED = {
   messages: [],
-  prompts: [],
+  prompts: ["Wann ist offen?"],
   imageUrl: IMAGE,
   agentName: "Bürgerservice",
   subtitle: "Fragen zum Rathaus",
+  privacyDisclaimer:
+    "Es antwortet eine **KI**. [Mehr dazu](https://rathaus.example/datenschutz)",
 };
+/** The same key as in version 1, so that a consent from there still holds. */
+const CONSENT = "hermine_chat_privacy_accepted";
+const HOUR = 60 * 60 * 1000;
 
 const answer = (id: string) => async (url: string) =>
   Response.json(
@@ -62,9 +67,12 @@ const openLoaded = async (settings?: Partial<ISettings>) => {
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  localStorage.setItem(CONSENT, String(Date.now()));
   vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
   fetchMock = vi.fn(answer("1"));
   vi.stubGlobal("fetch", fetchMock);
+  // A mouse.
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
 });
 afterEach(() => {
   cleanup();
@@ -152,6 +160,52 @@ it("keeps what the visitor has written while the chat is closed", async () => {
 
   click("Chat schließen");
   click("Chat");
+  expect(screen.getByDisplayValue("Wann haben Sie")).toBeTruthy();
+});
+
+it("asks for the consent before the first question, once", async () => {
+  localStorage.removeItem(CONSENT);
+  await openLoaded();
+  const link = await screen.findByRole("link", { name: "Mehr dazu" });
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Wann ist offen?" })).toBeNull();
+
+  click("Akzeptieren und loslegen");
+  expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  expect(screen.getByRole("button", { name: "Wann ist offen?" })).toBeTruthy();
+  expect(screen.queryByText("Mehr dazu")).toBeNull();
+
+  cleanup();
+  await openLoaded();
+  expect(await screen.findByRole("textbox")).toBeTruthy();
+});
+
+it.each([
+  ["given for good", undefined, String(Date.now() - 9999 * HOUR), true],
+  ["given in the early version 1, for good", undefined, "true", true],
+  ["given in the early version 1, with a limit", 24, "true", false],
+  ["within its time", 24, String(Date.now() - 23 * HOUR), true],
+  ["after its time", 24, String(Date.now() - 25 * HOUR), false],
+  ["unreadable", undefined, "yes", false],
+])("respects a consent as version 1 did: %s", async (_, ttl, stored, holds) => {
+  localStorage.setItem(CONSENT, stored);
+  await openLoaded({ privacyDisclaimerTtlHours: ttl });
+  await screen.findByRole("log");
+  expect(screen.queryByRole("textbox") !== null).toBe(holds);
+});
+
+it("asks at every opening with 0 hours and keeps what the visitor has written", async () => {
+  await openLoaded({ privacyDisclaimerTtlHours: 0 });
+  fireEvent.click(await screen.findByText("Akzeptieren und loslegen"));
+  fireEvent.change(screen.getByRole("textbox"), {
+    target: { value: "Wann haben Sie" },
+  });
+
+  click("Chat schließen");
+  click("Chat");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  click("Akzeptieren und loslegen");
   expect(screen.getByDisplayValue("Wann haben Sie")).toBeTruthy();
 });
 

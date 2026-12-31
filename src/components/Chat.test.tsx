@@ -62,8 +62,11 @@ const show = (
         conversationId: "1",
         messages: saved,
         prompts: ["Wann ist offen?", "", null],
+        privacyDisclaimer: "Hinweis",
         ...conversation,
       }}
+      accepted
+      onAccept={() => {}}
     />,
   );
 

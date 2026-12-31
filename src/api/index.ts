@@ -1,6 +1,7 @@
 import { language } from "../translations";
 import { createFetchConfig } from "../utils";
 import { captureMessage, reported } from "../utils/errorReporting";
+import { storage } from "../utils/storage";
 
 export interface ITheme {
   ai_icon?: string;
@@ -33,6 +34,8 @@ export interface IConversation {
   messages: IMessage[];
   prompts: (string | null)[];
   conversationId: string;
+  /** Markdown, the server has a default for agents without one. */
+  privacyDisclaimer: string;
   inputPlaceholderDe?: string;
   inputPlaceholderEn?: string;
   imageUrl?: string | null;
@@ -55,26 +58,6 @@ const CONVERSATION_KEY = "hermine_conversation_ids";
 // issued by the backend and authorizes export (Art. 15) and deletion
 // (Art. 17) of the visitor's own conversation.
 const TOKEN_KEY = "hermine_conversation_tokens";
-
-const memory = new Map<string, string>();
-/** Browsers can refuse the storage or a write. Then the chat lasts as long as the page. */
-const storage = {
-  getItem: (key: string) => {
-    try {
-      return memory.get(key) ?? localStorage.getItem(key);
-    } catch (e) {
-      return null;
-    }
-  },
-  setItem: (key: string, value: string) => {
-    try {
-      localStorage.setItem(key, value);
-      memory.delete(key);
-    } catch (e) {
-      memory.set(key, value);
-    }
-  },
-};
 
 const readConversationIds = (): string[] => {
   try {

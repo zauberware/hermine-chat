@@ -1,7 +1,9 @@
-import type { Ref } from "react";
+import type { RefObject } from "react";
 import type { WidgetSettings } from "../settings";
 import { language, t } from "../translations";
 import type { useConversation } from "../useConversation";
+import { useConsent } from "../useConsent";
+import { Button } from "./Button";
 import { Chat } from "./Chat";
 import { Header } from "./Header";
 
@@ -21,7 +23,7 @@ export function ChatWindow({
   onFullScreen,
   onClose,
 }: {
-  ref: Ref<HTMLDivElement>;
+  ref: RefObject<HTMLDivElement | null>;
   settings: WidgetSettings;
   title: string;
   chat: ReturnType<typeof useConversation>;
@@ -30,6 +32,9 @@ export function ChatWindow({
   onClose: () => void;
 }) {
   const { conversation, status } = chat;
+  const consent = useConsent(settings.privacyDisclaimerTtlHours);
+  /** For a button that goes away. The focus has to stay in the chat. */
+  const keepFocus = () => ref.current?.focus();
 
   return (
     <div
@@ -57,6 +62,11 @@ export function ChatWindow({
           key={conversation.conversationId}
           settings={settings}
           conversation={conversation}
+          accepted={consent.accepted}
+          onAccept={() => {
+            keepFocus();
+            consent.accept();
+          }}
         />
       ) : (
         <div
@@ -68,17 +78,15 @@ export function ChatWindow({
           {status === "failed" && (
             <>
               {t("loadFailed")}
-              <button
-                type="button"
-                onClick={({ currentTarget }) => {
-                  // This button goes away, the focus has to stay in the chat.
-                  currentTarget.closest<HTMLElement>("[role=dialog]")?.focus();
+              <Button
+                look="outline"
+                onClick={() => {
+                  keepFocus();
                   chat.tryAgain();
                 }}
-                className="min-h-9 cursor-pointer rounded-md border border-border-strong px-4 font-medium text-foreground transition-colors hover:bg-accent pointer-coarse:min-h-11"
               >
                 {t("tryAgain")}
-              </button>
+              </Button>
             </>
           )}
         </div>

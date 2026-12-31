@@ -6,6 +6,7 @@ import {
   customerPolicy,
   HERMINE,
   launcher,
+  openAndAccept,
   openCustomerPage,
 } from "./customerPage";
 
@@ -69,7 +70,7 @@ for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 700 });
     const hermine = await startHermine(page);
     await openCustomerPage(page, { policy: customerPolicy });
-    await launcher(page).click();
+    await openAndAccept(page);
     await expect(chat(page)).toContainText("erstellt eine KI");
 
     await chat(page).getByRole("textbox").fill(QUESTION);
@@ -112,7 +113,7 @@ for (const width of [1280, 375]) {
 test("stops an answer and keeps what is written", async ({ page }) => {
   const hermine = await startHermine(page);
   await openCustomerPage(page);
-  await launcher(page).click();
+  await openAndAccept(page);
   await chat(page).getByRole("button", { name: QUESTION }).click();
   await hermine.write("Das Rathaus hat");
   await expect(chat(page).getByText("Das Rathaus hat")).toBeVisible();

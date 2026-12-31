@@ -1,24 +1,32 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { IConversation } from "../api";
 import type { WidgetSettings } from "../settings";
 import { language, t } from "../translations";
 import { useMessages } from "../useMessages";
 import { Composer } from "./Composer";
+import { Consent } from "./Consent";
 import { Thread } from "./Thread";
 
 /** The messages of a conversation and the field for the next one. */
 export function Chat({
   settings,
   conversation,
+  accepted,
+  onAccept,
 }: {
   settings: WidgetSettings;
   conversation: IConversation;
+  /** The visitor has agreed to the privacy notice. */
+  accepted: boolean;
+  onAccept: () => void;
 }) {
   const { messages, running, stopping, failure, send, stop } = useMessages(
     settings,
     conversation,
   );
   const [draft, setDraft] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
   const { inputPlaceholderDe, inputPlaceholderEn } = conversation;
 
   const submit = async (text: string) => {
@@ -31,7 +39,7 @@ export function Chat({
       <Thread
         messages={messages}
         target={settings.target}
-        prompts={conversation.prompts}
+        prompts={accepted ? conversation.prompts : []}
         onPrompt={submit}
       />
       <p
@@ -41,22 +49,35 @@ export function Chat({
       >
         {failure && t(failure)}
       </p>
-      <Composer
-        value={draft}
-        onChange={setDraft}
-        placeholder={
-          settings.textInputPlaceholder ||
-          (language() === "de" ? inputPlaceholderDe : inputPlaceholderEn) ||
-          t("messagePlaceholder")
-        }
-        running={running}
-        stopping={stopping}
-        onSend={(text) => {
-          setDraft("");
-          submit(text);
-        }}
-        onStop={stop}
-      />
+      {accepted ? (
+        <Composer
+          field={field}
+          value={draft}
+          onChange={setDraft}
+          placeholder={
+            settings.textInputPlaceholder ||
+            (language() === "de" ? inputPlaceholderDe : inputPlaceholderEn) ||
+            t("messagePlaceholder")
+          }
+          running={running}
+          stopping={stopping}
+          onSend={(text) => {
+            setDraft("");
+            submit(text);
+          }}
+          onStop={stop}
+        />
+      ) : (
+        <Consent
+          text={conversation.privacyDisclaimer}
+          target={settings.target}
+          onAccept={() => {
+            flushSync(onAccept);
+            // On a phone, the keyboard would cover the examples.
+            if (matchMedia("(pointer: fine)").matches) field.current?.focus();
+          }}
+        />
+      )}
     </div>
   );
 }
