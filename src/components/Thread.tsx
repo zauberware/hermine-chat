@@ -40,7 +40,7 @@ export function Thread({
   /** The last question or the wish for a new answer has failed. */
   refused: boolean;
   target: string;
-  prompts: IAgent["prompts"];
+  prompts: NonNullable<IAgent["prompts"]>;
   onPrompt: (prompt: string) => void;
   onRegenerate: (answer: IMessage) => void;
   /** Not set if the agent does not allow it. */

@@ -2,11 +2,12 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IMessage } from "../api";
 import { adoptSettings } from "../settings";
+import { subscribeChannel } from "../utils/channels/conversation_channel";
 import { Widget } from "./Widget";
 
 // Nothing leaves the test.
 vi.mock("../utils/channels/conversation_channel", () => ({
-  subscribeChannel: () => () => {},
+  subscribeChannel: vi.fn(() => () => {}),
 }));
 
 const HERMINE = "https://hermine.example";
@@ -430,6 +431,17 @@ it("does not end a call that is on when the time to connect is over", async () =
   await seconds(46);
   expect(button("Auflegen")).toBeTruthy();
   expect(track.stop).not.toHaveBeenCalled();
+});
+
+it("ends the call when the chat crashes", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  await dial();
+  await Peer.last.becomes("connected");
+  messages = [null];
+  await act(async () => vi.mocked(subscribeChannel).mock.lastCall![2].connected());
+  expect(screen.getByText(/Im Chat ist ein Fehler aufgetreten/)).toBeTruthy();
+  expect(track.stop).toHaveBeenCalled();
+  expect(Peer.last.close).toHaveBeenCalled();
 });
 
 it("ends the call when the microphone is gone", async () => {

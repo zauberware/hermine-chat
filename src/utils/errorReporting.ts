@@ -101,6 +101,9 @@ const captureException = (reason: unknown, type: string, text?: string) => {
   });
 };
 
+/** For an error while React renders. No listener below sees it. */
+export const captureCrash = (error: unknown) => captureException(error, "render");
+
 export const captureMessage = (message: string) =>
   send(message, { message, level: "info" });
 

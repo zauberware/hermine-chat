@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import HermineChat from "./index";
+import { captureCrash } from "./utils/errorReporting";
 
 // jsdom reads none of the rules and has no fonts, the browser tests cover them.
 vi.mock("./styles/widgetStyles", () => ({ createWidgetStyles: () => new CSSStyleSheet() }));
 vi.mock("./styles/fonts", () => ({ loadFonts: vi.fn() }));
-vi.mock("./utils/errorReporting", () => ({ startErrorReporting: vi.fn() }));
+vi.mock("./utils/errorReporting", () => ({
+  startErrorReporting: vi.fn(),
+  captureCrash: vi.fn(),
+  captureMessage: vi.fn(),
+  reported: (promise: unknown) => promise,
+}));
 
 const settings = { accountId: "account", agentSlug: "agent" };
 const widgets = () => document.querySelectorAll("#hermine-chat-container");
@@ -48,6 +54,27 @@ it("starts again on a page that has replaced its content, without the old one", 
   expect(old.childElementCount).toBe(0);
   switchSystem(true);
   expect(old.classList.contains("dark")).toBe(false);
+});
+
+it("reports a crash itself, without an error in the page", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const onError = vi.fn();
+  window.addEventListener("error", onError);
+  vi.stubGlobal("fetch", async (url: string) =>
+    Response.json(
+      url.endsWith("/new")
+        ? { conversation_id: "1" }
+        : { privacyDisclaimer: "", messages: ["secret", null] },
+    ),
+  );
+  HermineChat(settings);
+  await vi.waitFor(() => root().querySelector<HTMLElement>("button")!.click());
+  await vi.waitFor(() => expect(captureCrash).toHaveBeenCalledOnce());
+  window.removeEventListener("error", onError);
+
+  expect(onError).not.toHaveBeenCalled();
+  expect(root().querySelector("[role=dialog]")).not.toBeNull();
+  expect(log.mock.calls).toEqual([["HermineChat: the chat has crashed.", "TypeError"]]);
 });
 
 it("can be removed by the page, and started again", async () => {

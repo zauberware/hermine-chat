@@ -37,6 +37,14 @@ const SHADOWS = {
   large: "md:shadow-(--hermine-shadow-panel)",
 };
 
+/** On a low screen, for example with a strong zoom, the whole window scrolls. */
+export const windowLook = ({ shadow }: WidgetSettings, fullScreen: boolean) =>
+  `fixed inset-0 z-10 flex flex-col overflow-x-hidden overflow-y-auto bg-background outline-none ${
+    fullScreen
+      ? ""
+      : `md:static md:h-[640px] md:max-h-full md:w-[400px] md:rounded-panel md:border md:border-border ${SHADOWS[shadow]}`
+  }`;
+
 /** The open chat. Below md and on request it fills the screen. */
 export function ChatWindow({
   ref,
@@ -203,12 +211,7 @@ export function ChatWindow({
         event.stopPropagation();
         escape.current?.();
       }}
-      // On a low screen, for example with a strong zoom, the whole window scrolls.
-      className={`fixed inset-0 z-10 flex flex-col overflow-x-hidden overflow-y-auto bg-background outline-none ${
-        fullScreen
-          ? ""
-          : `md:static md:h-[640px] md:max-h-full md:w-[400px] md:rounded-panel md:border md:border-border ${SHADOWS[settings.shadow]}`
-      }`}
+      className={windowLook(settings, fullScreen)}
     >
       <Header
         settings={settings}

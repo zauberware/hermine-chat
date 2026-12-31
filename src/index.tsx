@@ -6,7 +6,7 @@ import { adoptSettings, type ISettings, type WidgetSettings } from "./settings.j
 import { actionColourTokens } from "./styles/actionColour";
 import { loadFonts } from "./styles/fonts";
 import { createWidgetStyles } from "./styles/widgetStyles";
-import { startErrorReporting } from "./utils/errorReporting";
+import { captureCrash, startErrorReporting } from "./utils/errorReporting";
 
 export type { ISettings };
 
@@ -27,6 +27,12 @@ function followTheme(root: HTMLElement, theme: WidgetSettings["theme"]) {
   system.addEventListener("change", apply);
   return () => system.removeEventListener("change", apply);
 }
+
+/** By default, React raises an error in the page or writes the text of the error, which can name the chat. */
+const onCrash = (error: unknown) => {
+  captureCrash(error);
+  console.error("HermineChat: the chat has crashed.", error instanceof Error ? error.name : "");
+};
 
 function mount(given: ISettings) {
   // An element of the page may have the same id, it has no shadow root.
@@ -62,7 +68,7 @@ function mount(given: ISettings) {
     root.style.setProperty(name, value);
   }
   const unfollowTheme = followTheme(root, settings.theme);
-  const reactRoot = createRoot(root);
+  const reactRoot = createRoot(root, { onCaughtError: onCrash, onUncaughtError: onCrash });
   const remove = () => {
     reactRoot.unmount();
     unfollowTheme();

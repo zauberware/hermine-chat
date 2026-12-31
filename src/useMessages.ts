@@ -196,7 +196,7 @@ export function useMessages(
     const conversation = await loadConversation(...server).catch(() => null);
     if (conversation === null) return undefined;
     setGone(!conversation);
-    if (!conversation) return undefined;
+    if (!conversation?.messages) return undefined;
     // Otherwise it may still have the answer that is written again.
     if (before % 2 === 0 && before === rewrites.current) {
       setMessages((shown) => adopt(conversation.messages, shown));

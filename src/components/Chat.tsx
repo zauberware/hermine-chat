@@ -158,7 +158,7 @@ export function Chat({
         }
         refused={failure !== undefined}
         target={settings.target}
-        prompts={agent.prompts}
+        prompts={agent.prompts ?? []}
         onPrompt={submit}
         onRegenerate={(answer) => {
           onSend();
