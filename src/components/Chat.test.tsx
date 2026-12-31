@@ -1197,6 +1197,8 @@ it("offers to read answers aloud only if the agent allows it, and not the welcom
 it("reads one answer at a time, until its end or a click", async () => {
   vi.useFakeTimers();
   const { sounds, contexts } = loudspeaker();
+  const audioSession = { type: "ambient" };
+  vi.stubGlobal("navigator", { language: "de-DE", audioSession });
   answers();
   let ready = false;
   respond = (path) =>
@@ -1220,6 +1222,8 @@ it("reads one answer at a time, until its end or a click", async () => {
   await seconds(1);
   expect(sounds).toHaveLength(1);
   expect(sounds[0].start).toHaveBeenCalled();
+  // An iPhone in silent mode would play nothing.
+  expect(audioSession.type).toBe("playback");
   const [audio, init] = fetchMock.mock.lastCall!;
   expect(audio).toMatch(/\/messages\/a1\/tts_audio$/);
   expect((init.headers as Headers).get("X-Conversation-Token")).toBe("token");
@@ -1235,6 +1239,7 @@ it("reads one answer at a time, until its end or a click", async () => {
   await click(first);
   await click("Vorlesen beenden");
   expect(contexts[2].close).toHaveBeenCalled();
+  expect(audioSession.type).toBe("ambient");
 });
 
 it("stops reading when the chat is closed, the answer is written again or the visitor dictates", async () => {
@@ -1294,6 +1299,10 @@ it("does not move whoever has scrolled up to read when reading aloud goes on", a
   await click("Antwort vorlesen");
   expect(button("Vorlesen beenden")).toBeTruthy();
   expect(log.scrollTop).toBe(100);
+  // At the end, what is said below the answer has to be seen.
+  fireEvent.scroll(log, { target: { scrollTop: 1990 } });
+  await click("Vorlesen beenden");
+  expect(log.scrollTop).toBe(2000);
 });
 
 it("does not listen to the answer it reads aloud", async () => {
