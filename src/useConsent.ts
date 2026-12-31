@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { WidgetSettings } from "./settings";
-import { keyFor, storage } from "./utils/storage";
+import { keyFor, readJson, storage } from "./utils/storage";
 
 // The consent of version 1 does not count: it names neither the agent nor the notice.
 const NAME = "hermine_chat_consent";
@@ -17,14 +17,10 @@ export function useConsent(
   const [agreedTo, setAgreedTo] = useState<string>();
 
   const read = (): string | undefined => {
-    try {
-      const given = JSON.parse(storage.getItem(key) ?? "null");
-      const age = Date.now() - given?.at;
-      const { privacyDisclaimerTtlHours: hours = Infinity } = settings;
-      return age < hours * HOUR_MS ? given.notice : undefined;
-    } catch {
-      return undefined;
-    }
+    const given = readJson(key);
+    const age = Date.now() - given?.at;
+    const { privacyDisclaimerTtlHours: hours = Infinity } = settings;
+    return age < hours * HOUR_MS ? given.notice : undefined;
   };
 
   useEffect(() => {

@@ -96,8 +96,8 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
   vi.restoreAllMocks();
   // Also from the memory that stands in for the storage.
-  storage.setItem(CONVERSATION, "");
-  storage.setItem(CONSENT, "");
+  storage.removeItem(CONVERSATION);
+  storage.removeItem(CONSENT);
   vi.unstubAllGlobals();
 });
 
