@@ -187,42 +187,51 @@ export const sendMessage = async (
   return (await readJson(response)).id;
 };
 
-/** Ends the answer that is being written. What there is of it stays. */
-export const stopAnswer = async (
+/** Resolves to false if the server refused it. */
+const post = async (
+  url: string,
+  refused: string,
   conversationId: string,
-  baseUrl: string,
   fetchConfig: RequestInit
 ): Promise<boolean> => {
-  // The language of the note that the server adds to the answer.
-  const url = `${baseUrl}/chat/conversations/${conversationId}/stop?locale=${language()}`;
   const response = await request(url, {
     ...withConversationToken(fetchConfig, conversationId),
     method: "POST",
   });
   if (!response.ok) {
-    console.error(`HermineChat: the answer was not stopped (HTTP ${response.status}).`);
+    console.error(`HermineChat: ${refused} (HTTP ${response.status}).`);
   }
   return response.ok;
 };
 
+/** Ends the answer that is being written. What there is of it stays. */
+export const stopAnswer = (
+  conversationId: string,
+  baseUrl: string,
+  fetchConfig: RequestInit
+) =>
+  post(
+    // The language of the note that the server adds to the answer.
+    `${baseUrl}/chat/conversations/${conversationId}/stop?locale=${language()}`,
+    "the answer was not stopped",
+    conversationId,
+    fetchConfig
+  );
+
 /** Lets the server write an answer again, in place of the one there is. */
-export const regenerateAnswer = async (
+export const regenerateAnswer = (
   messageId: string,
   conversationId: string,
   baseUrl: string,
   fetchConfig: RequestInit
-): Promise<boolean> => {
-  // Here the server wants the id of the message.
-  const url = `${baseUrl}/chat/conversations/${messageId}/rerun`;
-  const response = await request(url, {
-    ...withConversationToken(fetchConfig, conversationId),
-    method: "POST",
-  });
-  if (!response.ok) {
-    console.error(`HermineChat: the answer was not started again (HTTP ${response.status}).`);
-  }
-  return response.ok;
-};
+) =>
+  post(
+    // Here the server wants the id of the message.
+    `${baseUrl}/chat/conversations/${messageId}/rerun`,
+    "the answer was not started again",
+    conversationId,
+    fetchConfig
+  );
 
 const getHeaders = (headers: any) => {
   let headerObj: any = {};

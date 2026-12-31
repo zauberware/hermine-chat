@@ -44,6 +44,25 @@ export function Thread({
     // The notice takes more room than the field.
   }, [messages, accepted]);
 
+  /** For a button that goes away: the focus has to stay in the chat. */
+  const keepFocus = () => scroller.current?.focus();
+
+  const actions = (message: IMessage, index: number) => {
+    // The welcome is no answer.
+    const isAnswer = started && index > start && message.message_type === "ai";
+    if (!accepted || !isAnswer || !message.is_finished) return null;
+    const regenerate = () => {
+      keepFocus();
+      onRegenerate(message);
+    };
+    return (
+      <AnswerActions
+        answer={message}
+        onRegenerate={message === last ? regenerate : undefined}
+      />
+    );
+  };
+
   const notice = (
     // Who starts a chat has to know that an AI answers (EU AI Act, Art. 50).
     <p
@@ -75,25 +94,7 @@ export function Thread({
           {messages.map((message, index) => (
             <Fragment key={message.id}>
               <Message message={message} target={target} />
-              {accepted &&
-                // The welcome is no answer.
-                started &&
-                index > start &&
-                message.message_type === "ai" &&
-                message.is_finished && (
-                  <AnswerActions
-                    answer={message}
-                    onRegenerate={
-                      message === last
-                        ? () => {
-                            // The button goes away, the focus has to stay in the chat.
-                            scroller.current?.focus();
-                            onRegenerate(message);
-                          }
-                        : undefined
-                    }
-                  />
-                )}
+              {actions(message, index)}
             </Fragment>
           ))}
           {last && !last.is_finished && (asks || !last.result.trim()) && (
@@ -106,8 +107,7 @@ export function Thread({
                   <button
                     type="button"
                     onClick={() => {
-                      // The button goes away, the focus has to stay in the chat.
-                      scroller.current?.focus();
+                      keepFocus();
                       onPrompt(prompt!);
                     }}
                     className="min-h-9 max-w-full cursor-pointer rounded-lg border border-border-strong px-4 py-2 text-left font-display font-medium wrap-break-word text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground pointer-coarse:min-h-11"
@@ -126,7 +126,7 @@ export function Thread({
           icon={ArrowDown}
           label={t("scrollToEnd")}
           onClick={() => {
-            scroller.current?.focus();
+            keepFocus();
             scrollToEnd();
           }}
           look="rounded-pill border border-border bg-background text-muted-foreground shadow-(--hermine-shadow-float) hover:text-foreground"
