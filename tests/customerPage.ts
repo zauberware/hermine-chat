@@ -34,10 +34,19 @@ type Options = {
   policy?: string;
 };
 
-/** What the widget asks hermine.ai for. */
-const conversation = {
-  messages: [],
-  prompts: [],
+/** What the widget asks hermine.ai for, with everything an answer can look like. */
+export const conversation = {
+  messages: [
+    {
+      id: "welcome",
+      message_type: "ai",
+      result:
+        "Willkommen im **Rathaus**:\n\n- [Termine](https://rathaus.example)\n- `Formulare`\n\n| Tag | Zeit |\n|---|---|\n| Mo | 8 bis 12 |",
+      is_finished: true,
+      has_errors: false,
+    },
+  ],
+  prompts: ["Wann hat das Rathaus geöffnet?", null],
   imageUrl: IMAGE,
   agentName: "Bürgerservice",
   subtitle: "Fragen zum Rathaus",
@@ -46,6 +55,8 @@ const conversation = {
 /** Answers for our hosts: the built widget, a conversation and an image. Refuses what the page has no route for. */
 async function answerForHermine(context: BrowserContext) {
   await context.route("**/*", (route) => route.abort());
+  // Open, but silent.
+  await context.routeWebSocket(/.*/, () => {});
   await context.route(WIDGET, (route) =>
     route.fulfill({
       body: file("../dist/esm/index.js"),

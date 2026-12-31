@@ -1,0 +1,124 @@
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import {
+  conversation,
+  customerPolicy,
+  HERMINE,
+  openCustomerPage,
+} from "./customerPage";
+
+const QUESTION = "Wann hat das Rathaus geöffnet?";
+
+/** Stands in for hermine.ai with one conversation, which outlives the page. */
+async function startHermine(page: Page) {
+  const messages: Record<string, unknown>[] = [...conversation.messages];
+  let cable: WebSocketRoute;
+  let identifier: string;
+  let listens = () => {};
+  const cors = { "Access-Control-Allow-Origin": "*" };
+
+  /** Saves the answer, as the server does it at the end. */
+  const save = (fields: object) => Object.assign(messages.at(-1)!, fields);
+  const write = (result: string, is_finished = false) =>
+    cable.send(
+      JSON.stringify({ identifier, message: { id: "a1", result, is_finished } }),
+    );
+  const finish = (result: string) => {
+    save({ result, is_finished: true });
+    write(result, true);
+  };
+
+  await page.route(`${HERMINE}/chat/conversations/1`, (route) =>
+    route.fulfill({ json: { ...conversation, messages }, headers: cors }),
+  );
+  await page.route(`${HERMINE}/conversations/1/messages`, (route) => {
+    // The question of the browser whether the page may send this.
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    const { result } = route.request().postDataJSON().message;
+    const open = { is_finished: false, has_errors: false };
+    messages.push({ id: "q1", message_type: "user", result, ...open });
+    messages.push({ id: "a1", message_type: "ai", result: "...", ...open });
+    return route.fulfill({ status: 201, json: { id: "q1" }, headers: cors });
+  });
+  await page.route(`${HERMINE}/chat/conversations/1/stop?locale=*`, (route) => {
+    finish("Das Rathaus hat\n\n---\n*Abgebrochen*");
+    return route.fulfill({ json: { status: "ok" }, headers: cors });
+  });
+  await page.routeWebSocket(`${HERMINE.replace("http", "ws")}/cable`, (ws) => {
+    cable = ws;
+    ws.onMessage((data) => {
+      ({ identifier } = JSON.parse(String(data)));
+      ws.send(JSON.stringify({ type: "confirm_subscription", identifier }));
+      listens();
+    });
+    ws.send(JSON.stringify({ type: "welcome" }));
+  });
+  /** What is written before is lost. */
+  const listener = () => new Promise<void>((resolve) => (listens = resolve));
+  return { write, finish, listener };
+}
+
+const chat = (page: Page) => page.getByRole("dialog", { name: "Bürgerservice" });
+const open = (page: Page) =>
+  page.getByRole("button", { name: "Chat" }).first().click();
+
+test.use({ locale: "de-DE" });
+
+for (const width of [1280, 375]) {
+  test(`asks a question, streams the answer and keeps it over a reload, ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    const hermine = await startHermine(page);
+    await openCustomerPage(page, { policy: customerPolicy });
+    await open(page);
+    await expect(chat(page)).toContainText("erstellt eine KI");
+
+    await chat(page).getByRole("textbox").fill(QUESTION);
+    await page.keyboard.press("Enter");
+    await expect(chat(page).getByText("Antwort wird erstellt …")).toBeVisible();
+    await hermine.write("Das Rathaus hat");
+    await expect(chat(page).getByText("Das Rathaus hat")).toBeVisible();
+
+    // The server has only the question so far.
+    const listener = hermine.listener();
+    await page.reload();
+    await open(page);
+    await listener;
+    await expect(chat(page).getByText(QUESTION)).toBeVisible();
+    await expect(
+      chat(page).getByRole("button", { name: "Antwort anhalten" }),
+    ).toBeVisible();
+
+    const long = Array.from({ length: 40 }, (_, day) => `- Tag ${day}`);
+    await hermine.write(long.join("\n"));
+    // Follows the answer.
+    await expect(chat(page).getByText("Tag 39")).toBeInViewport();
+    await chat(page).getByRole("log").evaluate((log) => (log.scrollTop = 0));
+    await expect(
+      chat(page).getByRole("button", { name: "Zum Ende springen" }),
+    ).toBeVisible();
+    await hermine.finish([...long, "- Schluss"].join("\n"));
+    await expect(
+      chat(page).getByRole("button", { name: "Senden" }),
+    ).toBeVisible();
+    // Whoever reads further up stays there.
+    await expect(chat(page).getByText("Schluss")).not.toBeInViewport();
+
+    await page.reload();
+    await open(page);
+    await expect(chat(page).getByText("Schluss")).toBeInViewport();
+  });
+}
+
+test("stops an answer and keeps what is written", async ({ page }) => {
+  const hermine = await startHermine(page);
+  await openCustomerPage(page);
+  await open(page);
+  await chat(page).getByRole("button", { name: QUESTION }).click();
+  await hermine.write("Das Rathaus hat");
+  await chat(page).getByRole("button", { name: "Antwort anhalten" }).click();
+
+  await expect(chat(page).getByText("Abgebrochen")).toBeVisible();
+  await expect(chat(page).getByText("Das Rathaus hat")).toBeVisible();
+  await expect(chat(page).getByRole("button", { name: "Senden" })).toBeVisible();
+});

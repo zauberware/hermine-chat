@@ -1,3 +1,4 @@
+import { language } from "../translations";
 import { createFetchConfig } from "../utils";
 import { captureMessage, reported } from "../utils/errorReporting";
 
@@ -20,9 +21,17 @@ export interface ITheme {
   name?: string;
 }
 
+export interface IMessage {
+  id: string;
+  message_type: string;
+  result: string;
+  is_finished: boolean;
+  has_errors: boolean;
+}
+
 export interface IConversation {
-  messages: any[];
-  prompts: string[];
+  messages: IMessage[];
+  prompts: (string | null)[];
   conversationId: string;
   inputPlaceholderDe?: string;
   inputPlaceholderEn?: string;
@@ -153,22 +162,46 @@ const withConversationToken = (
   return { ...fetchConfig, headers: withOwnershipToken(fetchConfig.headers, token) };
 };
 
+/** The id of the sent message, or undefined if the server did not take it. */
 export const sendMessage = async (
-  message: any,
+  message: string,
   conversationId: string,
   baseUrl: string = DEFAULT_BASE_URL,
   fetchConfig: RequestInit
-) => {
+): Promise<string | undefined> => {
   const url = `${baseUrl}/conversations/${conversationId}/messages`;
   const response = await request(url, {
     ...withConversationToken(fetchConfig, conversationId),
+    method: "POST",
     body: JSON.stringify({
       message: {
         result: message,
       },
     }),
   });
-  return response.text;
+  if (!response.ok) {
+    console.error(`HermineChat: the message was not sent (HTTP ${response.status}).`);
+    return undefined;
+  }
+  return (await readJson(response)).id;
+};
+
+/** Ends the answer that is being written. What there is of it stays. */
+export const stopAnswer = async (
+  conversationId: string,
+  baseUrl: string,
+  fetchConfig: RequestInit
+): Promise<boolean> => {
+  // The language of the note that the server adds to the answer.
+  const url = `${baseUrl}/chat/conversations/${conversationId}/stop?locale=${language()}`;
+  const response = await request(url, {
+    ...withConversationToken(fetchConfig, conversationId),
+    method: "POST",
+  });
+  if (!response.ok) {
+    console.error(`HermineChat: the answer was not stopped (HTTP ${response.status}).`);
+  }
+  return response.ok;
 };
 
 export const retry = async (
@@ -200,7 +233,7 @@ const getHeaders = (headers: any) => {
 // accessible). No side effects — the healing/creation logic lives in
 // getConversation so this can be reused for both the requested id and a
 // freshly created one without risking a create loop.
-const loadConversation = async (
+export const loadConversation = async (
   conversationId: string,
   baseUrl: string,
   fetchConfig: any

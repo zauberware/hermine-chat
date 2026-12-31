@@ -11,6 +11,11 @@ import { removeLocalConversation } from "../api";
 import { adoptSettings, type ISettings } from "../settings";
 import { Widget } from "./Widget";
 
+// Nothing leaves the test.
+vi.mock("../utils/channels/conversation_channel", () => ({
+  subscribeChannel: () => () => {},
+}));
+
 const IMAGE = "https://hermine.example/agent.png";
 const LOADED = {
   messages: [],
@@ -138,6 +143,32 @@ it("closes with Escape and with the button at the edge", async () => {
   click("Chat");
   click("Chat");
   expect(chat()).toBeNull();
+});
+
+it("keeps what the visitor has written while the chat is closed", async () => {
+  await openLoaded();
+  const field = await screen.findByRole("textbox", { name: "Nachricht" });
+  fireEvent.change(field, { target: { value: "Wann haben Sie" } });
+
+  click("Chat schließen");
+  click("Chat");
+  expect(screen.getByDisplayValue("Wann haben Sie")).toBeTruthy();
+});
+
+it("keeps what is typed in the chat from the shortcuts of the page", async () => {
+  const shortcut = vi.fn();
+  document.body.addEventListener("keydown", shortcut);
+  await openLoaded();
+  fireEvent.keyDown(await screen.findByRole("textbox"), { key: "s" });
+  document.body.removeEventListener("keydown", shortcut);
+  expect(shortcut).not.toHaveBeenCalled();
+});
+
+it("leaves Escape to the input method while composing", async () => {
+  await openLoaded();
+  const field = await screen.findByRole("textbox");
+  fireEvent.keyDown(field, { key: "Escape", isComposing: true });
+  expect(chat()).not.toBeNull();
 });
 
 it("names the agent, unless the page has texts of its own", async () => {

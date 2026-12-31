@@ -1,3 +1,4 @@
+import { adapters } from "@rails/actioncable";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createFetchConfig } from "../utils";
 import { subscribeChannel } from "../utils/channels/conversation_channel";
@@ -89,17 +90,37 @@ it.each([200, 500])(
 
 it("hands on what the server sends without writing it to the console", () => {
   const debug = vi.spyOn(console, "debug").mockImplementation(() => {});
-  const received = vi.fn();
-  vi.stubGlobal(
-    "WebSocket",
+  let socket: any;
+  vi.spyOn(adapters, "WebSocket", "get").mockReturnValue(
     class {
-      close() {}
-    },
+      static OPEN = 1;
+      readyState = 1;
+      protocol = "actioncable-v1-json";
+      sent: string[] = [];
+      constructor() {
+        socket = this;
+      }
+      send = (data: string) => this.sent.push(data);
+      close = vi.fn();
+    } as never,
   );
-  const subscription = subscribeChannel(CONVERSATION_ID, TARGET, received);
+  const callbacks = { connected: vi.fn(), received: vi.fn() };
+  const unsubscribe = subscribeChannel(CONVERSATION_ID, TARGET, callbacks);
+  const say = (data: unknown) => socket.onmessage({ data: JSON.stringify(data) });
 
-  subscription.received({ result: MESSAGE });
+  socket.onopen();
+  say({ type: "welcome" });
+  const { identifier } = JSON.parse(socket.sent[0]);
+  expect(JSON.parse(identifier)).toEqual({
+    channel: "ChatbotChannel",
+    conversation_id: CONVERSATION_ID,
+  });
+  say({ type: "confirm_subscription", identifier });
+  say({ identifier, message: { result: MESSAGE } });
 
-  expect(received).toHaveBeenCalledWith({ result: MESSAGE });
+  expect(callbacks.connected).toHaveBeenCalledOnce();
+  expect(callbacks.received).toHaveBeenCalledWith({ result: MESSAGE });
   expect(debug).not.toHaveBeenCalled();
+  unsubscribe();
+  expect(socket.close).toHaveBeenCalled();
 });
