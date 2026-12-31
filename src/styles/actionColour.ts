@@ -1,6 +1,6 @@
 /**
  * The channels from 0 to 1 of any colour a page can write, also a name or var().
- * Unreadable ones leave the inherited colour, which has another notation.
+ * An unreadable one leaves the inherited colour, which has another notation.
  */
 function readColour(colour: string, probe: HTMLElement) {
   probe.style.color = "";
@@ -9,10 +9,20 @@ function readColour(colour: string, probe: HTMLElement) {
     /^color\(srgb ([^)]+)\)$/.exec(getComputedStyle(probe).color) ?? [];
   if (!channels) return undefined;
   const [red, green, blue, alpha = 1] = channels.split(/[ /]+/).map(Number);
-  return alpha > 0 ? [red, green, blue] : undefined;
+  // White was a surface or a text in version 1, never the colour of an action.
+  if (alpha === 0 || Math.min(red, green, blue) > 0.9) return undefined;
+  return [red, green, blue];
 }
 
-/** The first readable colour becomes the tokens for buttons, links and focus. */
+/** Relative luminance as in WCAG 2, the base of every contrast ratio. */
+function luminance(channels: number[]) {
+  const [red, green, blue] = channels.map((channel) =>
+    channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
+  );
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+/** The first colour that fits becomes the tokens for buttons, links and focus. */
 export function actionColourTokens(colours: string[], shadow: ShadowRoot) {
   // Not inside .widget-root, whose own variables would answer for a var() of the page.
   const probe = shadow.appendChild(document.createElement("span"));
@@ -24,11 +34,10 @@ export function actionColourTokens(colours: string[], shadow: ShadowRoot) {
 
   const rgb = (factor: number, alpha = 1) =>
     `rgb(${channels.map((channel) => Math.round(channel * factor * 255)).join(" ")} / ${alpha})`;
-  const [red, green, blue] = channels;
-  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
   return {
     "--primary": rgb(1),
-    "--primary-foreground": luminance > 0.6 ? "#1c1c1c" : "#ffffff",
+    // From here on #1c1c1c has the higher contrast.
+    "--primary-foreground": luminance(channels) > 0.2 ? "#1c1c1c" : "#ffffff",
     "--primary-hover": rgb(0.8),
     "--primary-soft": rgb(1, 0.12),
     "--ring": rgb(1),

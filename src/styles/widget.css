@@ -74,6 +74,7 @@
    Fixed, so that it takes no room in the page. */
 .widget-root {
   all: initial;
+  visibility: inherit;
   position: fixed;
   inset: 0 auto auto 0;
   z-index: 9999;

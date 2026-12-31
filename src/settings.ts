@@ -8,11 +8,11 @@ export type WidgetSettings = {
   chatDescription?: string;
   textInputPlaceholder?: string;
   location: "top" | "center" | "bottom";
-  spacingTop?: string;
-  spacingBottom?: string;
-  spacingRight?: string;
+  /** A number is a size in px, here and below. */
+  spacingTop?: number | string;
+  spacingBottom?: number | string;
+  spacingRight?: number | string;
   floatingButtonIcon?: "chat" | "logo" | "robot" | "image";
-  /** A number is a size in px. */
   floatingButtonWidth?: number | string;
   floatingButtonHeight?: number | string;
   floatingButtonTooltipText?: string;

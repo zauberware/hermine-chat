@@ -10,18 +10,22 @@ const LOCATIONS: Record<string, string> = {
   bottom: "bottom-0 mb-[10px] xs:mb-(--widget-bottom,24px)",
 };
 
+// React adds the px to a style, but not to a variable.
+const inPx = (spacing?: string | number) =>
+  typeof spacing === "number" ? `${spacing}px` : spacing;
+
 /** The round button at the edge of the page. It opens the chat as soon as there is a window. */
 export function Launcher({ settings }: { settings: WidgetSettings }) {
   return (
     <button
       type="button"
       aria-label={settings.chatTitle ?? "Chat"}
-      className={`fixed right-0 mr-[10px] grid size-14 cursor-pointer place-items-center rounded-pill bg-primary text-primary-foreground shadow-(--shadow-float) transition-colors hover:bg-primary-hover focus-visible:ring-[3px] focus-visible:ring-ring-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary xs:mr-(--widget-right,24px) ${LOCATIONS[settings.location] ?? LOCATIONS.bottom}`}
+      className={`fixed right-0 mr-[10px] grid size-14 cursor-pointer place-items-center rounded-pill bg-primary text-primary-foreground shadow-(--shadow-float) transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground xs:mr-(--widget-right,24px) ${LOCATIONS[settings.location] ?? LOCATIONS.bottom}`}
       style={
         {
-          "--widget-top": settings.spacingTop,
-          "--widget-right": settings.spacingRight,
-          "--widget-bottom": settings.spacingBottom,
+          "--widget-top": inPx(settings.spacingTop),
+          "--widget-right": inPx(settings.spacingRight),
+          "--widget-bottom": inPx(settings.spacingBottom),
           width: settings.floatingButtonWidth,
           height: settings.floatingButtonHeight,
         } as CSSProperties

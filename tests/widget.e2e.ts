@@ -129,6 +129,16 @@ test("puts the button where the settings of version 1 say", async ({
   expect(width - box!.x - box!.width).toBeCloseTo(width / 10);
 });
 
+test("takes a spacing without a unit for px, as version 1 did", async ({
+  page,
+}) => {
+  await openCustomerPage(page, {
+    settings: { spacingBottom: 30, spacingRight: 40 } as never,
+  });
+  await expect(launcher(page)).toHaveCSS("margin-bottom", "30px");
+  await expect(launcher(page)).toHaveCSS("margin-right", "40px");
+});
+
 test("sits in the middle of the edge with location center", async ({
   page,
 }) => {
@@ -175,9 +185,16 @@ test("can be hidden by the page as in version 1", async ({ page }) => {
   await expect(launcher(page)).toBeHidden();
   await page.setViewportSize({ width: 800, height: 700 });
   await expect(launcher(page)).toBeVisible();
-  await page
-    .locator("#hermine-chat-container")
-    .evaluate((host: HTMLElement) => (host.hidden = true));
+  const host = page.locator("#hermine-chat-container");
+  await host.evaluate(
+    (element: HTMLElement) => (element.style.visibility = "hidden"),
+  );
+  await expect(launcher(page)).toBeHidden();
+  await host.evaluate(
+    (element: HTMLElement) => (element.style.visibility = ""),
+  );
+  await expect(launcher(page)).toBeVisible();
+  await host.evaluate((element: HTMLElement) => (element.hidden = true));
   await expect(launcher(page)).toBeHidden();
 });
 
@@ -193,10 +210,16 @@ for (const [name, settings, background, colour] of [
     white,
   ],
   [
-    "a name, too light for white",
-    { buttonBackgroundColor: "gold" },
-    "rgb(255, 215, 0)",
+    "an orange, too light for a white icon",
+    { buttonBackgroundColor: "#ff8800" },
+    "rgb(255, 136, 0)",
     ink,
+  ],
+  [
+    "a white surface of version 1, then a colour",
+    { floatingButtonBackgroundColor: "ivory", chatTitleColor: "navy" },
+    "rgb(0, 0, 128)",
+    white,
   ],
   [
     "a variable of the page",

@@ -25,11 +25,11 @@ function setInitialValues(sheet: CSSStyleSheet) {
 /**
  * Rules of the page must not move or paint the element the widget hangs in. Only
  * !important wins over them from in here. Not `all`, because pages hide the
- * widget with `display`.
+ * widget with `display` or `visibility`.
  */
 function protectHost(sheet: CSSStyleSheet) {
   const declarations = Array.from(getComputedStyle(document.documentElement))
-    .filter((name) => name !== "display" && !name.startsWith("--"))
+    .filter((name) => !/^(display$|visibility$|--)/.test(name))
     .map((name) => `${name}: initial !important;`);
   sheet.insertRule(
     `:host { ${declarations.join(" ")} }`,
