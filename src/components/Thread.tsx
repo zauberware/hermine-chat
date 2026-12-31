@@ -35,6 +35,12 @@ export function Thread({
   const last = messages.at(-1);
   const start = messages.findIndex(({ message_type }) => message_type === "user");
   const started = start >= 0;
+  // The last question and its answer.
+  const working = messages
+    .slice(-2)
+    .some(({ steps }) =>
+      Array.from(steps?.values() ?? []).some(({ state }) => state === "running"),
+    );
   const examples = accepted ? prompts.filter((prompt) => prompt?.trim()) : [];
 
   const scrollToEnd = () => {
@@ -105,9 +111,10 @@ export function Thread({
               {actions(message, index)}
             </Fragment>
           ))}
-          {last && !last.is_finished && (asks || !last.result.trim()) && (
-            <TypingIndicator />
-          )}
+          {last &&
+            !last.is_finished &&
+            !working &&
+            (asks || !last.result.trim()) && <TypingIndicator />}
           {!started && examples.length > 0 && (
             <ul aria-label={t("examples")} className="flex flex-wrap gap-2.5">
               {examples.map((prompt, index) => (

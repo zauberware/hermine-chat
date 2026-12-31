@@ -716,26 +716,30 @@ it("shows the recorded steps, one line for each kind, and folds them away when t
     "Sucht im Internet: läuft",
   ]);
   expect(summary()).toBeNull();
-  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(screen.queryByText("Antwort wird erstellt …")).toBeNull();
   // The saved conversation knows nothing of the steps.
   await act(async () => channel().connected());
   expect(steps()).toHaveLength(3);
 
   await next("Liest eine Webseite", "done");
+  // Between two steps.
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
   await next("Sucht im Internet", "running");
   expect(steps()).toEqual([
     "Denkt nach: erledigt",
     "Durchsucht die Wissensdatenbank: erledigt",
-    "Sucht im Internet: läuft",
     "Liest eine Webseite: erledigt",
+    "Sucht im Internet: läuft",
   ]);
 
   await next("Durchsucht amtliche Quellen", "running");
   expect(screen.getByText("Ich sehe noch einmal nach.")).toBeTruthy();
   expect(screen.queryByRole("list")).toBeNull();
-  expect(within(summary()!).getByRole("img", { name: "läuft" })).toBeTruthy();
-  fireEvent.click(summary()!);
-  expect(summary()!.getAttribute("aria-expanded")).toBe("true");
+  const working = screen.getByRole("button", {
+    name: /^läuft.*Durchsucht amtliche Quellen$/,
+  });
+  fireEvent.click(working);
+  expect(working.getAttribute("aria-expanded")).toBe("true");
   expect(steps().at(-1)).toBe("Durchsucht amtliche Quellen: läuft");
 
   await replay(...events);
@@ -752,10 +756,37 @@ it("lets no step run on after a stop, although its end never came", async () => 
   await replay(recorded.stopped.at(-1)!);
   expect(screen.getByText("Abgebrochen")).toBeTruthy();
   fireEvent.click(summary()!);
-  expect(steps()).toContain("Liest eine Webseite: erledigt");
+  expect(steps()).toContain("Liest eine Webseite: beendet");
   // Overtaken by the end.
   await replay(step("late", "running", "Arbeitet an der Antwort"));
   expect(steps()).toHaveLength(4);
+});
+
+it("shows no steps as done and no sources for an answer that failed", async () => {
+  saved = [message({}), question, unwritten];
+  show();
+  await replay(step("s1", "running", "Sucht im Internet"), {
+    id: "a1",
+    result: "Timeout at https://api.example",
+    is_finished: true,
+    has_errors: true,
+  });
+  expect(screen.queryByRole("list")).toBeNull();
+  fireEvent.click(summary()!);
+  expect(steps()).toEqual(["Sucht im Internet: beendet"]);
+});
+
+it("shows two steps of the same kind as running until both are done", async () => {
+  saved = [message({}), question, unwritten];
+  show();
+  await replay(
+    step("s1", "running", "Sucht im Internet"),
+    step("s2", "running", "Sucht im Internet"),
+    step("s2", "done", "Sucht im Internet"),
+  );
+  expect(steps()).toEqual(["Sucht im Internet: läuft"]);
+  await replay(step("s1", "done", "Sucht im Internet"));
+  expect(steps()).toEqual(["Sucht im Internet: erledigt"]);
 });
 
 it("lets a step that is done run again", async () => {

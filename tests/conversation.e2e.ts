@@ -103,6 +103,7 @@ for (const width of [1280, 375]) {
     await hermine.step("Sucht im Internet");
     const search = chat(page).getByText("Sucht im Internet");
     await expect(search).toBeVisible();
+    await hermine.step("Sucht im Internet", "done");
     await hermine.write("Das Rathaus hat");
     await expect(chat(page).getByText("Das Rathaus hat")).toBeVisible();
     await expect(search).toBeHidden();
