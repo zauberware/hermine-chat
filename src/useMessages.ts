@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  LimitReached,
   loadConversation,
   regenerateAnswer,
   sendMessage,
@@ -62,12 +63,17 @@ type Failure =
   | "sendFailed"
   | "stopFailed"
   | "regenerateFailed"
+  | "answerLimit"
   | "tooManyRequests"
   | "unreachable";
 
 /** For a request that got no answer, or none that says more. */
 const outage = (error: unknown): Failure =>
-  error instanceof TooManyRequests ? "tooManyRequests" : "unreachable";
+  error instanceof TooManyRequests
+    ? "tooManyRequests"
+    : error instanceof LimitReached
+      ? "answerLimit"
+      : "unreachable";
 
 /** The messages of a conversation, with the answer that is being written. */
 export function useMessages(

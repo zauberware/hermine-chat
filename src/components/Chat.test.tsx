@@ -327,7 +327,7 @@ it.each([
   [undefined, /konnte nicht erstellt werden/, 1],
   ["busy", /sehr viele Fragen/, 1],
   // Trying again does not help before the limit is lifted.
-  ["limit", /im Moment keine Fragen/, 0],
+  ["limit", /keine weiteren Fragen/, 0],
 ] as const)(
   "says that an answer failed, not with the text of the server, reason: %s",
   async (error_reason, text, retries) => {
@@ -367,6 +367,13 @@ it("starts a failed answer again and shows the new one", async () => {
 
   await receive({ result: "Ab 8 Uhr.", is_finished: true, has_errors: false });
   expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
+});
+
+it("lets an answer that ended without a text be tried again", () => {
+  saved = [message({}), question, message({ id: "a1", result: "" })];
+  show();
+  expect(screen.getByText(/konnte nicht erstellt werden/)).toBeTruthy();
+  expect(button("Erneut versuchen")).toBeTruthy();
 });
 
 it("does not go back to the last answer that is loaded once more in between", async () => {
@@ -441,6 +448,12 @@ it("keeps the answer when it cannot be created again", async () => {
   respond = () => status(404);
   fireEvent.click(button("Antwort neu erzeugen"));
   await screen.findByText(/konnte nicht neu erzeugt werden/);
+  expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
+
+  // The server asks for the limit before it empties the answer.
+  respond = () => status(402);
+  fireEvent.click(button("Antwort neu erzeugen"));
+  await screen.findByText(/keine weiteren Fragen/);
   expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
 
   // Nothing at all gets through.

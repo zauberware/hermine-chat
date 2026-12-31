@@ -5,7 +5,7 @@ const de = {
   answerFailed: "Die Antwort konnte nicht erstellt werden.",
   answering: "Antwort wird erstellt …",
   answerLimit:
-    "Der Chat kann im Moment keine Fragen beantworten. Bitte versuchen Sie es an einem anderen Tag noch einmal.",
+    "Der Chat kann zurzeit keine weiteren Fragen beantworten. Bitte nutzen Sie die Kontaktmöglichkeiten auf dieser Website oder versuchen Sie es an einem anderen Tag.",
   callAgent: "Anrufen",
   cancel: "Abbrechen",
   close: "Schließen",
@@ -72,7 +72,7 @@ const en: typeof de = {
   answerFailed: "The answer could not be created.",
   answering: "Writing an answer …",
   answerLimit:
-    "The chat cannot answer any questions at the moment. Please try again another day.",
+    "The chat cannot answer any more questions for now. Please use the contact options on this website or try again another day.",
   callAgent: "Call",
   cancel: "Cancel",
   close: "Close",

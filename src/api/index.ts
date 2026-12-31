@@ -52,10 +52,14 @@ const DEFAULT_BASE_URL = "https://hermine.ai";
 /** Somebody at this internet address asks too often. */
 export class TooManyRequests extends Error {}
 
-/** Throws while the server cannot do its work. Any other answer is for the caller. */
+/** A spending or request limit refuses the next answer. */
+export class LimitReached extends Error {}
+
+/** Throws while the server cannot or may not do its work. Any other answer is for the caller. */
 const request = async (url: string, init?: RequestInit) => {
   const response = await reported(fetch(url, init));
   if (response.status === 429) throw new TooManyRequests();
+  if (response.status === 402) throw new LimitReached();
   if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
   return response;
 };
