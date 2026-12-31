@@ -232,6 +232,16 @@ it("calls the assistant, mutes, hangs up and shows what was said", async () => {
   expect(button("Anrufen")).toBeTruthy();
 });
 
+it("ends the call when another tab withdraws the consent, and goes on with the messages", async () => {
+  await dial();
+  act(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key: CONSENT, newValue: null }));
+  });
+  expect(track.stop).toHaveBeenCalled();
+  await click("Akzeptieren und loslegen");
+  expect(screen.getByRole("textbox")).toBeTruthy();
+});
+
 it.each([
   ["no line is free", CALL + "/7/connect", 503, /keine Leitung frei/],
   ["the line cannot be set up", CALL + "/7/connect", 502, /nicht aufgebaut werden/],

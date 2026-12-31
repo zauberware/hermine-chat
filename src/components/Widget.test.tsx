@@ -284,6 +284,34 @@ it("asks again for another agent, and after version 1", async () => {
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
+it("lets visitors withdraw their consent when the chat cannot be loaded", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/new") ? new Response(null, { status: 503 }) : answer("1")(url),
+  );
+  await openLoaded();
+  await screen.findByText(/konnte nicht geladen werden/);
+  click("Datenschutz");
+  click("Zustimmung widerrufen");
+  expect(localStorage.getItem(CONSENT)).toBeNull();
+  // Agreeing again is another try.
+  fetchMock.mockImplementation(answer("1"));
+  await act(async () => click("Akzeptieren und loslegen"));
+  expect(await screen.findByRole("textbox")).toBeTruthy();
+});
+
+it("asks again when another tab withdraws the consent while the chat is loading", async () => {
+  localStorage.removeItem(CONSENT);
+  fetchMock.mockImplementation((url: string) =>
+    url.endsWith("/new") ? new Promise(() => {}) : answer("1")(url),
+  );
+  await openLoaded();
+  click("Akzeptieren und loslegen");
+  fireEvent(window, new StorageEvent("storage", { key: CONSENT, newValue: null }));
+  const accept = screen.getByRole("button", { name: "Akzeptieren und loslegen" });
+  expect(accept.getAttribute("aria-disabled")).not.toBe("true");
+});
+
 it("asks again after the consent was withdrawn, here or in another tab", async () => {
   await openMenu();
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Wann haben Sie" } });

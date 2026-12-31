@@ -72,6 +72,12 @@ export function ChatWindow({
   const calling = !!ready && callIn === conversation.conversationId;
   /** Set by the view of a call. */
   const escape = useRef<() => void>(undefined);
+  // Also withdrawn in another tab.
+  useLayoutEffect(() => {
+    if (accepted) return;
+    setCallIn(undefined);
+    setStarting(false);
+  }, [accepted]);
   // Old news when the chat is opened again.
   useLayoutEffect(
     () => () => {
@@ -162,6 +168,7 @@ export function ChatWindow({
             clearResult();
             setStarting(true);
             consent.accept();
+            if (chat.status === "failed") chat.tryAgain();
           }}
         />
       )}
@@ -201,7 +208,7 @@ export function ChatWindow({
           {result}
         </p>
         <div className="flex flex-wrap items-center">
-          {agent && (!accepted || ready) && (
+          {agent && (!accepted || status !== "loading") && (
             <PrivacyMenu
               settings={settings}
               // Whoever does not agree again can still delete the last chat.
@@ -212,7 +219,6 @@ export function ChatWindow({
               onResult={setResult}
               onWithdraw={() => {
                 keepFocus();
-                setCallIn(undefined);
                 consent.withdraw();
               }}
               onDeleted={() => {
