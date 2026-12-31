@@ -575,17 +575,19 @@ it("lists the links of a finished answer as sources, each address once", async (
   await receive({ result: links.join(" "), is_finished: true });
   expect(sources()).toEqual([
     ["rathaus.example/service/zeiten", "https://www.rathaus.example/service/zeiten/"],
-    ["Satzung", `https://hermine.example${file}#page=3`],
+    ["Satzung", `https://hermine.example${file}#page=5`],
     [
       "Satzung Stadt.pdf",
       `https://hermine.example${file.replace("abc", "def")}?disposition=attachment`,
     ],
     [
-      "rathaus.example/…/index.php?id=7&from=/d",
+      "rathaus.example/a/b/c/index.php?id=7&from=/d",
       "https://rathaus.example/a/b/c/index.php?id=7&from=/d/",
     ],
   ]);
   fireEvent.click(button("Alle anzeigen (6)"));
+  // Or the keyboard would go on behind them.
+  expect(document.activeElement!.textContent).toBe("Termin buchen");
   expect(sources()!.slice(4)).toEqual([
     ["Termin buchen", "https://termine.example/"],
     ["rathaus.example/%E4mter", "https://rathaus.example/%E4mter"],
@@ -601,8 +603,8 @@ it("tells the pages of a site apart that has them behind the #", async () => {
   const page = "https://portal.example/#/service";
   saved = [question, message({ id: "a1", result: `[1](${page}/pass) [2](${page}/umzug)` })];
   show();
-  expect(screen.getByRole("link", { name: "portal.example/…/pass" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "portal.example/…/umzug" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "portal.example/#/service/pass" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "portal.example/#/service/umzug" })).toBeTruthy();
 });
 
 it("creates only the last answer again, and none without a question or a consent", async () => {

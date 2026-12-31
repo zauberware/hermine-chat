@@ -1,5 +1,6 @@
 import { FileText, Globe } from "lucide-react";
-import { Children, memo, useState, type ReactNode } from "react";
+import { Children, memo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { language, t } from "../translations";
@@ -31,10 +32,7 @@ const isName = (text: string) =>
 const nameOf = (address: string) => {
   const name = isFile(address)
     ? address.replace(/^.*\/|\?.*$/g, "")
-    : address
-        .replace(/^https?:\/\/(www\.)?/i, "")
-        // The end tells the pages of a site apart, a chip would cut it off.
-        .replace(/\/[^/?]+\/[^?]+\/(?=[^/])/, "/…/");
+    : address.replace(/^https?:\/\/(www\.)?/i, "");
   try {
     return decodeURIComponent(name);
   } catch {
@@ -51,10 +49,10 @@ const onlySources = (target: string) => (tree: { children: Node[] }) => {
     if (!/^https?:/i.test(href)) continue;
     // Several places of a page or file are one source. With #/ or #! it is a page of its own.
     const address = href.replace(/\/?(#(?![/!]).*)?$/, "");
-    const source = sources.get(address) ?? { href };
     const text = textOf(link).trim();
-    if (isName(text)) source.name ??= text;
-    sources.set(address, source);
+    const name = isName(text) ? text : undefined;
+    const known = sources.get(address);
+    if (!known || (name && !known.name)) sources.set(address, { href, name });
   }
   const list: Element = {
     type: "element",
@@ -75,21 +73,27 @@ const FEW = 4;
 
 function SourceList({ children }: { children?: ReactNode }) {
   const [all, setAll] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
   const chips = Children.toArray(children);
+  const toggle = () => {
+    flushSync(() => setAll(!all));
+    // Or the keyboard goes on behind the chips that came.
+    if (!all) list.current?.querySelectorAll("a")[FEW].focus();
+  };
   return (
     <div
       lang={language()}
       className="-mt-2 space-y-1.5 text-xs text-muted-foreground"
     >
       <p aria-hidden>{t("sources")}</p>
-      <ul aria-label={t("sources")} className="flex flex-wrap gap-2">
+      <ul ref={list} aria-label={t("sources")} className="flex flex-wrap gap-2">
         {all ? chips : chips.slice(0, FEW)}
         {chips.length > FEW && (
           <li>
             <button
               type="button"
               aria-expanded={all}
-              onClick={() => setAll(!all)}
+              onClick={toggle}
               className="min-h-7 cursor-pointer rounded-md px-1 underline underline-offset-3 transition-colors hover:text-foreground pointer-coarse:min-h-11"
             >
               {all ? t("sourcesFew") : `${t("sourcesAll")} (${chips.length})`}
@@ -112,7 +116,7 @@ const COMPONENTS: Components = {
           className="flex min-h-7 items-center gap-1.5 rounded-pill border border-border bg-card px-2.5 font-semibold transition-colors hover:text-foreground pointer-coarse:min-h-11"
         >
           <Icon className="size-3.5 shrink-0 text-primary-text" />
-          <span title={String(children)} className="truncate">
+          <span title={String(children)} className="line-clamp-2 py-1 wrap-anywhere">
             {children}
           </span>
         </Link>

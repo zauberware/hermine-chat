@@ -197,7 +197,7 @@ test("shows the source of an answer, rates it and comments on it, on a phone", a
   const href = `https://www.rathaus.example/service/zeiten/${name}`;
   await hermine.finish(`Ab 8 Uhr [1](${href}).`);
   const source = chat(page).getByRole("list", { name: "Quellen" }).getByRole("link");
-  await expect(source).toHaveText(`rathaus.example/…/${name}`);
+  await expect(source).toHaveText(`rathaus.example/service/zeiten/${name}`);
   await expect(source).toHaveAttribute("href", href);
   const log = chat(page).getByRole("log");
   expect(await log.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
