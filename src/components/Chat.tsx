@@ -14,12 +14,14 @@ export function Chat({
   conversation,
   accepted,
   onAccept,
+  onSend,
 }: {
   settings: WidgetSettings;
   conversation: IConversation;
   /** The visitor has agreed to the privacy notice. */
   accepted: boolean;
   onAccept: () => void;
+  onSend: () => void;
 }) {
   const { messages, running, stopping, failure, send, stop } = useMessages(
     settings,
@@ -30,6 +32,7 @@ export function Chat({
   const { inputPlaceholderDe, inputPlaceholderEn } = conversation;
 
   const submit = async (text: string) => {
+    onSend();
     // The visitor may have gone on writing in the meantime.
     if (!(await send(text))) setDraft((next) => next || text);
   };

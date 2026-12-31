@@ -67,6 +67,7 @@ const show = (
       }}
       accepted
       onAccept={() => {}}
+      onSend={() => {}}
     />,
   );
 

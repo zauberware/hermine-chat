@@ -1,0 +1,79 @@
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from "react";
+import { language } from "../translations";
+
+/**
+ * A dialog above the page, there as long as it is rendered. The browser gives the
+ * focus back to what had it before, so that must still be there afterwards.
+ */
+export function Dialog({
+  role,
+  title,
+  onClose,
+  locked = false,
+  buttons,
+  children,
+}: {
+  /** For a question that needs an answer. */
+  role?: "alertdialog";
+  title: string;
+  onClose: () => void;
+  /** Escape does not close it. */
+  locked?: boolean;
+  buttons: ReactNode;
+  children: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const textId = useId();
+
+  // Also when the chat around it is hidden: the page could not be used otherwise.
+  useLayoutEffect(() => {
+    const { current } = dialog;
+    current?.showModal();
+    return () => current?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      role={role}
+      aria-labelledby={titleId}
+      aria-describedby={role && textId}
+      // Escape closes the dialog, not the chat.
+      onKeyDown={(event) => event.stopPropagation()}
+      onCancel={(event) => {
+        if (locked) event.preventDefault();
+      }}
+      onClose={({ currentTarget }) => {
+        // The event comes late. With an effect that ran twice, it is open again.
+        if (!currentTarget.open) onClose();
+      }}
+      className="m-auto max-h-[calc(100%-32px)] w-full max-w-[calc(100%-32px)] flex-col gap-4 rounded-card border border-border bg-background p-6 text-foreground shadow-(--hermine-shadow-pop) backdrop:bg-[rgb(0_0_0/50%)] open:flex sm:max-w-lg"
+    >
+      <h2
+        id={titleId}
+        lang={language()}
+        className="font-display text-lg font-medium"
+      >
+        {title}
+      </h2>
+      <div
+        id={textId}
+        className="min-h-0 overflow-y-auto overscroll-contain text-muted-foreground"
+      >
+        {children}
+      </div>
+      <div
+        lang={language()}
+        className="flex shrink-0 flex-wrap justify-end gap-2"
+      >
+        {buttons}
+      </div>
+    </dialog>
+  );
+}

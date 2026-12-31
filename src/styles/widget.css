@@ -160,6 +160,7 @@
   --hermine-accent: #2b2823;
   --hermine-accent-foreground: #f2f0ec;
   --hermine-destructive: #e0574d;
+  --hermine-destructive-foreground: #141413;
   --hermine-placeholder: #78736b;
   --hermine-shadow-panel:
     0 16px 44px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 30%);

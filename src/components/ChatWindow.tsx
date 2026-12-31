@@ -1,4 +1,9 @@
-import type { RefObject } from "react";
+import {
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import type { WidgetSettings } from "../settings";
 import { language, t } from "../translations";
 import type { useConversation } from "../useConversation";
@@ -6,6 +11,7 @@ import { useConsent } from "../useConsent";
 import { Button } from "./Button";
 import { Chat } from "./Chat";
 import { Header } from "./Header";
+import { PrivacyMenu } from "./PrivacyMenu";
 
 const SHADOWS = {
   none: "",
@@ -35,6 +41,11 @@ export function ChatWindow({
   const consent = useConsent(settings.privacyDisclaimerTtlHours);
   /** For a button that goes away. The focus has to stay in the chat. */
   const keepFocus = () => ref.current?.focus();
+  /** What came of a choice in the privacy menu. */
+  const [result, setResult] = useState<ReactNode>();
+  const clearResult = () => setResult(undefined);
+  // Old news when the chat is opened again.
+  useLayoutEffect(() => clearResult, []);
 
   return (
     <div
@@ -67,6 +78,7 @@ export function ChatWindow({
             keepFocus();
             consent.accept();
           }}
+          onSend={clearResult}
         />
       ) : (
         <div
@@ -91,6 +103,27 @@ export function ChatWindow({
           )}
         </div>
       )}
+      <div className="mx-auto w-full max-w-2xl shrink-0 px-3">
+        <p
+          role="status"
+          lang={language()}
+          className="px-2 text-xs text-muted-foreground not-empty:pb-1"
+        >
+          {result}
+        </p>
+        {status === "ready" && conversation && (
+          <PrivacyMenu
+            settings={settings}
+            conversation={conversation}
+            withNotice={consent.accepted}
+            onResult={setResult}
+            onDeleted={() => {
+              keepFocus();
+              chat.startNew();
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }

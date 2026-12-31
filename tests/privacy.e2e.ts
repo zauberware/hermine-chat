@@ -1,8 +1,13 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import {
   chat,
+  conversation,
+  cors,
   customerPolicy,
+  HERMINE,
   launcher,
+  openAndAccept,
   openCustomerPage,
 } from "./customerPage";
 
@@ -36,5 +41,92 @@ for (const width of [1280, 375]) {
     await launcher(page).click();
     await expect(accept).toBeVisible();
     await expect(field).toBeHidden();
+  });
+}
+
+for (const width of [1280, 375]) {
+  test(`exports the chat, then deletes it and starts a new one, ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await openCustomerPage(page, { policy: customerPolicy });
+    /** What only the owner of the chat may ask for. */
+    const asked: string[] = [];
+    let status = 500;
+    await page.route(
+      /\/chat\/conversations\/1(\/export)?$/,
+      async (route, request) => {
+        const method = request.method();
+        const isExport = request.url().endsWith("/export");
+        // The question of the browser whether the page may ask for this.
+        if (method === "OPTIONS") return route.fallback();
+        if (method !== "DELETE" && !isExport) return route.fallback();
+        const token = await request.headerValue("X-Conversation-Token");
+        asked.push(`${method} ${token}`);
+        return route.fulfill({
+          status: isExport ? 200 : status,
+          json: { export: "1" },
+          headers: cors,
+        });
+      },
+    );
+    await openAndAccept(page);
+    const trigger = chat(page).getByRole("button", { name: "Datenschutz" });
+    const choose = async (name: string) => {
+      await trigger.click();
+      await chat(page).getByRole("button", { name }).click();
+    };
+
+    // The menu, then the notice: Escape closes only them.
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await choose("Datenschutzhinweis anzeigen");
+    const notice = page.getByRole("dialog", { name: "Datenschutzhinweis" });
+    await expect(notice).toContainText("Es antwortet eine KI.");
+    await page.keyboard.press("Escape");
+    await expect(notice).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    const download = page.waitForEvent("download");
+    await choose("Meine Daten herunterladen");
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("hermine-data-export-1.json");
+    expect(await readFile(await file.path(), "utf8")).toBe('{"export":"1"}');
+    await expect(chat(page)).toContainText("Ihre Daten wurden heruntergeladen");
+
+    const question = page.getByRole("alertdialog");
+    await choose("Chat endgültig löschen");
+    // Enter must not delete anything by accident.
+    await expect(question.getByText("Abbrechen")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(question).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await choose("Chat endgültig löschen");
+    await question.getByText("Endgültig löschen", { exact: true }).click();
+    await expect(question).toContainText("konnte nicht gelöscht werden");
+    expect(asked).toEqual(["GET token", "DELETE token"]);
+
+    status = 200;
+    await page.route(`${HERMINE}/c/*/*/new`, (route) =>
+      route.fulfill({
+        json: { conversation_id: "2", ownership_token: "token" },
+        headers: cors,
+      }),
+    );
+    const next = page.waitForRequest(`${HERMINE}/chat/conversations/2`);
+    await question.getByText("Endgültig löschen", { exact: true }).click();
+    await next;
+    await expect(question).toBeHidden();
+    await expect(chat(page)).toContainText("Chat wurde endgültig gelöscht");
+    await expect(chat(page)).toContainText(conversation.prompts[0]!);
+    await expect(chat(page)).toBeFocused();
+    expect(
+      await page.evaluate(() =>
+        localStorage.getItem("hermine_conversation_ids"),
+      ),
+    ).toBe('["2"]');
   });
 }

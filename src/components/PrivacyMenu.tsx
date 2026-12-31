@@ -1,0 +1,197 @@
+import {
+  ChevronDown,
+  Copy,
+  Download,
+  FileText,
+  Shield,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import {
+  deleteConversationRemote,
+  exportConversation,
+  type IConversation,
+} from "../api";
+import type { WidgetSettings } from "../settings";
+import { language, t } from "../translations";
+import { createFetchConfig } from "../utils";
+import { Button } from "./Button";
+import { DeleteDialog } from "./DeleteDialog";
+import { Dialog } from "./Dialog";
+import { MarkdownText } from "./MarkdownText";
+
+/** What visitors can do with their data: read the notice, copy the chat id, export and delete. */
+export function PrivacyMenu({
+  settings: { accountId, agentSlug, target, privacyActionsEnabled },
+  conversation: { conversationId, privacyDisclaimer },
+  withNotice,
+  onResult,
+  onDeleted,
+}: {
+  settings: WidgetSettings;
+  conversation: IConversation;
+  /** Offers the privacy notice, for when it is not on the screen anyway. */
+  withNotice: boolean;
+  /** Something to tell the visitor. */
+  onResult: (result: ReactNode) => void;
+  onDeleted: () => void;
+}) {
+  const [open, setOpen] = useState<"menu" | "notice" | "deletion">();
+  const menu = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const isOpen = open === "menu";
+  const close = () => setOpen(undefined);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!event.composedPath().includes(menu.current!)) close();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () =>
+      document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [isOpen]);
+
+  const request = [
+    conversationId,
+    target,
+    createFetchConfig(agentSlug, accountId),
+  ] as const;
+
+  const copyId = async () => {
+    try {
+      await navigator.clipboard.writeText(conversationId);
+      onResult(t("idCopied"));
+    } catch {
+      // Without https there is no clipboard, and a page can forbid it.
+      onResult(
+        <>
+          {t("idToCopy")}{" "}
+          <span className="wrap-anywhere text-foreground select-all">
+            {conversationId}
+          </span>
+        </>,
+      );
+    }
+  };
+
+  const download = async () => {
+    onResult(t("exporting"));
+    const done = await exportConversation(...request).catch(() => false);
+    onResult(
+      done ? (
+        t("exported")
+      ) : (
+        <span className="text-destructive">{t("exportFailed")}</span>
+      ),
+    );
+  };
+
+  const deleteChat = async () => {
+    const deleted = await deleteConversationRemote(...request).catch(() => false);
+    if (deleted) {
+      // First, because the dialog gives the focus back to the menu.
+      flushSync(close);
+      onResult(t("deleted"));
+      onDeleted();
+    }
+    return deleted;
+  };
+
+  const item = (
+    Icon: LucideIcon,
+    label: string,
+    onSelect: () => void,
+    look = "",
+  ) => (
+    <li>
+      <button
+        type="button"
+        onClick={() => {
+          // This button goes away. A dialog gives the focus back to there, too.
+          trigger.current?.focus();
+          close();
+          onSelect();
+        }}
+        className={`flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-sm hover:bg-accent pointer-coarse:min-h-11 ${look}`}
+      >
+        <Icon className="size-4 shrink-0" />
+        {label}
+      </button>
+    </li>
+  );
+
+  const withActions = privacyActionsEnabled !== false;
+  if (!withNotice && !withActions) return null;
+  return (
+    <>
+      <div
+        ref={menu}
+        lang={language()}
+        // In Safari, a clicked button takes no focus. It would go to the page then.
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || !isOpen) return;
+          // Closes the menu, not the chat.
+          event.stopPropagation();
+          trigger.current?.focus();
+          close();
+        }}
+        onBlur={({ currentTarget, relatedTarget }) => {
+          // Not for a dialog, which takes the focus too.
+          if (!isOpen || !relatedTarget) return;
+          if (!currentTarget.contains(relatedTarget)) close();
+        }}
+        className="relative w-fit outline-none"
+      >
+        <button
+          ref={trigger}
+          type="button"
+          aria-expanded={isOpen}
+          onClick={() => setOpen(isOpen ? undefined : "menu")}
+          className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
+        >
+          <Shield className="size-3.5" />
+          {t("privacy")}
+          <ChevronDown className="size-3.5" />
+        </button>
+        {isOpen && (
+          <ul className="absolute bottom-full left-0 z-10 w-64 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-(--hermine-shadow-menu)">
+            {withNotice &&
+              item(FileText, t("showNotice"), () => setOpen("notice"))}
+            {withActions && (
+              <>
+                {item(Copy, t("copyId"), copyId)}
+                {item(Download, t("export"), download)}
+                {item(
+                  Trash2,
+                  t("deleteChat"),
+                  () => setOpen("deletion"),
+                  "text-destructive",
+                )}
+              </>
+            )}
+          </ul>
+        )}
+      </div>
+      {open === "notice" && (
+        <Dialog
+          title={t("noticeTitle")}
+          onClose={close}
+          buttons={
+            <Button look="outline" onClick={close}>
+              {t("close")}
+            </Button>
+          }
+        >
+          <MarkdownText target={target}>{privacyDisclaimer}</MarkdownText>
+        </Dialog>
+      )}
+      {open === "deletion" && (
+        <DeleteDialog onDelete={deleteChat} onClose={close} />
+      )}
+    </>
+  );
+}

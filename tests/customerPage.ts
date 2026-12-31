@@ -163,9 +163,9 @@ export async function openCustomerPage(page: Page, options: Options = {}) {
   return requests;
 }
 
-/** By its state, because a real page gives the button a name of its own. */
+/** By its state, because a real page gives the button a name of its own. It comes after the chat. */
 export const launcher = (page: Page) =>
-  page.locator(".widget-root button[aria-expanded]");
+  page.locator(".widget-root button[aria-expanded]").last();
 export const chat = (page: Page) => page.locator(".widget-root").getByRole("dialog");
 
 /** Opens the chat and agrees to the privacy notice. */
