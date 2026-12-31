@@ -90,7 +90,9 @@ export function PrivacyMenu({
   };
 
   const deleteChat = async () => {
-    const deleted = await deleteConversationRemote(...request).catch(() => false);
+    const deleted = await deleteConversationRemote(...request).catch(
+      () => false,
+    );
     if (deleted) {
       // First, because the dialog gives the focus back to the menu.
       flushSync(close);

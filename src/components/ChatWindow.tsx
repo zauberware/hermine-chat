@@ -65,7 +65,10 @@ export function ChatWindow({
         conversation={conversation}
         fullScreen={fullScreen}
         onFullScreen={onFullScreen}
-        onNewConversation={chat.startNew}
+        onNewConversation={() => {
+          clearResult();
+          chat.startNew();
+        }}
         onClose={onClose}
       />
       {status === "ready" && conversation ? (
