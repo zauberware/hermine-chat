@@ -1,6 +1,6 @@
 import { ArrowDown, Sparkles } from "lucide-react";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
-import type { IConversation, IFeedback, IMessage } from "../api";
+import type { IAgent, IFeedback, IMessage } from "../api";
 import { language, t } from "../translations";
 import type { UnsentQuestion } from "../useMessages";
 import type { useReadAloud } from "../useReadAloud";
@@ -22,7 +22,6 @@ export function Thread({
   onSendAgain,
   refused,
   target,
-  accepted,
   prompts,
   onPrompt,
   onRegenerate,
@@ -36,9 +35,7 @@ export function Thread({
   /** The last question or the wish for a new answer has failed. */
   refused: boolean;
   target: string;
-  /** Without the consent, nothing here can be sent to the server. */
-  accepted: boolean;
-  prompts: IConversation["prompts"];
+  prompts: IAgent["prompts"];
   onPrompt: (prompt: string) => void;
   onRegenerate: (answer: IMessage) => void;
   /** Not set if the agent does not allow it. */
@@ -58,7 +55,7 @@ export function Thread({
   // The last question and its answer.
   const steps = messages.slice(-2).flatMap((message) => [...(message.steps?.values() ?? [])]);
   const working = steps.some(({ state }) => state === "running");
-  const examples = accepted ? prompts.filter((prompt) => prompt?.trim()) : [];
+  const examples = prompts.filter((prompt) => prompt?.trim());
 
   const scrollToEnd = () => {
     const { current } = scroller;
@@ -68,8 +65,7 @@ export function Thread({
   const asks = last?.message_type === "user";
   useLayoutEffect(() => {
     if (atEnd || asks) scrollToEnd();
-    // The notice takes more room than the field.
-  }, [messages, accepted]);
+  }, [messages]);
   // Its state and a failure are told below the answer.
   useLayoutEffect(() => {
     if (atEnd) scrollToEnd();
@@ -91,26 +87,24 @@ export function Thread({
         {!hasFailed(message) && (
           <Sources target={target}>{message.result}</Sources>
         )}
-        {accepted && (
-          <AnswerActions
-            answer={message}
-            onRate={(feedback) => onRate(message, feedback)}
-            // For what was said in a call, the server has no request to repeat.
-            onRegenerate={
-              message === last && !message.voice_session_id ? regenerate : undefined
+        <AnswerActions
+          answer={message}
+          onRate={(feedback) => onRate(message, feedback)}
+          // For what was said in a call, the server has no request to repeat.
+          onRegenerate={
+            message === last && !message.voice_session_id ? regenerate : undefined
+          }
+          readAloud={
+            readAloud && {
+              state:
+                readAloud.speech?.answerId === message.id
+                  ? readAloud.speech.state
+                  : undefined,
+              start: () => readAloud.start(message.id),
+              stop: readAloud.stop,
             }
-            readAloud={
-              readAloud && {
-                state:
-                  readAloud.speech?.answerId === message.id
-                    ? readAloud.speech.state
-                    : undefined,
-                start: () => readAloud.start(message.id),
-                stop: readAloud.stop,
-              }
-            }
-          />
-        )}
+          }
+        />
       </>
     );
   };

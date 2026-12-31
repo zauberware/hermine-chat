@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import type { IConversation } from "../api";
+import type { IAgent, IConversation } from "../api";
 import type { WidgetSettings } from "../settings";
 import { language, t } from "../translations";
 import { useDictation } from "../useDictation";
@@ -9,7 +9,6 @@ import { useReadAloud } from "../useReadAloud";
 import { Button } from "./Button";
 import { Call } from "./Call";
 import { Composer } from "./Composer";
-import { Consent } from "./Consent";
 import { Thread } from "./Thread";
 
 /** After a call, the server gets the last words a moment later. */
@@ -18,9 +17,10 @@ const LAST_WORDS_MS = 2000;
 /** The messages of a conversation and the field for the next one. */
 export function Chat({
   settings,
+  agent,
   conversation,
-  accepted,
-  onAccept,
+  starting,
+  onStarted,
   onSend,
   takeAlong,
   onStartNew,
@@ -30,10 +30,11 @@ export function Chat({
   onCallEnd,
 }: {
   settings: WidgetSettings;
+  agent: IAgent;
   conversation: IConversation;
-  /** The visitor has agreed to the privacy notice. */
-  accepted: boolean;
-  onAccept: () => void;
+  /** The visitor has just agreed to the privacy notice and is about to write. */
+  starting: boolean;
+  onStarted: () => void;
   onSend: () => void;
   /** What the visitor could not send any more, for the field of the next conversation. */
   takeAlong: RefObject<string>;
@@ -78,12 +79,20 @@ export function Chat({
     readAloud.stop();
     dictation.release();
   }, [calling]);
-  const { inputPlaceholderDe, inputPlaceholderEn } = conversation;
 
   /** On a phone, the keyboard would cover the messages. */
   const focusField = () => {
     if (matchMedia("(pointer: fine)").matches) field.current?.focus();
   };
+
+  // Also when the chat was there before, a hidden <Activity> until now.
+  useLayoutEffect(() => {
+    if (!starting) return;
+    onStarted();
+    // Unless the visitor has gone on in the page.
+    const root = field.current?.getRootNode() as Document | ShadowRoot;
+    if (root.activeElement) focusField();
+  }, [starting]);
 
   const submit = (text: string) => {
     onSend();
@@ -96,7 +105,7 @@ export function Chat({
       <Call
         server={server}
         name={title}
-        image={conversation.imageUrl}
+        image={agent.imageUrl}
         answering={running}
         escape={escape}
         onOver={() => {
@@ -116,7 +125,7 @@ export function Chat({
         messages={messages}
         unsent={unsent}
         onSendAgain={
-          accepted && !running && failure !== "gone"
+          !running && failure !== "gone"
             ? (question) => {
                 onSend();
                 send(question.message.result, question);
@@ -125,8 +134,7 @@ export function Chat({
         }
         refused={failure !== undefined}
         target={settings.target}
-        accepted={accepted}
-        prompts={conversation.prompts}
+        prompts={agent.prompts}
         onPrompt={submit}
         onRegenerate={(answer) => {
           onSend();
@@ -159,45 +167,35 @@ export function Chat({
           </Button>
         )}
       </div>
-      {accepted ? (
-        <Composer
-          field={field}
-          focusField={focusField}
-          value={draft}
-          onChange={setDraft}
-          placeholder={
-            settings.textInputPlaceholder ||
-            (language() === "de" ? inputPlaceholderDe : inputPlaceholderEn) ||
-            t("messagePlaceholder")
-          }
-          running={running}
-          stopping={stopping}
-          dictation={
-            conversation.voice?.dictation && dictation.possible
-              ? {
-                  ...dictation,
-                  toggle: () => {
-                    readAloud.stop();
-                    dictation.toggle();
-                  },
-                }
-              : undefined
-          }
-          onSend={(text) => {
-            setDraft("");
-            submit(text);
-          }}
-          onStop={stop}
-        />
-      ) : (
-        <Consent
-          text={conversation.privacyDisclaimer}
-          onAccept={() => {
-            flushSync(onAccept);
-            focusField();
-          }}
-        />
-      )}
+      <Composer
+        field={field}
+        focusField={focusField}
+        value={draft}
+        onChange={setDraft}
+        placeholder={
+          settings.textInputPlaceholder ||
+          (language() === "de" ? agent.inputPlaceholderDe : agent.inputPlaceholderEn) ||
+          t("messagePlaceholder")
+        }
+        running={running}
+        stopping={stopping}
+        dictation={
+          conversation.voice?.dictation && dictation.possible
+            ? {
+                ...dictation,
+                toggle: () => {
+                  readAloud.stop();
+                  dictation.toggle();
+                },
+              }
+            : undefined
+        }
+        onSend={(text) => {
+          setDraft("");
+          submit(text);
+        }}
+        onStop={stop}
+      />
     </div>
   );
 }

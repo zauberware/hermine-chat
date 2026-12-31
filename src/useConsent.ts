@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useState } from "react";
 import { storage } from "./utils/storage";
 
 /** The same key as in version 1, so that a consent given there still holds. */
@@ -15,13 +15,13 @@ const holds = (ttlHours: number) => {
 /** Whether the visitor has agreed to the privacy notice. */
 export function useConsent(ttlHours = Infinity) {
   const [accepted, setAccepted] = useState(false);
-  // Runs again at every opening, a closed chat is a hidden <Activity>.
-  // An open chat keeps its consent, also when the time is up.
-  useLayoutEffect(() => setAccepted(holds(ttlHours)), [ttlHours]);
-
-  const accept = () => {
-    storage.setItem(KEY, String(Date.now()));
-    setAccepted(true);
+  return {
+    accepted,
+    /** For every opening. An open chat keeps its consent, also when the time is up. */
+    check: () => setAccepted(holds(ttlHours)),
+    accept: () => {
+      storage.setItem(KEY, String(Date.now()));
+      setAccepted(true);
+    },
   };
-  return { accepted, accept };
 }

@@ -1,5 +1,5 @@
 import { ExternalLink, Maximize2, Minimize2, Phone, SquarePen, X } from "lucide-react";
-import type { IConversation } from "../api";
+import type { IAgent } from "../api";
 import type { WidgetSettings } from "../settings";
 import { t } from "../translations";
 import { AgentAvatar } from "./AgentAvatar";
@@ -9,7 +9,7 @@ import { IconButton } from "./IconButton";
 export function Header({
   settings,
   title,
-  conversation,
+  agent,
   fullScreen,
   onFullScreen,
   onNewConversation,
@@ -18,29 +18,29 @@ export function Header({
 }: {
   settings: WidgetSettings;
   title: string;
-  conversation?: IConversation;
+  agent?: IAgent;
   fullScreen: boolean;
   onFullScreen: () => void;
   /** Not set while there is none to leave behind. */
   onNewConversation?: () => void;
-  /** Without it there is no button, also if the agent allows calls. */
+  /** Not set while the visitor cannot call. */
   onCall?: () => void;
   onClose: () => void;
 }) {
-  const subtitle = settings.chatSubTitle || conversation?.subtitle;
+  const subtitle = settings.chatSubTitle || agent?.subtitle;
   const linkLabel = `${title}, ${t("openInNewTab")}`;
   const { target, accountId, agentSlug } = settings;
 
   return (
     <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
       <AgentAvatar
-        image={conversation?.imageUrl}
+        image={agent?.imageUrl}
         name={title}
         className="size-8"
       />
       <div className="min-w-0 flex-1">
         <p className="font-semibold">
-          {settings.withConversationManagement && conversation ? (
+          {settings.withConversationManagement && agent ? (
             // The page only opens conversations that were started there.
             <a
               href={`${target}/c/${accountId}/${agentSlug}`}
@@ -66,7 +66,7 @@ export function Header({
         )}
       </div>
       <div className="flex shrink-0 items-center">
-        {conversation?.voice?.call && onCall && (
+        {onCall && (
           <IconButton icon={Phone} label={t("callAgent")} onClick={onCall} />
         )}
         <IconButton

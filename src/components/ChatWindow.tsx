@@ -1,20 +1,23 @@
 import {
+  Activity,
   useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
   type RefObject,
 } from "react";
+import type { IAgent, IConversation } from "../api";
 import type { WidgetSettings } from "../settings";
+import { storedConversations } from "../storedConversation";
 import { language, t } from "../translations";
-import type { useConversation } from "../useConversation";
 import { canCall } from "../useCall";
-import { useConsent } from "../useConsent";
+import type { useLoaded } from "../useLoaded";
 import { Button } from "./Button";
 import { Chat } from "./Chat";
 import { Header } from "./Header";
 import { HermineCredit } from "./HermineCredit";
 import { PrivacyMenu } from "./PrivacyMenu";
+import { Welcome } from "./Welcome";
 
 const SHADOWS = {
   none: "",
@@ -27,6 +30,9 @@ export function ChatWindow({
   ref,
   settings,
   title,
+  agent: { value: agent, ...agentLoading },
+  accepted,
+  onAccept,
   chat,
   fullScreen,
   covers,
@@ -36,15 +42,25 @@ export function ChatWindow({
   ref: RefObject<HTMLDivElement | null>;
   settings: WidgetSettings;
   title: string;
-  chat: ReturnType<typeof useConversation>;
+  agent: ReturnType<typeof useLoaded<IAgent>>;
+  /** The visitor may use the chat. Nothing of it is loaded before. */
+  accepted: boolean;
+  onAccept: () => void;
+  chat: ReturnType<typeof useLoaded<IConversation>>;
   fullScreen: boolean;
   /** The window hides the page, on request or because the screen is small. */
   covers: boolean;
   onFullScreen: () => void;
   onClose: () => void;
 }) {
-  const { conversation, status } = chat;
-  const consent = useConsent(settings.privacyDisclaimerTtlHours);
+  const { value: conversation } = chat;
+  /** What the visitor waits for, if anything. */
+  const { status, tryAgain } = accepted ? chat : agentLoading;
+  const ready = accepted && status === "ready" && conversation;
+  /** The visitor has just agreed. The notice stays until there is the chat. */
+  const [starting, setStarting] = useState(false);
+  const welcomes =
+    agent !== undefined && (!accepted || (starting && status === "loading"));
   /** For a button that goes away. The focus has to stay in the chat. */
   const keepFocus = () => ref.current?.focus();
   /** What came of a choice in the privacy menu. */
@@ -54,8 +70,7 @@ export function ChatWindow({
   const takeAlong = useRef("");
   /** The conversation that shows a call in place of its messages. */
   const [callIn, setCallIn] = useState<string>();
-  const calling =
-    status === "ready" && callIn !== undefined && callIn === conversation?.conversationId;
+  const calling = !!ready && callIn === conversation.conversationId;
   /** Set by the view of a call. */
   const escape = useRef<() => void>(undefined);
   // Old news when the chat is opened again.
@@ -63,6 +78,7 @@ export function ChatWindow({
     () => () => {
       clearResult();
       setCallIn(undefined);
+      setStarting(false);
     },
     [],
   );
@@ -90,19 +106,19 @@ export function ChatWindow({
       <Header
         settings={settings}
         title={title}
-        conversation={conversation}
+        agent={agent}
         fullScreen={fullScreen}
         onFullScreen={onFullScreen}
         onNewConversation={
-          status === "loading"
-            ? undefined
-            : () => {
+          accepted && status !== "loading"
+            ? () => {
                 clearResult();
                 chat.startNew();
               }
+            : undefined
         }
         onCall={
-          status === "ready" && conversation && consent.accepted && !calling && canCall()
+          ready && conversation.voice?.call && !calling && canCall()
             ? () => {
                 clearResult();
                 setCallIn(conversation.conversationId);
@@ -115,7 +131,11 @@ export function ChatWindow({
       <div
         role="status"
         lang={language()}
-        className="flex flex-col items-center justify-center gap-3 text-center text-muted-foreground not-empty:flex-1 not-empty:p-4"
+        className={
+          welcomes
+            ? "sr-only"
+            : "flex flex-col items-center justify-center gap-3 text-center text-muted-foreground not-empty:flex-1 not-empty:p-4"
+        }
       >
         {status === "loading" && t("loading")}
         {status === "failed" && (
@@ -125,7 +145,7 @@ export function ChatWindow({
               look="outline"
               onClick={() => {
                 keepFocus();
-                chat.tryAgain();
+                tryAgain();
               }}
             >
               {t("tryAgain")}
@@ -133,31 +153,45 @@ export function ChatWindow({
           </>
         )}
       </div>
-      {status === "ready" && conversation && (
-        <Chat
-          key={conversation.conversationId}
-          settings={settings}
-          conversation={conversation}
-          accepted={consent.accepted}
+      {welcomes && (
+        <Welcome
+          agent={agent}
+          target={settings.target}
+          starting={starting}
           onAccept={() => {
             keepFocus();
-            consent.accept();
-          }}
-          onSend={clearResult}
-          takeAlong={takeAlong}
-          onStartNew={() => {
-            keepFocus();
             clearResult();
-            chat.startNew();
-          }}
-          title={title}
-          calling={calling}
-          escape={escape}
-          onCallEnd={() => {
-            keepFocus();
-            setCallIn(undefined);
+            setStarting(true);
+            onAccept();
           }}
         />
+      )}
+      {agent && conversation && chat.status === "ready" && (
+        // Without the consent, it keeps what is in the field but has no connection.
+        <Activity mode={accepted ? "visible" : "hidden"}>
+          <Chat
+            key={conversation.conversationId}
+            settings={settings}
+            agent={agent}
+            conversation={conversation}
+            starting={starting}
+            onStarted={() => setStarting(false)}
+            onSend={clearResult}
+            takeAlong={takeAlong}
+            onStartNew={() => {
+              keepFocus();
+              clearResult();
+              chat.startNew();
+            }}
+            title={title}
+            calling={calling}
+            escape={escape}
+            onCallEnd={() => {
+              keepFocus();
+              setCallIn(undefined);
+            }}
+          />
+        </Activity>
       )}
       <div className="mx-auto w-full max-w-2xl shrink-0 px-3">
         <p
@@ -168,16 +202,19 @@ export function ChatWindow({
           {result}
         </p>
         <div className="flex flex-wrap items-center">
-          {status === "ready" && conversation && (
+          {agent && (!accepted || ready) && (
             <PrivacyMenu
               settings={settings}
-              conversation={conversation}
-              withNotice={consent.accepted}
+              // Whoever does not agree again can still delete the last chat.
+              conversationId={
+                conversation?.conversationId ?? storedConversations(settings)[0]?.id
+              }
+              notice={accepted ? agent.privacyDisclaimer?.trim() : undefined}
               onResult={setResult}
               onDeleted={() => {
                 keepFocus();
                 takeAlong.current = "";
-                chat.startNew();
+                chat.forget();
               }}
             />
           )}

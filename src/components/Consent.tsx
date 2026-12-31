@@ -7,9 +7,12 @@ import { MarkdownText } from "./MarkdownText";
 /** The privacy notice of the agent, in place of the field until the visitor agrees. */
 export function Consent({
   text,
+  starting,
   onAccept,
 }: {
   text: string;
+  /** The visitor has agreed, the chat is on its way. */
+  starting: boolean;
   onAccept: () => void;
 }) {
   const title = useId();
@@ -32,8 +35,13 @@ export function Consent({
         </p>
         <MarkdownText>{text}</MarkdownText>
       </div>
-      <Button look="primary" lang={language()} onClick={onAccept}>
-        {t("consentAccept")}
+      <Button
+        look="primary"
+        lang={language()}
+        aria-disabled={starting}
+        onClick={starting ? undefined : onAccept}
+      >
+        {t(starting ? "loading" : "consentAccept")}
       </Button>
     </div>
   );

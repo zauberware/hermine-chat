@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { loadOrCreateConversation, type IConversation } from "./api";
-import type { WidgetSettings } from "./settings";
 
-/** Loads the visitor's conversation, or starts one, the first time it is `needed`. */
-export function useConversation(settings: WidgetSettings, needed: boolean) {
-  // While a new one is loading, the last one still tells who the agent is.
-  const [conversation, setConversation] = useState<IConversation>();
+/** Loads something from the server the first time it is `needed`. */
+export function useLoaded<T>(
+  needed: boolean,
+  load: (fresh: boolean) => Promise<T | undefined>,
+) {
+  // Stays while a new one is loading.
+  const [value, setValue] = useState<T>();
   const [status, setStatus] = useState<"loading" | "ready" | "failed">(
     "loading",
   );
@@ -16,7 +17,7 @@ export function useConversation(settings: WidgetSettings, needed: boolean) {
   useEffect(() => {
     if (!request) return;
     let outdated = false;
-    loadOrCreateConversation(settings, request.fresh)
+    load(request.fresh)
       .catch((error: unknown) => {
         // Without its text, which can name the conversation. A wrapper of the
         // page around fetch can reject with anything, also with nothing.
@@ -26,13 +27,13 @@ export function useConversation(settings: WidgetSettings, needed: boolean) {
       })
       .then((loaded) => {
         if (outdated) return;
-        if (loaded) setConversation(loaded);
+        if (loaded) setValue(loaded);
         setStatus(loaded ? "ready" : "failed");
       });
     return () => {
       outdated = true;
     };
-  }, [request, settings]);
+  }, [request]);
 
   const start = (fresh: boolean) => {
     if (status === "loading") return;
@@ -41,9 +42,16 @@ export function useConversation(settings: WidgetSettings, needed: boolean) {
   };
 
   return {
-    conversation,
+    value,
     status,
     tryAgain: () => start(request?.fresh ?? false),
+    /** Loads another one, in place of the one there is. */
     startNew: () => start(true),
+    /** Loads the next one when it is needed. That can be at once. */
+    forget: () => {
+      setValue(undefined);
+      setStatus("loading");
+      setRequest(undefined);
+    },
   };
 }

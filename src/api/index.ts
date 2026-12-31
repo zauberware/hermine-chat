@@ -45,17 +45,23 @@ export interface IFeedback {
   share_conversation?: boolean;
 }
 
-export interface IConversation {
-  messages: IMessage[];
-  prompts: (string | null)[];
-  conversationId: string;
-  /** Markdown, the server has a default for agents without one. */
-  privacyDisclaimer: string;
-  inputPlaceholderDe?: string;
-  inputPlaceholderEn?: string;
-  imageUrl?: string | null;
+/** What everybody may know about the agent. */
+export interface IAgent {
   agentName?: string;
   subtitle?: string | null;
+  /** Markdown. */
+  welcomeMessage?: string | null;
+  imageUrl?: string | null;
+  prompts: (string | null)[];
+  inputPlaceholderDe?: string | null;
+  inputPlaceholderEn?: string | null;
+  /** Markdown. The server has a default for agents without one, empty means there is nothing to agree to. */
+  privacyDisclaimer: string;
+}
+
+export interface IConversation {
+  conversationId: string;
+  messages: IMessage[];
   /** What the agent allows. */
   voice?: { call: boolean; dictation: boolean; readAloud: boolean };
 }
@@ -81,6 +87,25 @@ export const request = async (url: string, init?: RequestInit) => {
 
 export const readJson = (response: Response) =>
   reported(response.json(), "Could not read the response as JSON");
+
+/** Only reads. Before the consent, the server must not store a conversation. */
+export const loadAgent = async ({
+  accountId,
+  agentSlug,
+  target,
+}: WidgetSettings): Promise<IAgent | undefined> => {
+  const response = await request(
+    `${target}/chat/agent`,
+    createFetchConfig(agentSlug, accountId)
+  );
+  if (response.ok) return readJson(response);
+  console.error(
+    `HermineChat: could not load the agent (HTTP ${response.status}). ` +
+      "Check that it is publicly accessible."
+  );
+  captureMessage("Could not load the agent");
+  return undefined;
+};
 
 /** Resolves to nothing if the server refused it. */
 export const createConversation = async (

@@ -1,11 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import {
+  agent,
   chat,
-  conversation,
   cors,
   customerPolicy,
   HERMINE,
+  IMAGE,
   launcher,
   openAndAccept,
   openCustomerPage,
@@ -43,6 +44,36 @@ for (const width of [1280, 375]) {
     await expect(field).toBeHidden();
   });
 }
+
+test("creates no chat and opens no connection before the consent, also with a teaser and the picture", async ({
+  page,
+}) => {
+  const sockets: string[] = [];
+  const requests = await openCustomerPage(page, {
+    policy: customerPolicy,
+    settings: { teaserEnabled: true, floatingButtonIcon: "image" },
+  });
+  await page.routeWebSocket(/.*/, (socket) => {
+    sockets.push(socket.url());
+  });
+  const toHermine = () =>
+    requests.filter((url) => url.startsWith(HERMINE) && url !== IMAGE);
+  await expect(launcher(page).locator("img")).toBeVisible();
+  await launcher(page).click();
+  await expect(chat(page)).toContainText("Willkommen im Rathaus.");
+  await page.waitForTimeout(300);
+  expect(toHermine()).toEqual([`${HERMINE}/chat/agent`]);
+  expect(sockets).toEqual([]);
+
+  await chat(page).getByRole("button", { name: "Akzeptieren" }).click();
+  await expect(chat(page).getByRole("textbox")).toBeFocused();
+  await expect.poll(() => sockets).toEqual([`${HERMINE.replace("http", "ws")}/cable`]);
+  expect(toHermine()).toEqual([
+    `${HERMINE}/chat/agent`,
+    `${HERMINE}/c/account/agent/new`,
+    `${HERMINE}/chat/conversations/1`,
+  ]);
+});
 
 for (const width of [1280, 375]) {
   test(`exports the chat, then deletes it and starts a new one, ${width}px`, async ({
@@ -135,7 +166,7 @@ for (const width of [1280, 375]) {
     await next;
     await expect(question).toBeHidden();
     await expect(chat(page)).toContainText("Chat wurde endgültig gelöscht");
-    await expect(chat(page)).toContainText(conversation.prompts[0]!);
+    await expect(chat(page)).toContainText(agent.prompts[0]!);
     await expect(chat(page)).toBeFocused();
     expect(
       await page.evaluate(() =>

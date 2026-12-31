@@ -59,9 +59,6 @@ it("offers no dictation if the agent does not allow it or the browser cannot rec
     expect(screen.queryByRole("button", { name: "Diktieren" })).toBeNull();
     cleanup();
   }
-  show(dictating, {}, false);
-  expect(screen.queryByRole("button", { name: "Diktieren" })).toBeNull();
-  cleanup();
   vi.stubGlobal("navigator", { language: "de-DE" });
   show(dictating);
   expect(screen.queryByRole("button", { name: "Diktieren" })).toBeNull();
@@ -297,9 +294,6 @@ it("offers to read answers aloud only if the agent allows it, and not the welcom
   expect(buttons()).toHaveLength(0);
   cleanup();
   show();
-  expect(buttons()).toHaveLength(0);
-  cleanup();
-  show(reading, {}, false);
   expect(buttons()).toHaveLength(0);
   cleanup();
   show(reading);

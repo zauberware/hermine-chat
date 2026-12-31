@@ -37,7 +37,18 @@ type Options = {
   policy?: string;
 };
 
-/** What the widget asks hermine.ai for, with everything an answer can look like. */
+/** What the widget asks hermine.ai for before there is a chat. */
+export const agent = {
+  prompts: ["Wann hat das Rathaus geöffnet?", null],
+  imageUrl: IMAGE,
+  agentName: "Bürgerservice",
+  subtitle: "Fragen zum Rathaus",
+  welcomeMessage: "Willkommen im **Rathaus**.",
+  privacyDisclaimer:
+    "Es antwortet eine **KI**. [Mehr dazu](https://rathaus.example/datenschutz)",
+};
+
+/** With everything an answer can look like. */
 export const conversation = {
   messages: [
     {
@@ -49,12 +60,6 @@ export const conversation = {
       has_errors: false,
     },
   ],
-  prompts: ["Wann hat das Rathaus geöffnet?", null],
-  imageUrl: IMAGE,
-  agentName: "Bürgerservice",
-  subtitle: "Fragen zum Rathaus",
-  privacyDisclaimer:
-    "Es antwortet eine **KI**. [Mehr dazu](https://rathaus.example/datenschutz)",
 };
 
 /** Answers for our hosts: the built widget, a conversation and an image. Refuses what the page has no route for. */
@@ -70,6 +75,7 @@ async function answerForHermine(context: BrowserContext) {
     }),
   );
   for (const [path, body] of [
+    ["/chat/agent", agent],
     ["/c/*/*/new", { conversation_id: "1", ownership_token: "token" }],
     ["/chat/conversations/*", conversation],
   ] as const) {

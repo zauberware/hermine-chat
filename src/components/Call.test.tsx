@@ -33,9 +33,14 @@ const fetchMock = vi.fn(async (url: string, _init: RequestInit) => {
   if (path.endsWith("/new")) {
     return Response.json({ conversation_id: "1", ownership_token: "token" });
   }
-  if (path === "/chat/conversations/1") {
-    return Response.json({ messages, prompts: ["Wie geht das?"], agentName: "Bürgerservice", voice });
+  if (path === "/chat/agent") {
+    return Response.json({
+      prompts: ["Wie geht das?"],
+      agentName: "Bürgerservice",
+      privacyDisclaimer: "Es antwortet eine KI.",
+    });
   }
+  if (path === "/chat/conversations/1") return Response.json({ messages, voice });
   return answers[path]();
 });
 const calls = (path: string) =>
@@ -160,7 +165,7 @@ it("offers no call if the agent does not allow it, before the consent, or where 
   await open();
   noButton();
   await click("Akzeptieren und loslegen");
-  expect(button("Anrufen")).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Anrufen" })).toBeTruthy();
   cleanup();
 
   vi.stubGlobal("RTCPeerConnection", undefined);

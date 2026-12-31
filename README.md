@@ -75,6 +75,27 @@ If the agent allows read aloud in the widget, visitors can listen to an answer. 
 
 If the agent allows public voice calls, visitors can talk to the assistant. The button is at the top of the chat once they have agreed to the privacy notice. A call needs HTTPS and the microphone too, but no change of your Content Security Policy. It ends when the visitor closes the chat or leaves the page. What was said is in the chat afterwards.
 
+### What is loaded and stored, and when
+
+| When | What happens |
+| --- | --- |
+| Your page opens | The browser loads the widget from `cdn.zauberware.com`. With `teaserEnabled` or `floatingButtonIcon: "image"` it also loads the name, the texts and the picture of the agent from hermine.ai. No chat is created for that. |
+| The visitor opens the chat | The name, the texts, the picture and the privacy notice of the agent are loaded, if they are not there yet. |
+| The visitor agrees to the privacy notice | Only now hermine.ai creates a chat, which holds the IP address of the visitor, and the widget opens a live connection (WebSocket) for the answers. A chat from an earlier visit is loaded instead of creating one. |
+| The visitor closes the chat | The live connection ends. |
+
+If there is no privacy notice, there is nothing to agree to, and the chat is created when the visitor opens the chat window. hermine.ai sends a default notice for agents without one of their own.
+
+The widget sets no cookies. It stores this in the browser of the visitor, for your website only:
+
+| Entry | Content |
+| --- | --- |
+| `hermine_chat_conversation:<accountId>/<agentSlug>` in `localStorage` | The id of the last chat with this agent and the token that proves it belongs to the visitor. Without them, the visitor could not go on with the chat, download or delete it. |
+| `hermine_chat_privacy_accepted` in `localStorage` | When the visitor has agreed to the privacy notice. |
+| `hermine_teaser_dismissed` in `sessionStorage` | That the visitor has closed the teaser, until the tab is closed. |
+
+Version 1 keeps its chats under `hermine_conversation_ids` and `hermine_conversation_tokens`, for all agents together. Version 2 goes on with them, and only changes these entries when a visitor deletes such a chat.
+
 ### Error reporting
 
 The widget reports its own errors to `sentry.zauberware.com`, so that we can fix them. If your page has a Content Security Policy, allow this host in `connect-src`. A report contains the error, the version of the widget, the address of the page without its query string and the browser. Sentry also stores the IP address the report comes from. Errors of your page, sessions and performance data are not recorded, and a Sentry of your own is not affected.

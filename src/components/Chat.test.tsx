@@ -80,12 +80,12 @@ it("shows a piece of the answer that is faster than the saved conversation", asy
 it("keeps a question that a slow request for the conversation does not know", async () => {
   let arrive = () => {};
   show();
-  const before = Response.json({ messages: server.saved, prompts: [] });
+  const before = Response.json({ messages: server.saved });
   server.load = () => new Promise((resolve) => (arrive = () => resolve(before)));
   act(() => {
     channel().connected();
   });
-  server.load = () => Response.json({ messages: server.saved, prompts: [] });
+  server.load = () => Response.json({ messages: server.saved });
   await askAndWait();
   await act(async () => arrive());
   expect(screen.getAllByText("Wann ist offen?")).toHaveLength(1);
@@ -606,7 +606,7 @@ it("tells the pages of a site apart that has them behind the #", async () => {
   expect(screen.getByRole("link", { name: "portal.example/#/service/umzug" })).toBeTruthy();
 });
 
-it("creates only the last answer again, and none without a question or a consent", async () => {
+it("creates only the last answer again, and none without a question", async () => {
   const again = "Antwort neu erzeugen";
   const { unmount } = show();
   expect(screen.queryByRole("button", { name: again })).toBeNull();
@@ -615,9 +615,6 @@ it("creates only the last answer again, and none without a question or a consent
   const first = message({ id: "a0", result: "Ab 7 Uhr." });
   const last = message({ id: "a1", result: "Ab 8 Uhr." });
   server.saved = [message({}), { ...question, id: "q0" }, first, question, last];
-  const withoutConsent = show({}, {}, false);
-  expect(screen.queryByRole("button", { name: again })).toBeNull();
-  withoutConsent.unmount();
   show();
   fireEvent.click(button(again));
   expect(screen.queryByText("Ab 8 Uhr.")).toBeNull();
@@ -677,7 +674,7 @@ it("keeps the answer when it cannot be created again", async () => {
 
   // Only the answer to the request was lost.
   server.load = () =>
-    Response.json({ messages: [message({}), question, unwritten], prompts: [] });
+    Response.json({ messages: [message({}), question, unwritten] });
   fireEvent.click(button("Antwort neu erzeugen"));
   await act(async () => {});
   expect(log().getByText("Antwort wird erstellt …")).toBeTruthy();
@@ -732,10 +729,10 @@ it("opens links next to the page and loads and runs nothing from an answer", () 
 
 it("takes the placeholder of the page, then the one of the agent", () => {
   const agent = { inputPlaceholderDe: "Ihre Frage", inputPlaceholderEn: "Ask" };
-  show(agent);
+  show({}, {}, agent);
   expect(field().placeholder).toBe("Ihre Frage");
   cleanup();
-  show(agent, { textInputPlaceholder: "Frag uns" });
+  show({}, { textInputPlaceholder: "Frag uns" }, agent);
   expect(field().placeholder).toBe("Frag uns");
   cleanup();
   show();
