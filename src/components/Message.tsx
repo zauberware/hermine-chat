@@ -3,7 +3,6 @@ import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { IMessage } from "../api";
 import { language, t } from "../translations";
-import { TypingIndicator } from "./TypingIndicator";
 
 const COMPONENTS: Components = {
   // Not in place of the customer's page.
@@ -49,7 +48,7 @@ export const Message = memo(function Message({
       </p>
     );
   }
-  if (!is_finished && (isEmpty || result === "...")) return <TypingIndicator />;
+  if (isEmpty) return null;
   return (
     <div aria-busy={!is_finished} className={MARKDOWN}>
       <Markdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>

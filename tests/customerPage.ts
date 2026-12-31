@@ -28,6 +28,8 @@ export const customerPolicy = [
 
 const file = (path: string) => readFileSync(new URL(path, import.meta.url));
 
+export const cors = { "Access-Control-Allow-Origin": "*" };
+
 type Options = {
   settings?: Partial<ISettings>;
   css?: string;
@@ -61,7 +63,7 @@ async function answerForHermine(context: BrowserContext) {
     route.fulfill({
       body: file("../dist/esm/index.js"),
       contentType: "text/javascript",
-      headers: { "Access-Control-Allow-Origin": "*" },
+      headers: cors,
     }),
   );
   for (const [path, body] of [
@@ -71,7 +73,7 @@ async function answerForHermine(context: BrowserContext) {
     await context.route(`${HERMINE}${path}`, (route) =>
       route.fulfill({
         json: body,
-        headers: { "Access-Control-Allow-Origin": "*" },
+        headers: cors,
       }),
     );
   }
@@ -158,6 +160,11 @@ export async function openCustomerPage(page: Page, options: Options = {}) {
   await page.goto(PAGE);
   return requests;
 }
+
+/** By its state, because a real page gives the button a name of its own. */
+export const launcher = (page: Page) =>
+  page.locator(".widget-root button[aria-expanded]");
+export const chat = (page: Page) => page.locator(".widget-root").getByRole("dialog");
 
 export const hostileCss = file("./hostile.css").toString();
 

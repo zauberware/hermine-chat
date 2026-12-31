@@ -1,6 +1,7 @@
 import { SendHorizontal, Square } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
-import { language, t } from "../translations";
+import { t } from "../translations";
+import { IconButton } from "./IconButton";
 
 /** The field for the next message, and one button that sends or stops. */
 export function Composer({
@@ -22,8 +23,6 @@ export function Composer({
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const text = value.trim();
-  const label = t(running ? "stop" : "send");
-  const Icon = running ? Square : SendHorizontal;
 
   // Grows with the text, up to the height the class allows.
   useLayoutEffect(() => {
@@ -63,21 +62,16 @@ export function Composer({
           }}
           className="my-1.5 max-h-24 flex-1 pointer-coarse:my-2.5 resize-none text-base outline-none placeholder:text-muted-foreground md:text-sm md:leading-6"
         />
-        {/* Never disabled, or the focus would be lost each time. */}
-        <button
-          type="button"
-          lang={language()}
-          aria-label={label}
-          title={label}
-          aria-disabled={running ? stopping : !text}
+        <IconButton
+          icon={running ? Square : SendHorizontal}
+          label={t(running ? "stop" : "send")}
+          disabled={running ? stopping : !text}
           onClick={() => {
             if (!running) submit();
             else if (!stopping) onStop();
           }}
-          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill bg-primary text-primary-foreground transition-colors hover:bg-primary-hover aria-disabled:opacity-40 pointer-coarse:size-11"
-        >
-          <Icon className="size-4" />
-        </button>
+          look="rounded-pill bg-primary text-primary-foreground hover:bg-primary-hover"
+        />
       </div>
     </div>
   );

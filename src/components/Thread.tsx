@@ -2,6 +2,7 @@ import { ArrowDown, Sparkles } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { IConversation, IMessage } from "../api";
 import { language, t } from "../translations";
+import { IconButton } from "./IconButton";
 import { Message } from "./Message";
 import { TypingIndicator } from "./TypingIndicator";
 
@@ -64,8 +65,9 @@ export function Thread({
           {messages.map((message) => (
             <Message key={message.id} message={message} />
           ))}
-          {/* An answer without a text shows it too. */}
-          {asks && !last.is_finished && <TypingIndicator />}
+          {last && !last.is_finished && (asks || !last.result.trim()) && (
+            <TypingIndicator />
+          )}
           {!started && examples.length > 0 && (
             <ul aria-label={t("examples")} className="flex flex-wrap gap-2.5">
               {examples.map((prompt, index) => (
@@ -89,19 +91,16 @@ export function Thread({
         </div>
       </div>
       {!atEnd && (
-        <button
-          type="button"
-          lang={language()}
-          aria-label={t("scrollToEnd")}
-          title={t("scrollToEnd")}
+        <IconButton
+          icon={ArrowDown}
+          label={t("scrollToEnd")}
           onClick={() => {
             scroller.current?.focus();
             scrollToEnd();
           }}
-          className="absolute bottom-3 left-1/2 grid size-9 -translate-x-1/2 cursor-pointer place-items-center rounded-pill border border-border bg-background text-muted-foreground shadow-(--hermine-shadow-float) transition-colors hover:text-foreground pointer-coarse:size-11"
-        >
-          <ArrowDown className="size-4" />
-        </button>
+          look="rounded-pill border border-border bg-background text-muted-foreground shadow-(--hermine-shadow-float) hover:text-foreground"
+          className="absolute bottom-3 left-1/2 -translate-x-1/2"
+        />
       )}
     </div>
   );

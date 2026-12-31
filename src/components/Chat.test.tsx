@@ -30,8 +30,6 @@ const question = message({
   id: "q1",
   message_type: "user",
   result: "Wann ist offen?",
-  // The server has no use for it on a question.
-  is_finished: false,
 });
 const unwritten = message({ id: "a1", result: "...", is_finished: false });
 
@@ -147,12 +145,14 @@ it("shows the answer while it is written, then as it was saved", async () => {
   // The server also sends the unwritten answer, when it saves something else about it.
   await receive({ result: "..." });
   expect(screen.getByText("Das Rathaus")).toBeTruthy();
-  // It knows no more than that until the end.
+  // The same with a saved conversation that is older than the last piece.
   await act(async () => channel().connected());
   expect(screen.getByText("Das Rathaus")).toBeTruthy();
 
-  saved = [message({}), question, message({ id: "a1", result: "Ab 8 Uhr." })];
-  await receive({ result: "Ab 8", is_finished: true });
+  await receive({ result: "Ab 8 Uhr.", is_finished: true, has_errors: false });
+  // Overtaken by the end.
+  await receive({ result: "Das Rathaus öffnet" });
+  await act(async () => channel().connected());
   expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
   expect(button("Senden")).toBeTruthy();
 });
@@ -165,6 +165,21 @@ it("shows a piece of the answer that is faster than the saved conversation", asy
   await receive({ result: "Das Rathaus" });
   expect(screen.getByText("Das Rathaus")).toBeTruthy();
   expect(screen.queryByText("Antwort wird erstellt …")).toBeNull();
+});
+
+it("keeps a question that a slow request for the conversation does not know", async () => {
+  let arrive = () => {};
+  show();
+  const before = Response.json({ messages: saved, prompts: [] });
+  load = () => new Promise((resolve) => (arrive = () => resolve(before)));
+  act(() => {
+    channel().connected();
+  });
+  load = () => Response.json({ messages: saved, prompts: [] });
+  await askAndWait();
+  await act(async () => arrive());
+  expect(screen.getAllByText("Wann ist offen?")).toHaveLength(1);
+  expect(button("Antwort anhalten")).toBeTruthy();
 });
 
 it("sends with Enter, but not while composing, with Shift, without a text or during an answer", async () => {
@@ -245,7 +260,6 @@ it("says when the answer cannot be stopped, and lets the visitor try again", asy
     "false",
   );
 
-  saved = [message({}), question, message({ id: "a1", result: "Ab 8 Uhr." })];
   await receive({ result: "Ab 8 Uhr.", is_finished: true });
   expect(screen.queryByText(/nicht angehalten/)).toBeNull();
 });
@@ -266,12 +280,7 @@ it.each([
 it("says that an answer failed, not with the text of the server", async () => {
   show();
   await askAndWait();
-  saved = [
-    message({}),
-    question,
-    message({ id: "a1", result: "Timeout", has_errors: true }),
-  ];
-  await receive({ result: "Timeout", is_finished: true });
+  await receive({ result: "Timeout", is_finished: true, has_errors: true });
   expect(screen.getByText(/konnte nicht erstellt werden/)).toBeTruthy();
   expect(screen.queryByText("Timeout")).toBeNull();
   expect(button("Senden")).toBeTruthy();

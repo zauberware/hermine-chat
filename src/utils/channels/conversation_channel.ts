@@ -1,18 +1,18 @@
 import consumer from "../consumer";
 
-const DEFAULT_BASE_URL = "https://hermine.ai";
-
 /** What the server sends while it writes an answer. `result` is the whole text so far. */
 export type AnswerEvent = {
   id: string;
   result: string;
   is_finished: boolean;
+  /** Only when the server has saved the answer. */
+  has_errors?: boolean;
 };
 
 /** Listens to a conversation until the returned function is called. */
 export const subscribeChannel = (
   conversationId: string,
-  baseUrl: string = DEFAULT_BASE_URL,
+  baseUrl: string,
   callbacks: {
     /** Also after every lost connection. */
     connected: () => void;

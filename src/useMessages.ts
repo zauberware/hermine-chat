@@ -17,30 +17,39 @@ const UNWRITTEN = "...";
 /** How long to wait for the next piece of an answer before asking for it. */
 const SILENCE_MS = 10_000;
 
+const withoutPlaceholder = <M extends AnswerEvent>(message: M): M =>
+  message.result === UNWRITTEN ? { ...message, result: "" } : message;
+
+/** Events and requests overtake each other. An answer never gets shorter before its end. */
+const newer = (known: IMessage | undefined, next: IMessage) =>
+  known &&
+  !next.is_finished &&
+  (known.is_finished || known.result.length > next.result.length)
+    ? known
+    : next;
+
 const adopt = (loaded: IMessage[], shown: IMessage[]) => [
-  ...loaded.map((message) => {
-    const running = message.result === UNWRITTEN && !message.is_finished && !message.has_errors;
-    const known = shown.find(({ id }) => id === message.id);
-    // Only the widget has the pieces that have arrived so far.
-    return running && known && known.result !== UNWRITTEN
-      ? known
-      : { ...message, is_finished: !running };
-  }),
-  ...shown.filter(({ id }) => id === SENDING),
+  ...loaded.map((message) =>
+    newer(
+      shown.find(({ id }) => id === message.id),
+      message.message_type === "ai" ? withoutPlaceholder(message) : message,
+    ),
+  ),
+  // The server had not saved them yet when it answered.
+  ...shown.filter(({ id }) => !loaded.some((message) => message.id === id)),
 ];
 
-const withPiece = (shown: IMessage[], piece: AnswerEvent): IMessage[] => {
-  if (shown.some(({ id }) => id === piece.id)) {
+const withEvent = (shown: IMessage[], event: AnswerEvent): IMessage[] => {
+  const next = withoutPlaceholder(event);
+  if (shown.some(({ id }) => id === next.id)) {
     return shown.map((message) =>
-      message.id === piece.id && !message.is_finished
-        ? { ...message, ...piece }
-        : message,
+      message.id === next.id ? newer(message, { ...message, ...next }) : message,
     );
   }
   // Faster than the request for the saved conversation.
-  const asked = shown.at(-1)?.message_type === "user" && !shown.at(-1)?.is_finished;
-  return asked
-    ? [...shown, { ...piece, message_type: "ai", has_errors: false }]
+  const last = shown.at(-1);
+  return last?.message_type === "user" && !last.is_finished
+    ? [...shown, { message_type: "ai", has_errors: false, ...next }]
     : shown;
 };
 
@@ -53,22 +62,19 @@ export function useMessages(
   const [stopping, setStopping] = useState(false);
   const [failure, setFailure] = useState<"sendFailed" | "stopFailed">();
   const sending = useRef<Promise<string | undefined>>(undefined);
-  /** Counts the requests, so that a late answer does not replace a newer one. */
-  const requests = useRef({ last: 0, applied: 0 });
 
   const last = messages.at(-1);
   const running = last !== undefined && !last.is_finished;
 
   const reload = useCallback(async () => {
-    const request = ++requests.current.last;
     const conversation = await loadConversation(
       conversationId,
       target,
       createFetchConfig(agentSlug, accountId),
     ).catch(() => undefined);
-    if (!conversation || request <= requests.current.applied) return;
-    requests.current.applied = request;
-    setMessages((shown) => adopt(conversation.messages, shown));
+    if (conversation) {
+      setMessages((shown) => adopt(conversation.messages, shown));
+    }
   }, [conversationId, target, agentSlug, accountId]);
 
   useEffect(
@@ -76,14 +82,7 @@ export function useMessages(
       subscribeChannel(conversationId, target, {
         // For what was sent while nobody listened.
         connected: reload,
-        received: ({ id, result, is_finished }) => {
-          // Sent for every change of the saved answer, also without a text.
-          if (result !== UNWRITTEN) {
-            setMessages((shown) => withPiece(shown, { id, result, is_finished }));
-          }
-          // Only the saved answer says whether it failed.
-          if (is_finished) reload();
-        },
+        received: (event) => setMessages((shown) => withEvent(shown, event)),
       }),
     [conversationId, target, reload],
   );
@@ -114,10 +113,8 @@ export function useMessages(
       createFetchConfig(agentSlug, accountId),
     ).catch(() => undefined);
     const sentId = await sending.current;
-    // What was requested before may not know the message yet.
-    requests.current.applied = requests.current.last;
     setMessages((shown) =>
-      sentId
+      sentId && !shown.some(({ id }) => id === sentId)
         ? shown.map((message) =>
             message.id === SENDING ? { ...message, id: sentId } : message,
           )

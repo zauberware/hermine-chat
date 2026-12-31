@@ -1,6 +1,4 @@
 import { createConsumer } from "@rails/actioncable";
 
-const DEFAULT_BASE_URL = "https://hermine.ai";
-
-export default (baseUrl: string = DEFAULT_BASE_URL) =>
+export default (baseUrl: string) =>
   createConsumer(`${baseUrl.replace('http', 'ws')}/cable`);

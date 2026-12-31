@@ -1,20 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  chat,
   customerPolicy,
   fontFaces,
   HERMINE,
   hostileCss,
   IMAGE,
+  launcher,
   openCustomerPage,
   openRealPage,
   PAGE,
   WIDGET,
 } from "./customerPage";
-
-// By its state, because a real page gives the button a name of its own.
-const launcher = (page: Page) =>
-  page.locator(".widget-root button[aria-expanded]");
-const chat = (page: Page) => page.locator(".widget-root").getByRole("dialog");
 
 /** Every resolved style of every element of the widget, variables left out. */
 const readStyles = (page: Page) =>

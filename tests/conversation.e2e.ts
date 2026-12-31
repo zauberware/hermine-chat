@@ -1,8 +1,11 @@
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import {
+  chat,
   conversation,
+  cors,
   customerPolicy,
   HERMINE,
+  launcher,
   openCustomerPage,
 } from "./customerPage";
 
@@ -14,18 +17,13 @@ async function startHermine(page: Page) {
   let cable: WebSocketRoute;
   let identifier: string;
   let listens = () => {};
-  const cors = { "Access-Control-Allow-Origin": "*" };
 
-  /** Saves the answer, as the server does it at the end. */
-  const save = (fields: object) => Object.assign(messages.at(-1)!, fields);
-  const write = (result: string, is_finished = false) =>
-    cable.send(
-      JSON.stringify({ identifier, message: { id: "a1", result, is_finished } }),
-    );
-  const finish = (result: string) => {
-    save({ result, is_finished: true });
-    write(result, true);
+  /** `result` is the whole text so far. */
+  const write = (result: string, is_finished = false) => {
+    const answer = Object.assign(messages.at(-1)!, { result, is_finished });
+    cable.send(JSON.stringify({ identifier, message: answer }));
   };
+  const finish = (result: string) => write(result, true);
 
   await page.route(`${HERMINE}/chat/conversations/1`, (route) =>
     route.fulfill({ json: { ...conversation, messages }, headers: cors }),
@@ -34,9 +32,10 @@ async function startHermine(page: Page) {
     // The question of the browser whether the page may send this.
     if (route.request().method() === "OPTIONS") return route.fallback();
     const { result } = route.request().postDataJSON().message;
-    const open = { is_finished: false, has_errors: false };
-    messages.push({ id: "q1", message_type: "user", result, ...open });
-    messages.push({ id: "a1", message_type: "ai", result: "...", ...open });
+    messages.push(
+      { id: "q1", message_type: "user", result, is_finished: true },
+      { id: "a1", message_type: "ai", result: "...", is_finished: false },
+    );
     return route.fulfill({ status: 201, json: { id: "q1" }, headers: cors });
   });
   await page.route(`${HERMINE}/chat/conversations/1/stop?locale=*`, (route) => {
@@ -57,10 +56,6 @@ async function startHermine(page: Page) {
   return { write, finish, listener };
 }
 
-const chat = (page: Page) => page.getByRole("dialog", { name: "Bürgerservice" });
-const open = (page: Page) =>
-  page.getByRole("button", { name: "Chat" }).first().click();
-
 test.use({ locale: "de-DE" });
 
 for (const width of [1280, 375]) {
@@ -70,7 +65,7 @@ for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 700 });
     const hermine = await startHermine(page);
     await openCustomerPage(page, { policy: customerPolicy });
-    await open(page);
+    await launcher(page).click();
     await expect(chat(page)).toContainText("erstellt eine KI");
 
     await chat(page).getByRole("textbox").fill(QUESTION);
@@ -79,12 +74,12 @@ for (const width of [1280, 375]) {
     await hermine.write("Das Rathaus hat");
     await expect(chat(page).getByText("Das Rathaus hat")).toBeVisible();
 
-    // The server has only the question so far.
     const listener = hermine.listener();
     await page.reload();
-    await open(page);
+    await launcher(page).click();
     await listener;
     await expect(chat(page).getByText(QUESTION)).toBeVisible();
+    await expect(chat(page).getByText("Das Rathaus hat")).toBeVisible();
     await expect(
       chat(page).getByRole("button", { name: "Antwort anhalten" }),
     ).toBeVisible();
@@ -105,7 +100,7 @@ for (const width of [1280, 375]) {
     await expect(chat(page).getByText("Schluss")).not.toBeInViewport();
 
     await page.reload();
-    await open(page);
+    await launcher(page).click();
     await expect(chat(page).getByText("Schluss")).toBeInViewport();
   });
 }
@@ -113,7 +108,7 @@ for (const width of [1280, 375]) {
 test("stops an answer and keeps what is written", async ({ page }) => {
   const hermine = await startHermine(page);
   await openCustomerPage(page);
-  await open(page);
+  await launcher(page).click();
   await chat(page).getByRole("button", { name: QUESTION }).click();
   await hermine.write("Das Rathaus hat");
   await chat(page).getByRole("button", { name: "Antwort anhalten" }).click();

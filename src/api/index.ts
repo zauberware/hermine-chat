@@ -166,7 +166,7 @@ const withConversationToken = (
 export const sendMessage = async (
   message: string,
   conversationId: string,
-  baseUrl: string = DEFAULT_BASE_URL,
+  baseUrl: string,
   fetchConfig: RequestInit
 ): Promise<string | undefined> => {
   const url = `${baseUrl}/conversations/${conversationId}/messages`;
