@@ -789,6 +789,23 @@ it("shows two steps of the same kind as running until both are done", async () =
   expect(steps()).toEqual(["Sucht im Internet: erledigt"]);
 });
 
+it("ends a step without an end when the text goes on, and forgets all when the server starts again", async () => {
+  saved = [message({}), question, unwritten];
+  show();
+  await replay(step("s1", "running", "Sucht im Internet"));
+  await receive({ result: "Ab" });
+  fireEvent.click(summary()!);
+  expect(steps()).toEqual(["Sucht im Internet: erledigt"]);
+  await replay(step("s2", "running", "Liest eine Webseite"));
+  // Sent again with every step.
+  await receive({ result: "Ab" });
+  expect(steps()).toContain("Liest eine Webseite: läuft");
+
+  await receive({ result: "..." });
+  expect(screen.queryByRole("list")).toBeNull();
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+});
+
 it("lets a step that is done run again", async () => {
   saved = [message({}), question, unwritten];
   show();

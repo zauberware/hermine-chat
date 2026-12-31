@@ -45,34 +45,53 @@ const adopt = (loaded: IMessage[], shown: IMessage[]) => [
   ...shown.filter(({ id }) => !loaded.some((message) => message.id === id)),
 ];
 
+const lastQuestion = (messages: IMessage[]) =>
+  messages.filter(({ message_type }) => message_type === "user").at(-1);
+
+const withSteps = (shown: IMessage[], steps: IMessage["steps"]) => {
+  const question = lastQuestion(shown);
+  return shown.map((message) =>
+    message === question ? { ...message, steps } : message,
+  );
+};
+
+const withStep = (shown: IMessage[], step: IStep) =>
+  // A step can be overtaken by the end of the answer.
+  shown.at(-1)?.is_finished
+    ? shown
+    : withSteps(
+        shown,
+        new Map(lastQuestion(shown)?.steps).set(step.id, step),
+      );
+
 const withEvent = (shown: IMessage[], event: AnswerEvent): IMessage[] => {
   const next = withoutPlaceholder(event);
-  if (shown.some(({ id }) => id === next.id)) {
-    return shown.map((message) => {
-      if (message.id !== next.id) return message;
-      // After an error, the server starts the answer again.
-      const again = !message.is_finished && !next.result;
-      return newer(again ? undefined : message, { ...message, ...next });
-    });
+  const known = shown.find(({ id }) => id === next.id);
+  if (known) {
+    // After an error, the server starts the answer again.
+    const again = !known.is_finished && !next.result;
+    const changed = shown.map((message) =>
+      message === known
+        ? newer(again ? undefined : known, { ...known, ...next })
+        : message,
+    );
+    if (again && known.result) return withSteps(changed, undefined);
+    // The text only goes on when the steps are over. Their end can be missing.
+    const steps = Array.from(lastQuestion(shown)?.steps?.values() ?? []);
+    const goesOn =
+      !next.is_finished && next.result.length > known.result.length;
+    return goesOn && steps.some(({ state }) => state === "running")
+      ? withSteps(
+          changed,
+          new Map(steps.map((step) => [step.id, { ...step, state: "done" }])),
+        )
+      : changed;
   }
   // Faster than the request for the saved conversation.
   const last = shown.at(-1);
   return last?.message_type === "user" && !last.is_finished
     ? [...shown, { message_type: "ai", has_errors: false, ...next }]
     : shown;
-};
-
-const lastQuestion = (messages: IMessage[]) =>
-  messages.filter(({ message_type }) => message_type === "user").at(-1);
-
-const withStep = (shown: IMessage[], step: IStep): IMessage[] => {
-  const question = lastQuestion(shown);
-  // A step can be overtaken by the end of the answer.
-  if (!question || shown.at(-1)?.is_finished) return shown;
-  const steps = new Map(question.steps).set(step.id, step);
-  return shown.map((message) =>
-    message === question ? { ...message, steps } : message,
-  );
 };
 
 type Failure =
