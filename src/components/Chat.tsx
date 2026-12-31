@@ -9,7 +9,7 @@ import { useReadAloud } from "../useReadAloud";
 import { Button } from "./Button";
 import { Call } from "./Call";
 import { Composer } from "./Composer";
-import { Thread } from "./Thread";
+import { hasStarted, Thread } from "./Thread";
 
 /** After a call, the server gets the last words a moment later. */
 const LAST_WORDS_MS = 2000;
@@ -67,15 +67,13 @@ export function Chat({
     const texts = [...unsent.map(({ message }) => message.result), draft];
     takeAlong.current = failure === "gone" ? texts.join("\n").trim() : "";
   });
-  /** Not only a welcome, which no visitor would miss. */
-  const hasContent =
-    unsent.length > 0 || messages.some(({ message_type }) => message_type !== "ai");
+  const started = hasStarted(messages, unsent);
   useLayoutEffect(() => {
-    atStake.current.chat = hasContent && failure !== "gone";
+    atStake.current.chat = started && failure !== "gone";
     return () => {
       atStake.current.chat = false;
     };
-  }, [hasContent, failure]);
+  }, [started, failure]);
   const field = useRef<HTMLTextAreaElement>(null);
   const dictation = useDictation(server, (text) => {
     flushSync(() =>

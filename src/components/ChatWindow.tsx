@@ -16,7 +16,6 @@ import {
 import type { WidgetSettings } from "../settings";
 import { storedConversations } from "../storedConversation";
 import { language, t } from "../translations";
-import { createFetchConfig } from "../utils";
 import { canCall } from "../useCall";
 import type { useConsent } from "../useConsent";
 import type { useLoaded } from "../useLoaded";
@@ -93,12 +92,7 @@ export function ChatWindow({
   const download = async (id: string) => {
     setResult(t("exporting"));
     setExporting(true);
-    const { target, agentSlug, accountId } = settings;
-    const outcome = await exportConversation(
-      id,
-      target,
-      createFetchConfig(agentSlug, accountId),
-    ).catch(() => undefined);
+    const outcome = await exportConversation(id, settings).catch(() => undefined);
     setExporting(false);
     setResult(
       outcome === "exported" ? (
