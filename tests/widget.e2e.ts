@@ -92,7 +92,7 @@ test("is one file and runs under a strict content security policy", async ({
   expect(requests).toEqual([PAGE, `${PAGE}page.css`, WIDGET]);
 });
 
-test("has no measures that depend on the font size of the page", async ({
+test("has no measures and variables that the page can change", async ({
   page,
 }) => {
   await openCustomerPage(page);
@@ -107,6 +107,8 @@ test("has no measures that depend on the font size of the page", async ({
     );
   expect(css).toContain("px");
   expect(css.match(/.*\drem.*/g)).toBeNull();
+  // The page can register any other name with @property.
+  expect(css.match(/(?<![\w-])--(?!hermine-|tw-)[\w-]+/g)).toBeNull();
 });
 
 test("puts the button where the settings of version 1 say", async ({

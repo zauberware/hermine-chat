@@ -81,9 +81,9 @@ If you installed the widget via npm, only failed requests to hermine.ai and conv
 | `chatDescription` | Second line of the teaser if there is no `teaserSubText`. | `string` | `Ask us anything` |
 | `textInputPlaceholder` | Placeholder of the message field. | `string` | `Your question` |
 | `location` | Where the chat button sits at the right edge, by default `bottom`. On phones `center` is `bottom`. | `'top' \| 'center' \| 'bottom'` | `top` |
-| `spacingTop` | Space to the top of the screen (with location `top`), or below the middle (with location `center`). By default 24px, with `center` 0. | `number \| css size` | `10 \| '10px' \| '10%'` |
-| `spacingBottom` | Space to the bottom of the screen (with location `bottom`). By default 24px. | `number \| css size` | `10 \| '10px' \| '10%'` |
-| `spacingRight` | Space to the right of the screen, by default 24px. On phones all three are 10px. | `number \| css size` | `10 \| '10px' \| '10%'` |
+| `spacingTop` | Space to the top of the screen (with location `top`), or below the middle (with location `center`). By default 24px, with `center` 0, in version 1 always 0. | `number \| css size` | `10 \| '10px' \| '10%'` |
+| `spacingBottom` | Space to the bottom of the screen (with location `bottom`). By default 24px, in version 1 it was 0. | `number \| css size` | `10 \| '10px' \| '10%'` |
+| `spacingRight` | Space to the right of the screen, by default 24px, in version 1 it was 0. On phones all three are 10px. | `number \| css size` | `10 \| '10px' \| '10%'` |
 | `floatingButtonIcon` | Icon of the chat button. `image` shows the picture of the agent. | `'robot' \| 'chat' \| 'logo' \| 'image'` | `image` |
 | `floatingButtonWidth` | Width of the chat button, by default 56px, in version 1 it was 70px. | `number \| string` | `70 \| '70px' \| '5rem'` |
 | `floatingButtonHeight` | Height of the chat button, by default 56px, in version 1 it was 70px. | `number \| string` | `70 \| '70px' \| '5rem'` |
@@ -166,7 +166,7 @@ Read [docs/shadow-dom.md](docs/shadow-dom.md) before you add styles, menus or di
 
 - Build with `npm run build` and take the Node version from `.nvmrc` (`node-version-file`).
 - Remove the step "Deploy to cdn (current)". Customers' pages load `current`, it has to stay version 1.
-- Publish to npm under a tag of its own (`--tag beta`) or drop the step. Without a tag, npm offers version 2 as `latest`.
+- Publish to npm under a tag of its own (`--tag beta`) or drop the step. Without a tag, npm refuses a prerelease or, in older versions, offers it as `latest`.
 - Mark the GitHub release as a prerelease.
 
 Until then `package.json` holds a prerelease of 2.0.0. The widget reports its errors under this version. Raise it without creating a tag:

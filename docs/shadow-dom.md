@@ -16,8 +16,8 @@ Playwright 1.66.1.
   setting.
 - **Variables of our own start with `--hermine-`.** A page that registers a
   variable with `@property` does so for the whole document, shadow roots
-  included. With a name such as `--primary`, our value would no longer reach the
-  elements. The class names stay as they are, `@theme inline` maps them.
+  included. With a name such as `--primary`, our value would not reach the
+  elements. The class names have no prefix, `@theme inline` maps them.
 - **Browsers ignore `@property` in a shadow root**, so Tailwind's `--tw-*`
   variables have no initial value. Borders, shadows, rings, gradients and moves
   along one axis disappear. `src/styles/widgetStyles.ts` writes the values as a

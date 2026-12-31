@@ -38,12 +38,9 @@ body > div {
   --tw-ring-shadow: 0 0 0 9px red;
   --spacing: 9px;
   --radius-pill: 0;
-  --primary: lime;
-  --background: yellow;
 }
 
-/* Registering a variable counts for the whole document, shadow roots included:
-   what the widget sets on its root would no longer reach the button. */
+/* Reaches into the shadow root, see docs/shadow-dom.md. */
 @property --primary {
   syntax: "<color>";
   inherits: false;
