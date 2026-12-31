@@ -93,14 +93,18 @@ export function Chat({
     readAloud.stop();
     dictation.release();
   }, [calling]);
-  const [callsOver, setCallsOver] = useState(0);
+  /** What was said in the last call is still missing. */
+  const [awaitsCall, setAwaitsCall] = useState(false);
   // Waits while the chat is closed. Ends with the conversation: the next one does not need it.
   useEffect(() => {
-    if (callsOver === 0) return;
+    if (!awaitsCall) return;
     reload();
-    const timer = setTimeout(reload, LAST_WORDS_MS);
+    const timer = setTimeout(() => {
+      reload();
+      setAwaitsCall(false);
+    }, LAST_WORDS_MS);
     return () => clearTimeout(timer);
-  }, [callsOver, reload]);
+  }, [awaitsCall, reload]);
 
   /** On a phone, the keyboard would cover the messages. */
   const focusField = () => {
@@ -131,7 +135,7 @@ export function Chat({
         answering={running}
         escape={escape}
         atStake={atStake}
-        onOver={() => setCallsOver((count) => count + 1)}
+        onOver={() => setAwaitsCall(true)}
         onClose={() => {
           flushSync(onCallEnd);
           focusField();
