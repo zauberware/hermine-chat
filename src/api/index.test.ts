@@ -242,3 +242,15 @@ it("keeps the conversation another tab has started when the last one is deleted 
   expect(await deleteConversationRemote(last!, AGENT)).toBe("deleted");
   expect(await load()).toBe(next);
 });
+
+it("keeps the token of a conversation that the server does not find for a deletion", async () => {
+  hermineWith({ "from-1": "a" });
+  storeAsVersion1("from-1");
+  const b = await load(agent("b"));
+  hermineWith({});
+  expect(await deleteConversationRemote("from-1", agent("b"))).toBe("gone");
+  expect(await deleteConversationRemote(b!, agent("b"))).toBe("gone");
+  hermineWith({ "from-1": "a", [b!]: "b" });
+  expect(await load(agent("a"))).toBe("from-1");
+  expect(await load(agent("b"))).toBe(b);
+});

@@ -8,7 +8,7 @@ import {
 } from "react";
 import type { IAgent, IConversation } from "../api";
 import type { WidgetSettings } from "../settings";
-import { storedConversations } from "../storedConversation";
+import { ownConversationId } from "../storedConversation";
 import { language, t } from "../translations";
 import { canCall } from "../useCall";
 import type { useConsent } from "../useConsent";
@@ -206,7 +206,7 @@ export function ChatWindow({
               settings={settings}
               // Whoever does not agree again can still delete the last chat.
               conversationId={
-                conversation?.conversationId ?? storedConversations(settings)[0]?.id
+                conversation?.conversationId ?? ownConversationId(settings)
               }
               notice={accepted ? agent.privacyDisclaimer?.trim() : undefined}
               onResult={setResult}

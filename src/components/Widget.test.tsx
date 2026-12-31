@@ -359,6 +359,45 @@ it("speaks English where the browser is not German", async () => {
   expect(screen.getByRole("button", { name: "New conversation" })).toBeTruthy();
 });
 
+it("creates one conversation for one consent, also after the last one was deleted before", async () => {
+  localStorage.removeItem(CONSENT);
+  localStorage.setItem(CONVERSATION, '{"id":"7","token":"token"}');
+  await openLoaded();
+  click("Datenschutz");
+  click("Chat endgültig löschen");
+  await act(async () => click("Endgültig löschen"));
+  await act(async () => click("Akzeptieren und loslegen"));
+  await screen.findByRole("textbox");
+  expect(requested().filter((path) => path.endsWith("/new"))).toHaveLength(1);
+});
+
+it("creates no conversation without a consent when the last try has failed", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const works = answer("1");
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/new") ? new Response(null, { status: 503 }) : works(url),
+  );
+  await openLoaded({ privacyDisclaimerTtlHours: 0 });
+  await act(async () => click("Akzeptieren und loslegen"));
+  await screen.findByText(/konnte nicht geladen werden/);
+  click("Chat schließen");
+  fetchMock.mockImplementation(works);
+  fetchMock.mockClear();
+  await act(async () => click("Chat"));
+  expect(requested()).toEqual([]);
+  await act(async () => click("Akzeptieren und loslegen"));
+  await screen.findByRole("textbox");
+  expect(requested()).toEqual(["/c/account/agent/new", "/chat/conversations/1"]);
+});
+
+it("offers no actions for a conversation of version 1 that can be with another agent", async () => {
+  localStorage.removeItem(CONSENT);
+  localStorage.setItem("hermine_conversation_ids", '["7"]');
+  await openLoaded();
+  expect(screen.queryByRole("button", { name: "Datenschutz" })).toBeNull();
+  localStorage.removeItem("hermine_conversation_ids");
+});
+
 it("says that it loads, then that it failed, and tries again", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
