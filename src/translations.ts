@@ -59,7 +59,8 @@ const de = {
   dictate: "Diktieren",
   dictated: "Text eingefügt. Bitte prüfen Sie ihn vor dem Senden.",
   dictateDiscard: "Aufnahme verwerfen",
-  dictateHint: "Mit dem Häkchen beenden. Sie können den Text vor dem Senden prüfen.",
+  dictateHint:
+    "Mit dem Häkchen beenden. Ihre Stimme wird zur Verarbeitung übertragen. Sie können den Text vor dem Senden prüfen.",
   dictateStop: "Aufnahme beenden",
   dictationEmpty:
     "Es wurde nichts verstanden. Bitte sprechen Sie etwas lauter oder näher am Mikrofon.",
@@ -218,7 +219,8 @@ const en: typeof de = {
   dictate: "Dictate",
   dictated: "Text added. Please check it before you send it.",
   dictateDiscard: "Discard recording",
-  dictateHint: "Finish with the check mark. You can check the text before you send it.",
+  dictateHint:
+    "Finish with the check mark. Your voice is transmitted for processing. You can check the text before you send it.",
   dictateStop: "Finish recording",
   dictationEmpty:
     "Nothing could be understood. Please speak a little louder or closer to the microphone.",

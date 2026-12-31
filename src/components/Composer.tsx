@@ -1,5 +1,5 @@
 import { Check, Mic, SendHorizontal, Square, X } from "lucide-react";
-import { useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { language, t } from "../translations";
 import type { useDictation } from "../useDictation";
@@ -9,6 +9,31 @@ import { RecordingWave } from "./RecordingWave";
 /** For example Japanese: Enter and Escape belong to the input method. Safari only says 229. */
 const isComposing = ({ nativeEvent, keyCode }: KeyboardEvent) =>
   nativeEvent.isComposing || keyCode === 229;
+
+/**
+ * Goes away on its own when the text is there. The focus that was in it stays in the
+ * composer, but not in the field: an Enter that comes too late would send the text.
+ */
+function Discard({ onClick }: { onClick: () => void }) {
+  const place = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(
+    () => () => {
+      if (!place.current?.querySelector(":focus")) return;
+      place.current.closest<HTMLElement>("[tabindex]")?.focus();
+    },
+    [],
+  );
+  return (
+    <span ref={place} className="-ml-2.5">
+      <IconButton
+        icon={X}
+        label={t("dictateDiscard")}
+        onClick={onClick}
+        look="rounded-pill text-muted-foreground hover:bg-accent hover:text-foreground"
+      />
+    </span>
+  );
+}
 
 /** The field for the next message, the microphone, and one button that sends or stops. */
 export function Composer({
@@ -38,8 +63,9 @@ export function Composer({
 }) {
   const text = value.trim();
   const { waiting, stream, transcribing, result } = dictation ?? {};
-  // Until the dictated text is there, the message is not complete.
-  const canSend = text !== "" && !stream && !transcribing;
+  // Until the dictated text is there or discarded, the message is not complete.
+  const dictating = Boolean(stream || transcribing);
+  const canSend = text !== "" && !dictating;
 
   // Grows with the text, up to the height the class allows.
   useLayoutEffect(() => {
@@ -58,10 +84,11 @@ export function Composer({
   return (
     <div
       // A button that is clicked in Safari takes no focus, the keys would go to the chat.
+      // It also gets the focus of <Discard>.
       tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || isComposing(event)) return;
-        if (!waiting && !stream && !transcribing) return;
+        if (!waiting && !dictating) return;
         // The next one closes the chat.
         event.stopPropagation();
         dictation?.cancel();
@@ -69,26 +96,22 @@ export function Composer({
       className="shrink-0 border-t border-border p-3 outline-none"
     >
       <div className="flex items-end gap-2 rounded-panel border border-input bg-card py-1.5 pr-1.5 pl-4 focus-within:border-foreground">
+        {dictating && (
+          <Discard
+            onClick={() => {
+              flushSync(() => dictation?.cancel());
+              focusField();
+            }}
+          />
+        )}
         {stream && (
-          <>
-            <IconButton
-              icon={X}
-              label={t("dictateDiscard")}
-              onClick={() => {
-                flushSync(() => dictation?.cancel());
-                focusField();
-              }}
-              look="rounded-pill text-muted-foreground hover:bg-accent hover:text-foreground"
-              className="-ml-2.5"
-            />
-            <span
-              lang={language()}
-              className="flex min-h-9 flex-1 items-center gap-3 text-sm text-muted-foreground pointer-coarse:min-h-11"
-            >
-              <RecordingWave stream={stream} />
-              {t("listening")}
-            </span>
-          </>
+          <span
+            lang={language()}
+            className="flex min-h-9 flex-1 items-center gap-3 text-sm text-muted-foreground pointer-coarse:min-h-11"
+          >
+            <RecordingWave stream={stream} />
+            {t("listening")}
+          </span>
         )}
         {/* 16px for fingers, or iOS zooms into the page. */}
         <textarea

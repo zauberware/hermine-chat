@@ -81,6 +81,7 @@ it("puts dictated text behind what is in the field and sends nothing", async () 
   fireEvent.change(field(), { target: { value: "Guten Tag, " } });
   await click("Diktieren");
   expect(screen.getByText(/Ich höre zu/)).toBeTruthy();
+  expect(screen.getByText(/Ihre Stimme wird zur Verarbeitung übertragen/)).toBeTruthy();
   await click("Aufnahme beenden");
   expect(track.stop).toHaveBeenCalled();
   expect(screen.getByText(/in Text umgewandelt/)).toBeTruthy();
@@ -148,6 +149,44 @@ it("does not send while it records, and discards only the recording", async () =
   expect(track.stop).toHaveBeenCalledTimes(2);
   expect(button("Diktieren")).toBeTruthy();
   expect(requests("POST")).toHaveLength(0);
+});
+
+it("lets the visitor go on without the text while the server still works on it", async () => {
+  vi.useFakeTimers();
+  microphone();
+  server.respond = () => Response.json({ status: "processing", job_id: "stt_1" });
+  show(dictating);
+  fireEvent.change(field(), { target: { value: "Guten Tag" } });
+  await click("Diktieren");
+  await click("Aufnahme beenden");
+  await seconds(2);
+  await click("Aufnahme verwerfen");
+  expect(screen.queryByText(/in Text umgewandelt/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Aufnahme verwerfen" })).toBeNull();
+  // It does not ask for the text any more.
+  const { length } = fetchMock.mock.calls;
+  await seconds(5);
+  expect(fetchMock.mock.calls).toHaveLength(length);
+  server.respond = () => Response.json({});
+  await click("Senden");
+  expect(String(requests("POST").at(-1)![1].body)).toContain("Guten Tag");
+});
+
+it("keeps the focus in the chat when the text comes while it is on the way out", async () => {
+  vi.useFakeTimers();
+  microphone();
+  server.respond = () => Response.json({ status: "processing", job_id: "stt_1" });
+  show(dictating);
+  await click("Diktieren");
+  await click("Aufnahme beenden");
+  screen.getByRole("button", { name: "Aufnahme verwerfen" }).focus();
+  server.respond = () => Response.json({ status: "completed", text: "Hallo" });
+  await seconds(5);
+  expect(field()).toHaveProperty("value", "Hallo");
+  // Not in the field: an Enter that comes too late would send what nobody has read.
+  expect(document.activeElement).not.toBe(field());
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement!.contains(field())).toBe(true);
 });
 
 it("says so when the microphone is refused or missing, and lets the visitor try again", async () => {

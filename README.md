@@ -69,7 +69,7 @@ If your page has a Content Security Policy, allow `https://app.hermine.ai` and `
 
 Visitors only see what the agent allows. Nothing is recorded or played before they click.
 
-If the agent allows public voice input, visitors can dictate their message. The browser asks for the microphone when they click on it for the first time. The text goes into the message field, the visitor sends it. Your page needs HTTPS, and if it sends a `Permissions-Policy`, that has to allow `microphone=(self)`. Where a browser cannot record, the button is missing.
+If the agent allows public voice input, visitors can dictate their message. The browser asks for the microphone when they click on it for the first time. When they end the recording, it is sent to hermine.ai to be turned into text. The text goes into the message field, the visitor sends it. Your page needs HTTPS, and if it sends a `Permissions-Policy`, that has to allow `microphone=(self)`. Where a browser cannot record, the button is missing.
 
 If the agent allows read aloud in the widget, visitors can listen to an answer. This needs no `media-src` in your Content Security Policy, the audio is loaded from `https://app.hermine.ai` through `connect-src`.
 
