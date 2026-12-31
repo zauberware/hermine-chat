@@ -10,15 +10,15 @@ export function RecordingWave({ stream }: { stream: MediaStream }) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const context = new AudioContext();
     const analyser = context.createAnalyser();
-    analyser.fftSize = 64;
+    analyser.fftSize = 128;
     context.createMediaStreamSource(stream).connect(analyser);
     const levels = new Uint8Array(analyser.frequencyBinCount);
     let frame = 0;
     const draw = () => {
       analyser.getByteFrequencyData(levels);
       for (const [index, bar] of [...wave.current!.children].entries()) {
-        // A voice is in the lower half of what a microphone hears.
-        const level = levels[index * 2 + 1] / 255;
+        // The lowest ones, up to about 3 kHz, are where a voice is.
+        const level = levels[index + 1] / 255;
         (bar as HTMLElement).style.transform = `scaleY(${Math.max(0.2, level)})`;
       }
       frame = requestAnimationFrame(draw);
