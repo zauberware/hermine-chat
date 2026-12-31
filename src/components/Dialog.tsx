@@ -28,14 +28,20 @@ export function Dialog({
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  /** Not while the chat around it is hidden. */
+  const wanted = useRef(false);
   const titleId = useId();
   const textId = useId();
 
   // Also when the chat around it is hidden: the page could not be used otherwise.
   useLayoutEffect(() => {
     const { current } = dialog;
+    wanted.current = true;
     current?.showModal();
-    return () => current?.close();
+    return () => {
+      wanted.current = false;
+      current?.close();
+    };
   }, []);
 
   return (
@@ -53,8 +59,8 @@ export function Dialog({
         // The event comes late. With an effect that ran twice, it is open again.
         if (currentTarget.open) return;
         // A second Escape closes it, whatever onCancel says.
-        if (locked) currentTarget.showModal();
-        else onClose();
+        if (!locked) onClose();
+        else if (wanted.current) currentTarget.showModal();
       }}
       className="m-auto max-h-[calc(100%-32px)] w-full max-w-[calc(100%-32px)] flex-col gap-4 rounded-card border border-border bg-background p-6 text-foreground shadow-(--hermine-shadow-pop) backdrop:bg-[rgb(0_0_0/50%)] open:flex sm:max-w-lg"
     >

@@ -144,3 +144,22 @@ for (const width of [1280, 375]) {
     ).toBe('["2"]');
   });
 }
+
+test("leaves the page usable when it closes the chat during a deletion", async ({
+  page,
+}) => {
+  await openCustomerPage(page);
+  // Never answered.
+  await page.route(`${HERMINE}/chat/conversations/1`, (route) =>
+    route.request().method() === "DELETE" ? undefined : route.fallback(),
+  );
+  await openAndAccept(page);
+  await chat(page).getByRole("button", { name: "Datenschutz" }).click();
+  await chat(page).getByRole("button", { name: "endgültig löschen" }).click();
+  await page.getByRole("button", { name: "Endgültig löschen" }).click();
+  await launcher(page).evaluate((button: HTMLElement) => button.click());
+  await expect(chat(page)).toBeHidden();
+  // Not with the first attempt, the browser tells late that the dialog is closed.
+  await page.waitForTimeout(100);
+  await page.getByRole("heading").click({ timeout: 2000 });
+});
