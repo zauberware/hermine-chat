@@ -40,7 +40,7 @@ export function Composer({
   return (
     <div className="shrink-0 border-t border-border p-3">
       <div className="flex items-end gap-2 rounded-panel border border-border-strong bg-card py-1.5 pr-1.5 pl-4 focus-within:border-foreground">
-        {/* 16px on phones, or iOS zooms into the page. */}
+        {/* 16px for fingers, or iOS zooms into the page. */}
         <textarea
           ref={field}
           rows={1}
@@ -53,14 +53,16 @@ export function Composer({
             if (
               event.key !== "Enter" ||
               event.shiftKey ||
-              event.nativeEvent.isComposing
+              event.nativeEvent.isComposing ||
+              // The same in Safari.
+              event.keyCode === 229
             ) {
               return;
             }
             event.preventDefault();
             if (!running) submit();
           }}
-          className="my-1.5 max-h-24 flex-1 pointer-coarse:my-2.5 resize-none text-base outline-none placeholder:text-muted-foreground md:text-sm md:leading-6"
+          className="my-1.5 max-h-24 flex-1 pointer-coarse:my-2.5 resize-none text-base outline-none placeholder:text-muted-foreground md:pointer-fine:text-sm md:pointer-fine:leading-6"
         />
         <IconButton
           icon={running ? Square : SendHorizontal}

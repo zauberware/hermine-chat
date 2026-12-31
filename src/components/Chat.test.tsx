@@ -182,10 +182,33 @@ it("keeps a question that a slow request for the conversation does not know", as
   expect(button("Antwort anhalten")).toBeTruthy();
 });
 
+it("does not call a question lost when only the answer to it was", async () => {
+  respond = () => {
+    saved = [message({}), question, unwritten];
+    return Promise.reject(new TypeError("Failed"));
+  };
+  show();
+  await askAndWait();
+  expect(screen.getAllByText("Wann ist offen?")).toHaveLength(1);
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(screen.queryByText(/nicht gesendet/)).toBeNull();
+  expect(field().value).toBe("");
+});
+
+it("keeps what is typed when an example is clicked", async () => {
+  show();
+  fireEvent.change(field(), { target: { value: "Entwurf" } });
+  fireEvent.click(button("Wann ist offen?"));
+  await act(async () => {});
+  expect(field().value).toBe("Entwurf");
+});
+
 it("sends with Enter, but not while composing, with Shift, without a text or during an answer", async () => {
   show();
   fireEvent.change(field(), { target: { value: "Hallo" } });
   fireEvent.keyDown(field(), { key: "Enter", isComposing: true });
+  // Safari, for the Enter that ends it.
+  fireEvent.keyDown(field(), { key: "Enter", keyCode: 229 });
   fireEvent.keyDown(field(), { key: "Enter", shiftKey: true });
   fireEvent.change(field(), { target: { value: " \n" } });
   fireEvent.keyDown(field(), { key: "Enter" });
@@ -307,11 +330,11 @@ it("asks for the answer when nothing arrives, for example without a WebSocket", 
   expect(fetchMock.mock.calls).toHaveLength(length);
 });
 
-it("opens links next to the page and shows no HTML and no script of an answer", () => {
+it("opens links next to the page and loads and runs nothing from an answer", () => {
   saved = [
     message({
       result:
-        "[Termin](https://rathaus.example) [Böse](javascript:alert(1)) <img src=x onerror=alert(1)>",
+        "[Termin](https://rathaus.example) [Böse](javascript:alert(1)) <img src=x onerror=alert(1)> ![Karte](https://other.example/karte.png) Fußnote[^1]\n\n[^1]: Text",
     }),
   ];
   const { container } = show();
@@ -320,6 +343,9 @@ it("opens links next to the page and shows no HTML and no script of an answer", 
   expect(link.rel).toContain("noopener");
   expect(container.innerHTML).not.toContain("javascript:");
   expect(container.querySelector("img")).toBeNull();
+  expect(screen.getByRole("link", { name: "Karte" })).toBeTruthy();
+  // It would lead to a place in the customer's page.
+  expect(container.querySelector("[href^='#']")).toBeNull();
 });
 
 it("takes the placeholder of the page, then the one of the agent", () => {

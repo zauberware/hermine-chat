@@ -72,9 +72,9 @@ export function useMessages(
       target,
       createFetchConfig(agentSlug, accountId),
     ).catch(() => undefined);
-    if (conversation) {
-      setMessages((shown) => adopt(conversation.messages, shown));
-    }
+    if (!conversation) return [];
+    setMessages((shown) => adopt(conversation.messages, shown));
+    return conversation.messages;
   }, [conversationId, target, agentSlug, accountId]);
 
   useEffect(
@@ -111,7 +111,16 @@ export function useMessages(
       conversationId,
       target,
       createFetchConfig(agentSlug, accountId),
-    ).catch(() => undefined);
+    )
+      .catch(() => undefined)
+      .then(async (sentId) => {
+        if (sentId) return sentId;
+        // Maybe only the answer to the request was lost, not the message.
+        const saved = (await reload()).filter(
+          ({ id }) => !messages.some((message) => message.id === id),
+        );
+        return saved.find(({ result }) => result === text)?.id;
+      });
     const sentId = await sending.current;
     setMessages((shown) =>
       sentId && !shown.some(({ id }) => id === sentId)

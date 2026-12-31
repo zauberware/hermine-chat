@@ -22,7 +22,6 @@ export function Chat({
   const { inputPlaceholderDe, inputPlaceholderEn } = conversation;
 
   const submit = async (text: string) => {
-    setDraft("");
     // The visitor may have gone on writing in the meantime.
     if (!(await send(text))) setDraft((next) => next || text);
   };
@@ -51,7 +50,10 @@ export function Chat({
         }
         running={running}
         stopping={stopping}
-        onSend={submit}
+        onSend={(text) => {
+          setDraft("");
+          submit(text);
+        }}
         onStop={stop}
       />
     </div>

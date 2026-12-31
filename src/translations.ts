@@ -1,5 +1,5 @@
 const de = {
-  aiNotice: "Die Antworten erstellt eine KI. Sie können Fehler enthalten.",
+  aiNotice: "Die Antworten erstellt eine KI, sie können Fehler enthalten.",
   answerFailed:
     "Die Antwort konnte nicht erstellt werden. Bitte stellen Sie Ihre Frage noch einmal.",
   answering: "Antwort wird erstellt …",

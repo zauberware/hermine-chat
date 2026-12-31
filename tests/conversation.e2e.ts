@@ -14,12 +14,15 @@ const QUESTION = "Wann hat das Rathaus geöffnet?";
 /** Stands in for hermine.ai with one conversation, which outlives the page. */
 async function startHermine(page: Page) {
   const messages: Record<string, unknown>[] = [...conversation.messages];
+  let asked = () => {};
+  const question = new Promise<void>((resolve) => (asked = resolve));
   let cable: WebSocketRoute;
   let identifier: string;
   let listens = () => {};
 
   /** `result` is the whole text so far. */
-  const write = (result: string, is_finished = false) => {
+  const write = async (result: string, is_finished = false) => {
+    await question;
     const answer = Object.assign(messages.at(-1)!, { result, is_finished });
     cable.send(JSON.stringify({ identifier, message: answer }));
   };
@@ -36,10 +39,11 @@ async function startHermine(page: Page) {
       { id: "q1", message_type: "user", result, is_finished: true },
       { id: "a1", message_type: "ai", result: "...", is_finished: false },
     );
+    asked();
     return route.fulfill({ status: 201, json: { id: "q1" }, headers: cors });
   });
-  await page.route(`${HERMINE}/chat/conversations/1/stop?locale=*`, (route) => {
-    finish("Das Rathaus hat\n\n---\n*Abgebrochen*");
+  await page.route(`${HERMINE}/chat/conversations/1/stop?locale=*`, async (route) => {
+    await finish("Das Rathaus hat\n\n---\n*Abgebrochen*");
     return route.fulfill({ json: { status: "ok" }, headers: cors });
   });
   await page.routeWebSocket(`${HERMINE.replace("http", "ws")}/cable`, (ws) => {
@@ -111,6 +115,7 @@ test("stops an answer and keeps what is written", async ({ page }) => {
   await launcher(page).click();
   await chat(page).getByRole("button", { name: QUESTION }).click();
   await hermine.write("Das Rathaus hat");
+  await expect(chat(page).getByText("Das Rathaus hat")).toBeVisible();
   await chat(page).getByRole("button", { name: "Antwort anhalten" }).click();
 
   await expect(chat(page).getByText("Abgebrochen")).toBeVisible();

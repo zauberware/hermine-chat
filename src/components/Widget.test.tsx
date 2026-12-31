@@ -157,10 +157,14 @@ it("keeps what the visitor has written while the chat is closed", async () => {
 
 it("keeps what is typed in the chat from the shortcuts of the page", async () => {
   const shortcut = vi.fn();
-  document.body.addEventListener("keydown", shortcut);
+  const events = ["keydown", "keypress", "keyup"];
+  events.forEach((it) => document.body.addEventListener(it, shortcut));
   await openLoaded();
-  fireEvent.keyDown(await screen.findByRole("textbox"), { key: "s" });
-  document.body.removeEventListener("keydown", shortcut);
+  const field = await screen.findByRole("textbox");
+  fireEvent.keyDown(field, { key: "s" });
+  fireEvent.keyPress(field, { key: "s", charCode: 115 });
+  fireEvent.keyUp(field, { key: "s" });
+  events.forEach((it) => document.body.removeEventListener(it, shortcut));
   expect(shortcut).not.toHaveBeenCalled();
 });
 

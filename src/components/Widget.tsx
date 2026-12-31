@@ -40,6 +40,8 @@ const wantsTeaser = (settings: WidgetSettings) => {
   }
 };
 
+const stopPropagation = (event: KeyboardEvent) => event.stopPropagation();
+
 /** What the widget puts at the edge of the page. The page stays usable between the parts. */
 export function Widget({ settings }: { settings: WidgetSettings }) {
   /** Not set until the first opening. */
@@ -101,6 +103,8 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
   return (
     <div
       onKeyDown={onKeyDown}
+      onKeyPress={stopPropagation}
+      onKeyUp={stopPropagation}
       className={`pointer-events-none fixed inset-0 m-[10px] flex items-end gap-3 *:pointer-events-auto xs:mr-(--hermine-spacing-right,24px) ${LOCATIONS[settings.location]}`}
       style={
         {

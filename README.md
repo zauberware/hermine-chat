@@ -63,7 +63,7 @@ The example above always fetches the most recent version (`current`). Be aware t
 
 ### Content Security Policy
 
-If your page has a Content Security Policy, allow `https://app.hermine.ai` and `wss://app.hermine.ai` in `connect-src`, and `https://app.hermine.ai` in `img-src`. Without `wss://app.hermine.ai` the answers still come, but late and in one piece.
+If your page has a Content Security Policy, allow `https://app.hermine.ai` and `wss://app.hermine.ai` in `connect-src`, and `https://app.hermine.ai` in `img-src`. Without `wss://app.hermine.ai` the answers still come, but in large pieces every 10 seconds.
 
 ### Error reporting
 

@@ -5,9 +5,20 @@ import type { IMessage } from "../api";
 import { language, t } from "../translations";
 
 const COMPONENTS: Components = {
-  // Not in place of the customer's page.
-  a: ({ node, ...props }) => (
-    <a {...props} target="_blank" rel="noopener noreferrer" />
+  // Not in place of the customer's page. The mark of a footnote leads nowhere.
+  a: ({ href, children }) =>
+    href?.startsWith("#") ? (
+      children
+    ) : (
+      <a href={href} target="_blank" rel="noopener noreferrer">
+        {children}
+      </a>
+    ),
+  // Only on request: any host could be in there, and would get to know the visitor.
+  img: ({ src, alt }) => (
+    <a href={src as string} target="_blank" rel="noopener noreferrer">
+      {alt || src}
+    </a>
   ),
 };
 
