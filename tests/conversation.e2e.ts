@@ -239,13 +239,14 @@ test("dictates a question into the field, on a phone", async ({
   await page.setViewportSize({ width: 375, height: 700 });
   const hermine = await startHermine(page, { dictation: true });
   let recording: Buffer | null = null;
+  let status: object = { status: "processing" };
   await page.route(`${HERMINE}/conversations/1/generate_stt`, (route) => {
     if (route.request().method() === "OPTIONS") return route.fallback();
     recording = route.request().postDataBuffer();
     return route.fulfill({ json: { job_id: "stt_1" }, headers: cors });
   });
   await page.route(`${HERMINE}/conversations/1/stt_status?job_id=stt_1`, (route) =>
-    route.fulfill({ json: { status: "completed", text: QUESTION }, headers: cors }),
+    route.fulfill({ json: status, headers: cors }),
   );
   await page.addInitScript(toneAsMicrophone);
   await openCustomerPage(page, { policy: customerPolicy });
@@ -260,6 +261,12 @@ test("dictates a question into the field, on a phone", async ({
   await expect(field).toBeVisible();
   await chat(page).getByRole("button", { name: "Diktieren" }).click();
   await expect(field).toBeHidden();
+  await chat(page).getByRole("button", { name: "Aufnahme beenden" }).click();
+  // Nobody has to wait for the text.
+  await chat(page).getByRole("button", { name: "Aufnahme verwerfen" }).click();
+  await expect(chat(page).getByText(/in Text umgewandelt/)).toBeHidden();
+  status = { status: "completed", text: QUESTION };
+  await chat(page).getByRole("button", { name: "Diktieren" }).click();
   await page.waitForTimeout(500);
   await chat(page).getByRole("button", { name: "Aufnahme beenden" }).click();
   await expect(field).toHaveValue(QUESTION);

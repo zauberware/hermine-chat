@@ -69,26 +69,27 @@ export function Composer({
       className="shrink-0 border-t border-border p-3 outline-none"
     >
       <div className="flex items-end gap-2 rounded-panel border border-input bg-card py-1.5 pr-1.5 pl-4 focus-within:border-foreground">
+        {/* Also while the server works on it: nothing can be sent until then. */}
+        {(stream || transcribing) && (
+          <IconButton
+            icon={X}
+            label={t("dictateDiscard")}
+            onClick={() => {
+              flushSync(() => dictation?.cancel());
+              focusField();
+            }}
+            look="rounded-pill text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="-ml-2.5"
+          />
+        )}
         {stream && (
-          <>
-            <IconButton
-              icon={X}
-              label={t("dictateDiscard")}
-              onClick={() => {
-                flushSync(() => dictation?.cancel());
-                focusField();
-              }}
-              look="rounded-pill text-muted-foreground hover:bg-accent hover:text-foreground"
-              className="-ml-2.5"
-            />
-            <span
-              lang={language()}
-              className="flex min-h-9 flex-1 items-center gap-3 text-sm text-muted-foreground pointer-coarse:min-h-11"
-            >
-              <RecordingWave stream={stream} />
-              {t("listening")}
-            </span>
-          </>
+          <span
+            lang={language()}
+            className="flex min-h-9 flex-1 items-center gap-3 text-sm text-muted-foreground pointer-coarse:min-h-11"
+          >
+            <RecordingWave stream={stream} />
+            {t("listening")}
+          </span>
         )}
         {/* 16px for fingers, or iOS zooms into the page. */}
         <textarea
