@@ -45,28 +45,41 @@ const CONVERSATION_KEY = "hermine_conversation_ids";
 const TOKEN_KEY = "hermine_conversation_tokens";
 
 const memory = new Map<string, string>();
-/** Without cookies, browsers refuse the storage. Then the chat lasts as long as the page. */
-const storage = (): Pick<Storage, "getItem" | "setItem" | "removeItem"> => {
-  try {
-    if (window.localStorage) return window.localStorage;
-  } catch (e) {
-    // Refused, as above.
-  }
-  return {
-    getItem: (key) => memory.get(key) ?? null,
-    setItem: (key, value) => memory.set(key, value),
-    removeItem: (key) => memory.delete(key),
-  };
+/** Browsers can refuse the storage or a write. Then the chat lasts as long as the page. */
+const storage = {
+  getItem: (key: string) => {
+    try {
+      return memory.get(key) ?? localStorage.getItem(key);
+    } catch (e) {
+      return null;
+    }
+  },
+  setItem: (key: string, value: string) => {
+    try {
+      localStorage.setItem(key, value);
+      memory.delete(key);
+    } catch (e) {
+      memory.set(key, value);
+    }
+  },
+  removeItem: (key: string) => {
+    memory.delete(key);
+    try {
+      localStorage.removeItem(key);
+    } catch (e) {
+      // Nothing was stored.
+    }
+  },
 };
 
 export const resetLocalConversation = () => {
-  storage().removeItem(CONVERSATION_KEY);
-  storage().removeItem(TOKEN_KEY);
+  storage.removeItem(CONVERSATION_KEY);
+  storage.removeItem(TOKEN_KEY);
 };
 
 const readConversationIds = (): string[] => {
   try {
-    const ids = JSON.parse(storage().getItem(CONVERSATION_KEY) || "[]");
+    const ids = JSON.parse(storage.getItem(CONVERSATION_KEY) || "[]");
     return Array.isArray(ids) ? ids : [];
   } catch (e) {
     return [];
@@ -75,7 +88,7 @@ const readConversationIds = (): string[] => {
 
 const readTokenMap = (): Record<string, string> => {
   try {
-    return JSON.parse(storage().getItem(TOKEN_KEY) || "{}");
+    return JSON.parse(storage.getItem(TOKEN_KEY) || "{}");
   } catch (e) {
     return {};
   }
@@ -85,7 +98,7 @@ export const storeOwnershipToken = (conversationId: string, token?: string) => {
   if (!conversationId || !token) return;
   const tokens = readTokenMap();
   tokens[conversationId] = token;
-  storage().setItem(TOKEN_KEY, JSON.stringify(tokens));
+  storage.setItem(TOKEN_KEY, JSON.stringify(tokens));
 };
 
 export const getOwnershipToken = (conversationId?: string): string | undefined =>
@@ -95,10 +108,10 @@ export const getOwnershipToken = (conversationId?: string): string | undefined =
 // visitor permanently deleted it on the server.
 export const removeLocalConversation = (conversationId: string) => {
   const ids = readConversationIds().filter((id) => id !== conversationId);
-  storage().setItem(CONVERSATION_KEY, JSON.stringify(ids));
+  storage.setItem(CONVERSATION_KEY, JSON.stringify(ids));
   const tokens = readTokenMap();
   delete tokens[conversationId];
-  storage().setItem(TOKEN_KEY, JSON.stringify(tokens));
+  storage.setItem(TOKEN_KEY, JSON.stringify(tokens));
 };
 
 export const createConversation: (
@@ -129,7 +142,7 @@ export const createConversation: (
 
   const jsonText = await readJson(response);
   storeOwnershipToken(jsonText.conversation_id, jsonText.ownership_token);
-  storage().setItem(
+  storage.setItem(
     CONVERSATION_KEY,
     JSON.stringify([jsonText.conversation_id, ...readConversationIds()])
   );

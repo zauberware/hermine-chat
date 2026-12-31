@@ -1,5 +1,12 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 import { adoptSettings, type ISettings } from "../settings";
 import { Widget } from "./Widget";
 
@@ -63,9 +70,12 @@ it("keeps the speech bubble if there is no conversation", async () => {
   expect(container.querySelector("svg")).not.toBeNull();
 });
 
-it("shows the picture where the browser refuses the storage", async () => {
-  vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
-    throw new DOMException("Denied", "SecurityError");
+it.each([
+  ["refuses the storage", () => vi.spyOn(window, "localStorage", "get")],
+  ["has no room left in it", () => vi.spyOn(Storage.prototype, "setItem")],
+])("shows the picture where the browser %s", async (_, spy) => {
+  (spy() as MockInstance).mockImplementation(() => {
+    throw new DOMException("Denied");
   });
   const { container } = show({ floatingButtonIcon: "image" });
   await vi.waitFor(() =>
