@@ -144,7 +144,11 @@ export function useCall(
         peer.close();
       });
 
-      stream.getTracks().forEach((track) => peer.addTrack(track, stream));
+      stream.getTracks().forEach((track) => {
+        peer.addTrack(track, stream);
+        // Unplugged, or not allowed any more. Not after a stop of our own.
+        track.onended = () => finish("microphoneFailed");
+      });
       peer.ontrack = ({ track }) => {
         audio.srcObject = new MediaStream([track]);
         reported(audio.play()).catch(() => finish("callFailed"));

@@ -85,7 +85,11 @@ class Loudspeaker {
   }
 }
 
-let track: { stop: ReturnType<typeof vi.fn>; enabled: boolean };
+let track: {
+  stop: ReturnType<typeof vi.fn>;
+  enabled: boolean;
+  onended?: () => void;
+};
 let getUserMedia: ReturnType<typeof vi.fn>;
 
 const button = (name: string) => screen.getByRole("button", { name });
@@ -297,6 +301,27 @@ it("does not end a call that is on when the time to connect is over", async () =
   await seconds(46);
   expect(button("Auflegen")).toBeTruthy();
   expect(track.stop).not.toHaveBeenCalled();
+});
+
+it("ends the call when the microphone is gone", async () => {
+  await dial();
+  await Peer.last.becomes("connected");
+  await act(async () => track.onended!());
+  expect(screen.getByText(/kein Mikrofon gefunden/)).toBeTruthy();
+  expect(Peer.last.close).toHaveBeenCalled();
+});
+
+it("does not call before the answer that is being written is complete", async () => {
+  const question = message({ id: "q1", message_type: "user", result: "Hallo?" });
+  messages = [question, message({ id: "a1", result: "Ei", is_finished: false })];
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await dial();
+  expect(getUserMedia).not.toHaveBeenCalled();
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  messages = [question, message({ id: "a1", result: "Ein Moment." })];
+  await seconds(11);
+  await click("Anruf starten");
+  expect(getUserMedia).toHaveBeenCalled();
 });
 
 it("gives up when nobody answers", async () => {

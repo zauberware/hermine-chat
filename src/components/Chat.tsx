@@ -84,6 +84,7 @@ export function Chat({
         server={server}
         name={title}
         image={conversation.imageUrl}
+        answering={running}
         onOver={() => {
           reload();
           setTimeout(reload, LAST_WORDS_MS);

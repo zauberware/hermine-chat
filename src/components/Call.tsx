@@ -15,12 +15,15 @@ export function Call({
   server,
   name,
   image,
+  answering,
   onOver,
   onClose,
 }: {
   server: Server;
   name: string;
   image?: string | null;
+  /** The assistant still writes. In the chat, its answer would end up before the call. */
+  answering: boolean;
   /** There was a call, and it is over. */
   onOver: () => void;
   /** Ends the call too. */
@@ -32,7 +35,7 @@ export function Call({
   const hint = useId();
   const active = state !== undefined;
   const connected = active && TURNS.includes(state);
-  const listens = state === "listening" && !muted;
+  const notice = state ?? (answering ? "answering" : result);
   const refused = result === "callRefused";
 
   // The button that was clicked is gone.
@@ -64,22 +67,23 @@ export function Call({
       <p id={title} className="font-display text-lg font-medium">
         {t("call")}
       </p>
+      {/* Two lines during a call, or the buttons would jump. */}
+      {connected && (
+        <p className="h-5">{!(muted && state === "listening") && t(state)}</p>
+      )}
       <div
         role="status"
-        className={connected && !muted ? "sr-only" : "empty:-mt-4"}
+        className={
+          !connected ? "empty:-mt-4" : muted ? "h-5" : "sr-only"
+        }
       >
-        {connected
-          ? t(muted ? "callMuted" : "callConnected")
-          : (active || result) && t(state ?? result!)}
+        {connected ? t(muted ? "callMuted" : "callConnected") : notice && t(notice)}
       </div>
-      {connected && (
-        <>
-          {/* Empty lines keep their room, or the buttons would jump. */}
-          <p className="min-h-5">{(listens || state !== "listening") && t(state)}</p>
-          <div className="h-4">
-            {listens && microphone && <RecordingWave stream={microphone} />}
-          </div>
-        </>
+      {connected && microphone && !muted && (
+        // Below another text, it would look like the voice of the assistant.
+        <div className={`flex h-5 items-center ${state === "listening" ? "" : "invisible"}`}>
+          <RecordingWave stream={microphone} />
+        </div>
       )}
       {!active && !result && (
         <p id={hint} className="text-sm text-muted-foreground">
@@ -107,7 +111,8 @@ export function Call({
             <Button
               look={refused ? "outline" : "primary"}
               aria-describedby={hint}
-              onClick={start}
+              aria-disabled={answering}
+              onClick={answering ? undefined : start}
             >
               <Phone />
               {t("callStart")}
