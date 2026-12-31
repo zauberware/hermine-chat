@@ -23,4 +23,12 @@ export const storage = {
       memory.set(key, value);
     }
   },
+  removeItem: (key: string) => {
+    memory.delete(key);
+    try {
+      localStorage.removeItem(key);
+    } catch (e) {
+      // Then there is nothing in it either.
+    }
+  },
 };

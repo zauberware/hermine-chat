@@ -34,8 +34,9 @@ const AGENT = {
   privacyDisclaimer:
     "Es antwortet eine **KI**. [Mehr dazu](/datenschutz)",
 };
-/** The same key as in version 1, so that a consent from there still holds. */
-const CONSENT = "hermine_chat_privacy_accepted";
+const CONSENT = "hermine_chat_consent:account/agent";
+const given = (at = Date.now(), notice = AGENT.privacyDisclaimer) =>
+  JSON.stringify({ at, notice });
 const CONVERSATION = "hermine_chat_conversation:account/agent";
 const storedId = () => JSON.parse(localStorage.getItem(CONVERSATION)!).id;
 const HOUR = 60 * 60 * 1000;
@@ -84,7 +85,7 @@ beforeEach(() => {
   disconnect.mockClear();
   localStorage.clear();
   sessionStorage.clear();
-  localStorage.setItem(CONSENT, String(Date.now()));
+  localStorage.setItem(CONSENT, given());
   vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
   fetchMock = vi.fn(answer("1"));
   vi.stubGlobal("fetch", fetchMock);
@@ -260,17 +261,48 @@ it("asks for the consent before the first question, once", async () => {
 });
 
 it.each([
-  ["given for good", undefined, String(Date.now() - 9999 * HOUR), true],
-  ["given in the early version 1, for good", undefined, "true", true],
-  ["given in the early version 1, with a limit", 24, "true", false],
-  ["within its time", 24, String(Date.now() - 23 * HOUR), true],
-  ["after its time", 24, String(Date.now() - 25 * HOUR), false],
+  ["given for good", undefined, given(Date.now() - 9999 * HOUR), true],
+  ["within its time", 24, given(Date.now() - 23 * HOUR), true],
+  ["after its time", 24, given(Date.now() - 25 * HOUR), false],
+  ["to a notice that has changed since", undefined, given(Date.now(), "Alt"), false],
   ["unreadable", undefined, "yes", false],
-])("respects a consent as version 1 did: %s", async (_, ttl, stored, holds) => {
+])("respects a consent: %s", async (_, ttl, stored, holds) => {
   localStorage.setItem(CONSENT, stored);
   await openLoaded({ privacyDisclaimerTtlHours: ttl });
   await screen.findByRole("log");
   expect(screen.queryByRole("textbox") !== null).toBe(holds);
+});
+
+it("asks again for another agent, and after version 1", async () => {
+  await openLoaded();
+  expect(await screen.findByRole("textbox")).toBeTruthy();
+  cleanup();
+
+  localStorage.setItem("hermine_chat_privacy_accepted", String(Date.now()));
+  await openLoaded({ agentSlug: "other" });
+  await screen.findByRole("button", { name: "Akzeptieren und loslegen" });
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+it("asks again after the consent was withdrawn, here or in another tab", async () => {
+  await openMenu();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Wann haben Sie" } });
+  click("Zustimmung widerrufen");
+  expect(screen.getByText(/^Ihre Zustimmung ist widerrufen. Der bisherige Chat/)).toBeTruthy();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(document.activeElement).toBe(chat());
+  expect(disconnect).toHaveBeenCalledOnce();
+  expect(localStorage.getItem(CONSENT)).toBeNull();
+  // It can still be deleted.
+  expect(screen.getByRole("button", { name: "Datenschutz" })).toBeTruthy();
+
+  click("Akzeptieren und loslegen");
+  expect(screen.getByDisplayValue("Wann haben Sie")).toBeTruthy();
+  expect(screen.queryByText(/widerrufen/)).toBeNull();
+  localStorage.removeItem(CONSENT);
+  fireEvent(window, new StorageEvent("storage", { key: CONSENT, newValue: null }));
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.getByRole("button", { name: "Akzeptieren und loslegen" })).toBeTruthy();
 });
 
 it("asks at every opening with 0 hours and keeps what the visitor has written", async () => {
@@ -599,17 +631,18 @@ it("shows the privacy notice again on request", async () => {
 });
 
 it("offers the notice only where it is not on the screen, the actions unless the page hides them", async () => {
+  const notice = ["Datenschutzhinweis anzeigen", "Zustimmung widerrufen"];
   const actions = [
     "Chat-Kennung kopieren",
     "Meine Daten herunterladen",
     "Chat endgültig löschen",
   ];
   await openMenu();
-  expect(menuTexts()).toEqual(["Datenschutzhinweis anzeigen", ...actions]);
+  expect(menuTexts()).toEqual([...notice, ...actions]);
 
   cleanup();
   await openMenu({ privacyActionsEnabled: false });
-  expect(menuTexts()).toEqual(["Datenschutzhinweis anzeigen"]);
+  expect(menuTexts()).toEqual(notice);
 
   // Whoever does not agree again can still delete the chat.
   cleanup();

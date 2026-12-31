@@ -10,6 +10,8 @@ vi.mock("../utils/channels/conversation_channel", () => ({
 }));
 
 const HERMINE = "https://hermine.example";
+const NOTICE = "Es antwortet eine KI.";
+const CONSENT = "hermine_chat_consent:account/agent";
 const CALL = "/conversations/1/voice_session";
 const ICE_SERVERS = [{ urls: "turn:turn.hermine.example" }];
 const message = (fields: Partial<IMessage>) => ({
@@ -37,7 +39,7 @@ const fetchMock = vi.fn(async (url: string, _init: RequestInit) => {
     return Response.json({
       prompts: ["Wie geht das?"],
       agentName: "Bürgerservice",
-      privacyDisclaimer: "Es antwortet eine KI.",
+      privacyDisclaimer: NOTICE,
     });
   }
   if (path === "/chat/conversations/1") return Response.json({ messages, voice });
@@ -124,7 +126,7 @@ const seconds = (count: number) =>
 
 beforeEach(() => {
   localStorage.clear();
-  localStorage.setItem("hermine_chat_privacy_accepted", String(Date.now()));
+  localStorage.setItem(CONSENT, JSON.stringify({ at: Date.now(), notice: NOTICE }));
   voice = { call: true, dictation: false, readAloud: false };
   messages = [message({ id: "welcome", result: "Willkommen." })];
   answers = {
@@ -161,7 +163,7 @@ it("offers no call if the agent does not allow it, before the consent, or where 
   cleanup();
 
   voice.call = true;
-  localStorage.removeItem("hermine_chat_privacy_accepted");
+  localStorage.removeItem(CONSENT);
   await open();
   noButton();
   await click("Akzeptieren und loslegen");

@@ -76,6 +76,56 @@ test("creates no chat and opens no connection before the consent, also with a te
 });
 
 for (const width of [1280, 375]) {
+  test(`asks for each agent, after a withdrawal and for a new notice, ${width}px`, async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await openCustomerPage(page, { settings: { agentSlug: "first" } });
+    const accept = chat(page).getByRole("button", { name: "Akzeptieren" });
+    const field = chat(page).getByRole("textbox");
+    const open = async (agentSlug: string) => {
+      await openCustomerPage(page, { settings: { agentSlug } });
+      await launcher(page).click();
+    };
+    await openAndAccept(page);
+    await open("second");
+    await expect(accept).toBeVisible();
+    await expect(field).toBeHidden();
+    await open("first");
+    await expect(field).toBeVisible();
+
+    const otherTab = await context.newPage();
+    await openCustomerPage(otherTab, { settings: { agentSlug: "first" } });
+    await launcher(otherTab).click();
+    await expect(chat(otherTab).getByRole("textbox")).toBeVisible();
+
+    await chat(page).getByRole("button", { name: "Datenschutz" }).click();
+    await chat(page).getByRole("button", { name: "Zustimmung widerrufen" }).click();
+    await expect(chat(page)).toContainText("Ihre Zustimmung ist widerrufen.");
+    for (const tab of [page, otherTab]) {
+      await expect(chat(tab).getByRole("button", { name: "Akzeptieren" })).toBeVisible();
+      await expect(chat(tab).getByRole("textbox")).toBeHidden();
+    }
+
+    await accept.click();
+    await expect(field).toBeFocused();
+    await open("first");
+    await expect(field).toBeVisible();
+    await openCustomerPage(page, { settings: { agentSlug: "first" } });
+    await page.route(`${HERMINE}/chat/agent`, (route) =>
+      route.fulfill({
+        json: { ...agent, privacyDisclaimer: "Neuer Hinweis." },
+        headers: cors,
+      }),
+    );
+    await launcher(page).click();
+    await expect(chat(page)).toContainText("Neuer Hinweis.");
+    await expect(field).toBeHidden();
+  });
+}
+
+for (const width of [1280, 375]) {
   test(`exports the chat, then deletes it and starts a new one, ${width}px`, async ({
     page,
   }) => {
