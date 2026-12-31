@@ -598,6 +598,40 @@ it("lists the links of a finished answer as sources, each address once", async (
   expect(sources()).toBeNull();
 });
 
+it("names sources so that they are told apart and show where they lead", async () => {
+  const site = "https://www.rathaus.example";
+  const blobs = "https://hermine.example/rails/active_storage/blobs/redirect";
+  const sources = [
+    // The same name: with the domain, or all of the address if they share that too.
+    [`[hier](${site}/pass)`, "hier (rathaus.example/pass)"],
+    [`[Hier](${site}/umzug)`, "Hier (rathaus.example/umzug)"],
+    ["[hier](https://termine.example/buchen)", "hier (termine.example)"],
+    ["[hier](https://bank.example%2Fa@other.example/b)", "hier (other.example)"],
+    // Files have no domain of their own.
+    [`[hier](${blobs}/a/Plan.pdf#page=2)`, "hier (Plan.pdf)"],
+    [`[Satzung.pdf](${blobs}/b/Satzung.pdf)`, "Satzung.pdf"],
+    [`[Satzung.pdf](${blobs}/c/Satzung.pdf)`, "Satzung.pdf (2)"],
+    // A domain as the text says nothing about where the link leads.
+    ["[**Bank.example**/login](https://second.example)", "second.example"],
+    ["[bank.example/a.pdf](https://third.example)", "third.example"],
+    ["[Zu bank.example](https://fourth.example/a)", "Zu bank.example (fourth.example)"],
+    ["[Stadt (rathaus.example)](https://rathaus.example/a)", "Stadt (rathaus.example)"],
+    // Neither domain nor twin.
+    ["[Preise.csv](https://rathaus.example/download/7)", "Preise.csv"],
+    ["[Amt für Soziales](https://rathaus.example/soziales)", "Amt für Soziales"],
+  ];
+  const result = sources.map(([link]) => link).join(" ");
+  server.saved = [question, message({ id: "a1", result })];
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: /^Alle anzeigen/ }));
+  const list = screen.getByRole("list", { name: "Quellen" });
+  const names = within(list)
+    .getAllByRole("link")
+    .map((link) => link.textContent!.trim());
+  expect(names).toEqual(sources.map(([, name]) => name));
+  expect(within(list).getByTitle(`${site}/pass`).textContent).toBe(names[0]);
+});
+
 it("tells the pages of a site apart that has them behind the #", async () => {
   const page = "https://portal.example/#/service";
   server.saved = [question, message({ id: "a1", result: `[1](${page}/pass) [2](${page}/umzug)` })];
