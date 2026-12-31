@@ -5,7 +5,7 @@ import type { ISettings } from "../src/settings";
 export const PAGE = "https://www.customer.example/";
 export const WIDGET =
   "https://cdn.zauberware.com/hermine-chat/current/esm/index.js";
-const HERMINE = "https://app.hermine.ai";
+export const HERMINE = "https://app.hermine.ai";
 export const IMAGE = `${HERMINE}/agent.svg`;
 
 /** The policy of a customer's page, read on 2026-12-31, without the hosts of other services. */

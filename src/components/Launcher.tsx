@@ -1,12 +1,15 @@
 import { Bot, ChevronDown, MessageCircle } from "lucide-react";
-import { useId, type ComponentType, type Ref } from "react";
+import { useId, type Ref } from "react";
 import type { WidgetSettings } from "../settings";
 import { AgentImage } from "./AgentImage";
 import { HermineLogo } from "./HermineLogo";
 
-const ICONS: Record<string, ComponentType<{ className?: string }>> = {
-  robot: Bot,
+const ICONS = {
+  chat: MessageCircle,
   logo: HermineLogo,
+  robot: Bot,
+  // Until the picture is there.
+  image: MessageCircle,
 };
 
 const SHADOWS = {
@@ -41,7 +44,7 @@ export function Launcher({
     floatingButtonIcon: icon,
     floatingButtonTooltipShowOnMobile: tooltipOnTouch,
   } = settings;
-  const Icon = open ? ChevronDown : (ICONS[icon ?? "chat"] ?? MessageCircle);
+  const Icon = open ? ChevronDown : ICONS[icon];
 
   return (
     <div className={`relative shrink-0 ${className}`}>
@@ -52,7 +55,7 @@ export function Launcher({
         aria-expanded={open}
         aria-label={settings.chatTitle ?? "Chat"}
         aria-describedby={tooltip && tooltipId}
-        className={`peer grid size-14 cursor-pointer place-items-center overflow-hidden rounded-pill border border-transparent bg-primary text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${SHADOWS[settings.shadow]}`}
+        className={`peer grid size-14 cursor-pointer place-items-center overflow-hidden rounded-pill border border-transparent bg-primary text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-background focus-visible:outline-offset-2 ${SHADOWS[settings.shadow]}`}
         style={{
           width: settings.floatingButtonWidth,
           height: settings.floatingButtonHeight,

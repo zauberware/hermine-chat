@@ -7,13 +7,14 @@ import {
 } from "react";
 import type { WidgetSettings } from "../settings";
 import { useConversation } from "../useConversation";
+import { usePageOpeners } from "../usePageOpeners";
 import { ChatWindow } from "./ChatWindow";
 import { Launcher } from "./Launcher";
 import { Teaser } from "./Teaser";
 
 // On phones always in the corner with 10px, the spacing of the page applies from xs on.
 // The centre is the middle of what the margins leave, so the spacing counts twice.
-const LOCATIONS: Record<string, string> = {
+const LOCATIONS = {
   top: "flex-col-reverse justify-end xs:mt-(--hermine-spacing-top,24px)",
   center:
     "flex-col justify-end xs:mt-[calc(2*var(--hermine-spacing-top,0px))] xs:mb-0 xs:flex-row xs:items-center",
@@ -24,7 +25,6 @@ const LOCATIONS: Record<string, string> = {
 const inPx = (spacing?: string | number) =>
   typeof spacing === "number" ? `${spacing}px` : spacing;
 
-const LINK_PARAMETER = "hermine_chat_open=";
 // The same key as in version 1.
 const TEASER_DISMISSED = "hermine_teaser_dismissed";
 
@@ -69,35 +69,7 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
   };
   const close = () => setView("closed");
   const toggle = isOpen ? close : open;
-
-  // After every render on purpose, as in version 1: a single page app changes the
-  // address without loading the page. The first run removes the parameter.
-  useEffect(() => {
-    const { search, href } = window.location;
-    const parameters = search.slice(1).split("&");
-    const others = parameters.filter((it) => !it.startsWith(LINK_PARAMETER));
-    if (others.length === parameters.length) return;
-    // Not with URLSearchParams, which writes the other parameters in its own way.
-    const rest = others.length > 0 ? `?${others.join("&")}` : "";
-    window.history.replaceState(
-      window.history.state,
-      "",
-      href.replace(search, () => rest),
-    );
-    open();
-  });
-
-  // On the document, because the page can add its elements later.
-  useEffect(() => {
-    const onPageClick = ({ target }: MouseEvent) => {
-      // The page may have replaced its content, and the widget with it.
-      if (!launcher.current?.isConnected || !(target instanceof Element)) return;
-      if (target.closest(".hermine-chat-opener")) open();
-      else if (target.closest(".hermine-chat-toggler")) toggle();
-    };
-    document.addEventListener("click", onPageClick, true);
-    return () => document.removeEventListener("click", onPageClick, true);
-  });
+  usePageOpeners(open, toggle);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -117,7 +89,7 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
   return (
     <div
       onKeyDown={onKeyDown}
-      className={`pointer-events-none fixed inset-0 m-[10px] flex items-end gap-3 *:pointer-events-auto xs:mr-(--hermine-spacing-right,24px) ${LOCATIONS[settings.location] ?? LOCATIONS.bottom}`}
+      className={`pointer-events-none fixed inset-0 m-[10px] flex items-end gap-3 *:pointer-events-auto xs:mr-(--hermine-spacing-right,24px) ${LOCATIONS[settings.location]}`}
       style={
         {
           "--hermine-spacing-top": inPx(settings.spacingTop),

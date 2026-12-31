@@ -16,7 +16,7 @@ export const IconButton = ({
     aria-label={label}
     title={label}
     onClick={onClick}
-    className={`grid size-9 shrink-0 cursor-pointer place-items-center rounded-md transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-foreground pointer-coarse:size-11 ${className}`}
+    className={`grid size-9 shrink-0 cursor-pointer place-items-center rounded-md transition-colors hover:bg-accent pointer-coarse:size-11 ${className}`}
   >
     <Icon className="size-4" />
   </button>

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   customerPolicy,
   fontFaces,
+  HERMINE,
   hostileCss,
   IMAGE,
   openCustomerPage,
@@ -161,8 +162,8 @@ for (const [name, policy] of [
       PAGE,
       `${PAGE}page.css`,
       WIDGET,
-      "https://app.hermine.ai/c/account/agent/new",
-      "https://app.hermine.ai/chat/conversations/1",
+      `${HERMINE}/c/account/agent/new`,
+      `${HERMINE}/chat/conversations/1`,
       IMAGE,
     ]);
   });

@@ -1,9 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  loadOrCreateConversation,
-  resetLocalConversation,
-  type IConversation,
-} from "./api";
+import { loadOrCreateConversation, type IConversation } from "./api";
 import type { WidgetSettings } from "./settings";
 
 /** Loads the visitor's conversation, or starts one, the first time it is `needed`. */
@@ -21,12 +17,8 @@ export function useConversation(settings: WidgetSettings, needed: boolean) {
   useEffect(() => {
     if (!request) return;
     let outdated = false;
-    const load = async () => {
-      if (request.fresh) resetLocalConversation();
-      return loadOrCreateConversation(accountId, agentSlug, target);
-    };
-    load()
-      // The api has reported why there is none.
+    loadOrCreateConversation(accountId, agentSlug, target, request.fresh)
+      // The api has written to the console why there is none.
       .catch(() => undefined)
       .then((loaded) => {
         if (outdated) return;

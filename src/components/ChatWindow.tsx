@@ -62,7 +62,7 @@ export function ChatWindow({
             <button
               type="button"
               onClick={chat.tryAgain}
-              className="min-h-9 cursor-pointer rounded-md border border-border-strong px-4 font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-foreground pointer-coarse:min-h-11"
+              className="min-h-9 cursor-pointer rounded-md border border-border-strong px-4 font-medium text-foreground transition-colors hover:bg-accent pointer-coarse:min-h-11"
             >
               {t("tryAgain")}
             </button>

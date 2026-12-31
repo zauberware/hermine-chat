@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { Widget } from "./components/Widget";
 // With .js, or TypeScript projects with "nodenext" do not find our types.
 import { adoptSettings, type ISettings, type WidgetSettings } from "./settings.js";
@@ -11,6 +11,7 @@ import { startErrorReporting } from "./utils/errorReporting";
 export type { ISettings };
 
 const ID = "hermine-chat-container";
+let reactRoot: Root | undefined;
 
 /** Dark on request, with `auto` as long as the system of the visitor is dark. */
 function followTheme(root: HTMLElement, theme: WidgetSettings["theme"]) {
@@ -22,15 +23,18 @@ function followTheme(root: HTMLElement, theme: WidgetSettings["theme"]) {
     root.style.colorScheme = dark ? "dark" : "light";
   };
   apply();
-  system.addEventListener("change", apply);
+  if (theme === "auto") system.addEventListener("change", apply);
 }
 
 function mount(given: ISettings) {
   // An element of the page may have the same id, it has no shadow root.
-  if (document.getElementById(ID)?.shadowRoot) {
+  const sameId = Array.from(document.querySelectorAll(`#${ID}`));
+  if (sameId.some(({ shadowRoot }) => shadowRoot)) {
     console.warn("HermineChat: already on this page, the second call is ignored.");
     return;
   }
+  // The page has replaced its content since, for example with Turbo.
+  reactRoot?.unmount();
 
   const { settings, actionColours, unused } = adoptSettings(given);
   if (unused.length > 0) {
@@ -56,7 +60,8 @@ function mount(given: ISettings) {
     root.style.setProperty(name, value);
   }
   followTheme(root, settings.theme);
-  createRoot(root).render(
+  reactRoot = createRoot(root);
+  reactRoot.render(
     <StrictMode>
       <Widget settings={settings} />
     </StrictMode>,

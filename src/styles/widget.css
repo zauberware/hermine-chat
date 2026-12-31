@@ -70,6 +70,13 @@
   --color-placeholder: var(--hermine-placeholder);
 }
 
+@layer base {
+  /* One ring for everything, also where a customer has a light action colour. */
+  :focus-visible {
+    outline: 2px solid var(--hermine-foreground);
+  }
+}
+
 /* A wrapper instead of :host, because rules of the page win over :host.
    Fixed, so that it takes no room in the page. */
 .widget-root {
