@@ -19,7 +19,7 @@ export function Announcer({
   last?: IMessage;
   /** What the assistant does for the answer that is being written. */
   steps: IStep[];
-  /** The last question or the wish for a new answer has failed. The old answer is back then. */
+  /** The last question or the wish for a new answer has failed. */
   refused: boolean;
   /** Where the last message is shown. */
   answer: RefObject<HTMLElement | null>;
