@@ -268,10 +268,13 @@ test("dictates a question into the field, on a phone", async ({
   await chat(page).getByRole("button", { name: "Diktieren" }).click();
   await page.waitForTimeout(500);
   await chat(page).getByRole("button", { name: "Aufnahme beenden" }).click();
-  // The way out goes away, the focus that was on it must not.
+  // An Enter on the way out that comes too late sends nothing.
   await chat(page).getByRole("button", { name: "Aufnahme verwerfen" }).focus();
   status = { status: "completed", text: QUESTION };
   await expect(field).toHaveValue(QUESTION);
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveValue(QUESTION);
+  await page.keyboard.press("Tab");
   await expect(field).toBeFocused();
   expect(recording!.length).toBeGreaterThan(500);
   expect(recording!.toString("latin1")).toMatch(/filename="recording\.(webm|mp4)"/);

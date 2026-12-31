@@ -10,12 +10,16 @@ import { RecordingWave } from "./RecordingWave";
 const isComposing = ({ nativeEvent, keyCode }: KeyboardEvent) =>
   nativeEvent.isComposing || keyCode === 229;
 
-/** Goes away on its own when the text is there. Then the field gets the focus that was in it. */
-function Discard({ onClick, onLoseFocus }: { onClick: () => void; onLoseFocus: () => void }) {
+/**
+ * Goes away on its own when the text is there. The focus that was in it stays in the
+ * composer, but not in the field: an Enter that comes too late would send the text.
+ */
+function Discard({ onClick }: { onClick: () => void }) {
   const place = useRef<HTMLSpanElement>(null);
   useLayoutEffect(
     () => () => {
-      if (place.current?.querySelector(":focus")) onLoseFocus();
+      if (!place.current?.querySelector(":focus")) return;
+      place.current.closest<HTMLElement>("[tabindex]")?.focus();
     },
     [],
   );
@@ -80,6 +84,7 @@ export function Composer({
   return (
     <div
       // A button that is clicked in Safari takes no focus, the keys would go to the chat.
+      // It also gets the focus of <Discard>.
       tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || isComposing(event)) return;
@@ -97,7 +102,6 @@ export function Composer({
               flushSync(() => dictation?.cancel());
               focusField();
             }}
-            onLoseFocus={focusField}
           />
         )}
         {stream && (

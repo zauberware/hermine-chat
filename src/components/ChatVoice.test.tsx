@@ -183,7 +183,10 @@ it("keeps the focus in the chat when the text comes while it is on the way out",
   server.respond = () => Response.json({ status: "completed", text: "Hallo" });
   await seconds(5);
   expect(field()).toHaveProperty("value", "Hallo");
-  expect(document.activeElement).toBe(field());
+  // Not in the field: an Enter that comes too late would send what nobody has read.
+  expect(document.activeElement).not.toBe(field());
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement!.contains(field())).toBe(true);
 });
 
 it("says so when the microphone is refused or missing, and lets the visitor try again", async () => {
