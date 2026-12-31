@@ -29,6 +29,7 @@ export function ChatWindow({
   title,
   chat,
   fullScreen,
+  covers,
   onFullScreen,
   onClose,
 }: {
@@ -37,6 +38,8 @@ export function ChatWindow({
   title: string;
   chat: ReturnType<typeof useConversation>;
   fullScreen: boolean;
+  /** The window hides the page, on request or because the screen is small. */
+  covers: boolean;
   onFullScreen: () => void;
   onClose: () => void;
 }) {
@@ -68,13 +71,15 @@ export function ChatWindow({
       role="dialog"
       aria-label={title}
       tabIndex={-1}
+      aria-modal={covers}
       onKeyDown={(event) => {
         if (!calling || event.key !== "Escape") return;
         // It would close the chat, and hang up by accident.
         event.stopPropagation();
         escape.current?.();
       }}
-      className={`fixed inset-0 z-10 flex flex-col overflow-hidden bg-background outline-none ${
+      // On a low screen, for example with a strong zoom, the whole window scrolls.
+      className={`fixed inset-0 z-10 flex flex-col overflow-x-hidden overflow-y-auto bg-background outline-none ${
         fullScreen
           ? ""
           : `md:static md:h-[640px] md:max-h-full md:w-[400px] md:rounded-panel md:border md:border-border ${SHADOWS[settings.shadow]}`
@@ -86,10 +91,14 @@ export function ChatWindow({
         conversation={conversation}
         fullScreen={fullScreen}
         onFullScreen={onFullScreen}
-        onNewConversation={() => {
-          clearResult();
-          chat.startNew();
-        }}
+        onNewConversation={
+          status === "loading"
+            ? undefined
+            : () => {
+                clearResult();
+                chat.startNew();
+              }
+        }
         onCall={
           status === "ready" && conversation && consent.accepted && !calling && canCall()
             ? () => {

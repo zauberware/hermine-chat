@@ -26,7 +26,7 @@ export function Teaser({
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 overflow-y-auto rounded-card p-4 pr-0 text-left whitespace-pre-line focus-visible:-outline-offset-2"
+        className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 overflow-y-auto rounded-card p-4 pr-1 text-left whitespace-pre-line focus-visible:-outline-offset-2"
       >
         <AgentAvatar image={image} name={name} className="size-10" />
         <span className="min-w-0 wrap-break-word">

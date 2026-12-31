@@ -8,7 +8,7 @@ export const HermineCredit = () => (
     target="_blank"
     rel="noopener noreferrer"
     lang={language()}
-    className="ml-auto flex min-h-9 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
+    className="ml-auto flex min-h-9 items-center gap-1 rounded-md px-2 text-xs focus-visible:-outline-offset-2 text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
   >
     {t("poweredBy")}{" "}
     <HermineLogo className="size-3.5 text-brand" />

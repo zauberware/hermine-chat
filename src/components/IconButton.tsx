@@ -12,7 +12,7 @@ export const IconButton = ({
 }: {
   icon: LucideIcon;
   label: string;
-  onClick: () => void;
+  onClick?: () => void;
   look?: string;
   /** Only looks so and says so. A disabled button would lose the focus. */
   disabled?: boolean;

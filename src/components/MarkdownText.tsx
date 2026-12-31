@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { language, t } from "../translations";
+import { ScrollBox } from "./ScrollBox";
 
 /** A file of the server, not a page. */
 export const isFile = (href: string) =>
@@ -64,6 +65,8 @@ const COMPONENTS: Components = {
     ) : (
       alt
     ),
+  pre: ({ children }) => <ScrollBox as="pre">{children}</ScrollBox>,
+  table: ({ children }) => <ScrollBox as="table">{children}</ScrollBox>,
 };
 
 const LOOKS = [

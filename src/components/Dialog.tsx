@@ -5,6 +5,7 @@ import {
   type ReactNode,
 } from "react";
 import { language } from "../translations";
+import { ScrollBox } from "./ScrollBox";
 
 /**
  * A dialog above the page, there as long as it is rendered. The browser gives the
@@ -15,6 +16,7 @@ export function Dialog({
   title,
   onClose,
   locked = false,
+  toRead = false,
   buttons,
   children,
 }: {
@@ -24,10 +26,13 @@ export function Dialog({
   onClose: () => void;
   /** Escape does not close it. */
   locked?: boolean;
+  /** A text to read. The focus starts at the title, not at the first link after it. */
+  toRead?: boolean;
   buttons: ReactNode;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   /** Not while the chat around it is hidden. */
   const wanted = useRef(false);
   const titleId = useId();
@@ -38,6 +43,7 @@ export function Dialog({
     const { current } = dialog;
     wanted.current = true;
     current?.showModal();
+    if (toRead) heading.current?.focus();
     return () => {
       wanted.current = false;
       current?.close();
@@ -65,18 +71,20 @@ export function Dialog({
       className="m-auto max-h-[calc(100%-32px)] w-full max-w-[calc(100%-32px)] flex-col gap-4 rounded-card border border-border bg-background p-6 text-foreground shadow-(--hermine-shadow-pop) backdrop:bg-[rgb(0_0_0/50%)] open:flex sm:max-w-lg"
     >
       <h2
+        ref={heading}
         id={titleId}
+        tabIndex={toRead ? -1 : undefined}
         lang={language()}
-        className="font-display text-lg font-medium"
+        className="outline-none font-display text-lg font-medium"
       >
         {title}
       </h2>
-      <div
+      <ScrollBox
         id={textId}
         className="min-h-0 overflow-y-auto overscroll-contain scroll-hint-background text-muted-foreground"
       >
         {children}
-      </div>
+      </ScrollBox>
       <div
         lang={language()}
         className="flex shrink-0 flex-wrap justify-end gap-2"

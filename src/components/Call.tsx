@@ -62,7 +62,7 @@ export function Call({
       aria-labelledby={title}
       tabIndex={-1}
       lang={language()}
-      className="relative mx-auto flex min-h-0 w-full max-w-sm flex-1 flex-col items-center justify-center-safe gap-4 overflow-y-auto p-6 text-center outline-none *:shrink-0"
+      className="relative mx-auto flex min-h-60 w-full max-w-sm flex-1 flex-col items-center justify-center-safe gap-4 overflow-y-auto p-6 text-center outline-none *:shrink-0"
     >
       <AgentAvatar
         image={image}
