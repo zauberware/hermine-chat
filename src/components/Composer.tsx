@@ -1,9 +1,12 @@
-import { SendHorizontal, Square } from "lucide-react";
+import { Mic, SendHorizontal, Square } from "lucide-react";
 import { useLayoutEffect, type RefObject } from "react";
-import { t } from "../translations";
+import { flushSync } from "react-dom";
+import { language, t } from "../translations";
+import type { useDictation } from "../useDictation";
 import { IconButton } from "./IconButton";
+import { RecordingWave } from "./RecordingWave";
 
-/** The field for the next message, and one button that sends or stops. */
+/** The field for the next message, the microphone, and one button that sends or stops. */
 export function Composer({
   field,
   value,
@@ -11,6 +14,7 @@ export function Composer({
   placeholder,
   running,
   stopping,
+  dictation,
   onSend,
   onStop,
 }: {
@@ -20,10 +24,18 @@ export function Composer({
   placeholder: string;
   running: boolean;
   stopping: boolean;
+  /** Not set if the visitor cannot dictate. */
+  dictation?: ReturnType<typeof useDictation>;
   onSend: (text: string) => void;
   onStop: () => void;
 }) {
   const text = value.trim();
+  const { stream, transcribing, failure } = dictation ?? {};
+
+  /** For the next step. On a phone, the keyboard would cover the answer. */
+  const focusField = () => {
+    if (matchMedia("(pointer: fine)").matches) field.current?.focus();
+  };
 
   // Grows with the text, up to the height the class allows.
   useLayoutEffect(() => {
@@ -31,7 +43,8 @@ export function Composer({
     if (!current) return;
     current.style.height = "auto";
     current.style.height = `${current.scrollHeight}px`;
-  }, [value]);
+    // Hidden, it has no height.
+  }, [value, stream]);
 
   const submit = () => {
     if (text) onSend(text);
@@ -41,6 +54,15 @@ export function Composer({
   return (
     <div className="shrink-0 border-t border-border p-3">
       <div className="flex items-end gap-2 rounded-panel border border-border-strong bg-card py-1.5 pr-1.5 pl-4 focus-within:border-foreground">
+        {stream && (
+          <span
+            lang={language()}
+            className="flex min-h-9 flex-1 items-center gap-3 text-sm text-muted-foreground pointer-coarse:min-h-11"
+          >
+            <RecordingWave stream={stream} />
+            {t("listening")}
+          </span>
+        )}
         {/* 16px for fingers, or iOS zooms into the page. */}
         <textarea
           ref={field}
@@ -63,23 +85,49 @@ export function Composer({
             event.preventDefault();
             if (!running) submit();
           }}
-          className="my-1.5 max-h-24 flex-1 pointer-coarse:my-2.5 resize-none text-base outline-none placeholder:text-muted-foreground md:pointer-fine:text-sm md:pointer-fine:leading-6"
+          className={`my-1.5 max-h-24 flex-1 pointer-coarse:my-2.5 resize-none text-base outline-none placeholder:text-muted-foreground md:pointer-fine:text-sm md:pointer-fine:leading-6 ${stream ? "hidden" : ""}`}
         />
+        {dictation && (
+          <IconButton
+            icon={Mic}
+            label={t(stream ? "dictateStop" : "dictate")}
+            disabled={transcribing}
+            onClick={() => {
+              flushSync(dictation.toggle);
+              if (stream) focusField();
+            }}
+            look={`rounded-pill ${stream ? "bg-primary-soft text-primary-text" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
+          />
+        )}
         <IconButton
           icon={running ? Square : SendHorizontal}
           label={t(running ? "stop" : "send")}
-          disabled={running ? stopping : !text}
+          disabled={running ? stopping : !text || stream !== undefined}
           onClick={() => {
-            if (!running) submit();
-            else if (!stopping) {
+            if (!running) {
+              // The text in the field is not complete yet.
+              if (!stream) submit();
+            } else if (!stopping) {
               onStop();
-              // For the next question. On a phone, the keyboard would cover the answer.
-              if (matchMedia("(pointer: fine)").matches) field.current?.focus();
+              focusField();
             }
           }}
           look="rounded-pill bg-primary text-primary-foreground hover:bg-primary-hover"
         />
       </div>
+      {dictation && (
+        <p
+          role="status"
+          lang={language()}
+          className={`px-1 pt-2 text-xs empty:hidden ${failure ? "text-destructive" : "text-muted-foreground"}`}
+        >
+          {stream
+            ? t("dictateHint")
+            : transcribing
+              ? t("transcribing")
+              : failure && t(failure)}
+        </p>
+      )}
     </div>
   );
 }

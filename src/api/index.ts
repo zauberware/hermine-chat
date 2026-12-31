@@ -66,7 +66,8 @@ export interface IConversation {
   imageUrl?: string | null;
   agentName?: string;
   subtitle?: string | null;
-  voice?: { call: boolean };
+  /** What the agent allows. */
+  voice?: { call: boolean; dictation: boolean };
   ownershipToken?: string;
 }
 
@@ -77,6 +78,9 @@ export class TooManyRequests extends Error {}
 
 /** A spending or request limit refuses the next answer. */
 export class LimitReached extends Error {}
+
+/** The server will not do this, also not when it is asked again. */
+export class Refused extends Error {}
 
 /** Throws while the server cannot or may not do its work. Any other answer is for the caller. */
 const request = async (url: string, init?: RequestInit) => {
@@ -212,6 +216,66 @@ export const sendMessage = async (
     return undefined;
   }
   return (await readJson(response)).id;
+};
+
+/** How often in a row the server may not answer while the widget waits for a result. */
+const MAX_FAILURES = 5;
+
+/**
+ * Asks every second for a result that takes a while. The server does not always say
+ * that it has failed, so the caller gives up with the signal.
+ */
+const waitForResult = async <T>(
+  ask: () => Promise<T | undefined>,
+  signal: AbortSignal
+): Promise<T> => {
+  for (let failures = 0; ; ) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    try {
+      signal.throwIfAborted();
+      const result = await ask();
+      if (result !== undefined) return result;
+      failures = 0;
+    } catch (error) {
+      if (signal.aborted || ++failures === MAX_FAILURES) throw error;
+    }
+  }
+};
+
+/** Resolves to the text of a recording, empty if there was nothing to understand. */
+export const transcribe = async (
+  recording: Blob,
+  conversationId: string,
+  baseUrl: string,
+  fetchConfig: RequestInit,
+  signal: AbortSignal
+): Promise<string> => {
+  const url = `${baseUrl}/conversations/${conversationId}`;
+  const init = { ...withConversationToken(fetchConfig, conversationId), signal };
+  // The browser sets the one of the form.
+  const headers = new Headers(init.headers);
+  headers.delete("Content-Type");
+  const body = new FormData();
+  // The server recognizes the format by the ending.
+  const ending = recording.type.includes("mp4") ? "mp4" : "webm";
+  body.append("audio_file", recording, `recording.${ending}`);
+
+  const started = await request(`${url}/generate_stt`, {
+    ...init,
+    method: "POST",
+    headers,
+    body,
+  });
+  if (!started.ok) throw new Refused();
+  const { job_id } = await readJson(started);
+  const { status, text } = await waitForResult(async () => {
+    const response = await request(`${url}/stt_status?job_id=${job_id}`, init);
+    const result = await readJson(response);
+    return result.status === "processing" ? undefined : result;
+  }, signal);
+  // Its error is the one of the provider, nothing for the visitor.
+  if (status !== "completed") throw new Error("The recording has no text");
+  return text.trim();
 };
 
 /** Resolves to false if the server refused it. */

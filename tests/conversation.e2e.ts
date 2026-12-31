@@ -220,3 +220,53 @@ test("shows the source of an answer, rates it and comments on it, on a phone", a
     { sentiment: "negative", comment: "Montag fehlt.", share_conversation: true },
   ]);
 });
+
+test("dictates a question into the field, on a phone", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === "webkit", "Without MediaRecorder on Linux");
+  await page.setViewportSize({ width: 375, height: 700 });
+  const hermine = await startHermine(page);
+  await page.route(`${HERMINE}/chat/conversations/1`, (route) =>
+    route.fulfill({
+      json: { ...conversation, voice: { dictation: true } },
+      headers: cors,
+    }),
+  );
+  let recording: Buffer | null = null;
+  await page.route(`${HERMINE}/conversations/1/generate_stt`, (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    recording = route.request().postDataBuffer();
+    return route.fulfill({ json: { job_id: "stt_1" }, headers: cors });
+  });
+  await page.route(`${HERMINE}/conversations/1/stt_status?job_id=stt_1`, (route) =>
+    route.fulfill({ json: { status: "completed", text: QUESTION }, headers: cors }),
+  );
+  // A tone in place of the microphone, the browser asks no one.
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext();
+      const tone = new OscillatorNode(context);
+      const microphone = new MediaStreamAudioDestinationNode(context);
+      tone.connect(microphone);
+      tone.start();
+      return microphone.stream;
+    };
+  });
+  await openCustomerPage(page, { policy: customerPolicy });
+  await openAndAccept(page);
+  const field = chat(page).getByRole("textbox");
+  await chat(page).getByRole("button", { name: "Diktieren" }).click();
+  await expect(chat(page).getByText("Ich höre zu …")).toBeVisible();
+  await expect(field).toBeHidden();
+  await page.waitForTimeout(500);
+  await chat(page).getByRole("button", { name: "Aufnahme beenden" }).click();
+  await expect(field).toHaveValue(QUESTION);
+  await expect(field).toBeFocused();
+  expect(recording!.length).toBeGreaterThan(500);
+  expect(recording!.toString("latin1")).toMatch(/filename="recording\.(webm|mp4)"/);
+  await page.keyboard.press("Enter");
+  await hermine.finish("Ab 8 Uhr.");
+  await expect(chat(page).getByText("Ab 8 Uhr.")).toBeVisible();
+});

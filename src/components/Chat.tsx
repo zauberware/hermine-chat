@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import type { IConversation } from "../api";
 import type { WidgetSettings } from "../settings";
 import { language, t } from "../translations";
+import { useDictation } from "../useDictation";
 import { useMessages } from "../useMessages";
 import { Composer } from "./Composer";
 import { Consent } from "./Consent";
@@ -35,10 +36,16 @@ export function Chat({
   } = useMessages(settings, conversation);
   const [draft, setDraft] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation(
+    settings,
+    conversation.conversationId,
+    (text) => setDraft((typed) => (typed.trim() ? `${typed.trimEnd()} ${text}` : text)),
+  );
   const { inputPlaceholderDe, inputPlaceholderEn } = conversation;
 
   const submit = async (text: string) => {
     onSend();
+    dictation.dismissFailure();
     // The visitor may have gone on writing in the meantime.
     if (!(await send(text))) setDraft((next) => next || text);
   };
@@ -76,6 +83,11 @@ export function Chat({
           }
           running={running}
           stopping={stopping}
+          dictation={
+            conversation.voice?.dictation && dictation.possible
+              ? dictation
+              : undefined
+          }
           onSend={(text) => {
             setDraft("");
             submit(text);
