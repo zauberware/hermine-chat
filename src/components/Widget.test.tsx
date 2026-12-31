@@ -258,6 +258,16 @@ it("closes the chat when the page hides the widget, but not for a moment", async
   expect(chat()).toBeNull();
 });
 
+it("stays open for a page that shows the widget only later", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  window.history.replaceState(null, "", "/?hermine_chat_open=true");
+  document.body.style.visibility = "hidden";
+  show();
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  document.body.style.visibility = "";
+  expect(chat()).toBeTruthy();
+});
+
 it("does not open when the page has taken it away", async () => {
   show();
   const opener = document.body.appendChild(document.createElement("a"));

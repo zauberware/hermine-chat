@@ -81,7 +81,6 @@ const FocusGuard = ({
 const isVisible = (element: HTMLElement) =>
   element.getClientRects().length > 0 &&
   getComputedStyle(element).visibility === "visible";
-/** Twice in a row, because a page can hide the widget for a moment. */
 const LOOK_MS = 1000;
 
 const stopPropagation = (event: KeyboardEvent) => event.stopPropagation();
@@ -153,13 +152,15 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
 
   useEffect(() => {
     if (!isOpen) return;
+    const look = () => isVisible(chatWindow.current!);
+    /** In a row. A page can show the widget only later, for example after its cookie banner. */
+    let missed = look() ? 0 : Infinity;
     // Nobody could end a call or a recording. An observer sleeps while the tab is in the
     // background.
-    let wasVisible = true;
     const timer = setInterval(() => {
-      const visible = isVisible(chatWindow.current!);
-      if (!visible && !wasVisible) close();
-      wasVisible = visible;
+      missed = look() ? 0 : missed + 1;
+      // Not the first time, a page can hide the widget for a moment.
+      if (missed === 2) close();
     }, LOOK_MS);
     return () => clearInterval(timer);
   }, [isOpen]);
