@@ -4,10 +4,22 @@ import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { language, t } from "../translations";
 
+/** A file of the server, not a page. */
+export const isFile = (href: string) =>
+  /^https?:\/\/[^/]+\/rails\/active_storage\//.test(href);
+
 /** Not in place of the customer's page. */
-const Link = ({ href, children }: { href: string; children: ReactNode }) => {
+export const Link = ({
+  href,
+  className,
+  children,
+}: {
+  href: string;
+  className?: string;
+  children: ReactNode;
+}) => {
   // A link to a page of a file is a source, to be read there.
-  const isDownload = /^https?:\/\/[^/]+\/rails\/active_storage\/[^#]+$/.test(href);
+  const isDownload = isFile(href) && !href.includes("#");
   // Without this, the browser opens a PDF or a picture.
   const download = `${href.includes("?") ? "&" : "?"}disposition=attachment`;
   return (
@@ -15,6 +27,7 @@ const Link = ({ href, children }: { href: string; children: ReactNode }) => {
       href={isDownload ? href + download : href}
       target="_blank"
       rel="noopener noreferrer"
+      className={className}
     >
       {children}
       {isDownload && (
@@ -24,13 +37,17 @@ const Link = ({ href, children }: { href: string; children: ReactNode }) => {
             role="img"
             lang={language()}
             aria-label={`(${t("download")})`}
-            className="inline size-3.5 align-[-2px]"
+            className="inline size-3.5 shrink-0 align-[-2px]"
           />
         </>
       )}
     </a>
   );
 };
+
+/** The address a link in a text of the server leads to, empty if it is refused. */
+export const resolveUrl = (url: string, target?: string) =>
+  defaultUrlTransform(target && /^\/(?!\/)/.test(url) ? target + url : url);
 
 const COMPONENTS: Components = {
   // Refused addresses and marks of footnotes lead nowhere.
@@ -79,11 +96,7 @@ export const MarkdownText = ({
     <Markdown
       remarkPlugins={[remarkGfm]}
       components={COMPONENTS}
-      urlTransform={(url) =>
-        defaultUrlTransform(
-          target && /^\/(?!\/)/.test(url) ? target + url : url,
-        )
-      }
+      urlTransform={(url) => resolveUrl(url, target)}
     >
       {children}
     </Markdown>

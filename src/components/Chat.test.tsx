@@ -542,6 +542,71 @@ it("offers files of an answer as downloads", () => {
   expect(address("Termin")).toBe("https://rathaus.example/rails");
 });
 
+it("lists the links of a finished answer as sources, each address once", async () => {
+  const file = "/rails/active_storage/blobs/redirect/abc/Satzung%20Stadt.pdf";
+  const text = `[Willkommen](https://rathaus.example/welcome)`;
+  const links = [
+    "[1](https://www.rathaus.example/service/zeiten/)",
+    "[2](https://www.rathaus.example/service/zeiten/#montag)",
+    `[[3]](${file}#page=3)`,
+    `[Satzung](${file}#page=5)`,
+    `[4](${file.replace("abc", "def")})`,
+    "[5](https://rathaus.example/a/b/c/index.php?id=7&from=/d/)",
+    "[**Termin** buchen](https://termine.example)",
+    "https://rathaus.example/%E4mter",
+    "[Mail](mailto:rathaus@rathaus.example)",
+    "[Böse](javascript:alert(1))",
+    "[Fehlt](hermine://datasources/Fehlt.pdf)",
+    "![Karte](https://other.example/karte.png)",
+  ];
+  saved = [message({ result: text }), question, unwritten];
+  show();
+  const sources = () => {
+    const list = screen.queryByRole("list", { name: "Quellen" });
+    return (
+      list &&
+      within(list)
+        .getAllByRole<HTMLAnchorElement>("link")
+        .map(({ textContent, href }) => [textContent!.trim(), href])
+    );
+  };
+  await receive({ result: links.join(" ") });
+  expect(sources()).toBeNull();
+  await receive({ result: links.join(" "), is_finished: true });
+  expect(sources()).toEqual([
+    ["rathaus.example/service/zeiten", "https://www.rathaus.example/service/zeiten/"],
+    ["Satzung", `https://hermine.example${file}#page=5`],
+    [
+      "Satzung Stadt.pdf",
+      `https://hermine.example${file.replace("abc", "def")}?disposition=attachment`,
+    ],
+    [
+      "rathaus.example/a/b/c/index.php?id=7&from=/d",
+      "https://rathaus.example/a/b/c/index.php?id=7&from=/d/",
+    ],
+  ]);
+  fireEvent.click(button("Alle anzeigen (6)"));
+  // Or the keyboard would go on behind them.
+  expect(document.activeElement!.textContent).toBe("Termin buchen");
+  expect(sources()!.slice(4)).toEqual([
+    ["Termin buchen", "https://termine.example/"],
+    ["rathaus.example/%E4mter", "https://rathaus.example/%E4mter"],
+  ]);
+  fireEvent.click(button("Weniger anzeigen"));
+  expect(sources()).toHaveLength(4);
+
+  await receive({ result: "Ab 8 Uhr.", is_finished: true });
+  expect(sources()).toBeNull();
+});
+
+it("tells the pages of a site apart that has them behind the #", async () => {
+  const page = "https://portal.example/#/service";
+  saved = [question, message({ id: "a1", result: `[1](${page}/pass) [2](${page}/umzug)` })];
+  show();
+  expect(screen.getByRole("link", { name: "portal.example/#/service/pass" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "portal.example/#/service/umzug" })).toBeTruthy();
+});
+
 it("creates only the last answer again, and none without a question or a consent", async () => {
   const again = "Antwort neu erzeugen";
   const { unmount } = show();

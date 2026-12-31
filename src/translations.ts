@@ -72,6 +72,9 @@ const de = {
   shareHint:
     "Das Team hinter diesem Chat und der Support von hermine.ai können dann alle Nachrichten über einen Link lesen, auch spätere, bis Sie den Chat löschen. Ihr Kommentar wird auch ohne Häkchen gesendet.",
   showNotice: "Datenschutzhinweis anzeigen",
+  sources: "Quellen",
+  sourcesAll: "Alle anzeigen",
+  sourcesFew: "Weniger anzeigen",
   stepDone: "erledigt",
   stepEnded: "beendet",
   stepRunning: "läuft",
@@ -153,6 +156,9 @@ const en: typeof de = {
   shareHint:
     "The team behind this chat and the support of hermine.ai can then read all messages through a link, also later ones, until you delete the chat. Your comment is sent without the tick too.",
   showNotice: "Show privacy notice",
+  sources: "Sources",
+  sourcesAll: "Show all",
+  sourcesFew: "Show fewer",
   stepDone: "done",
   stepEnded: "ended",
   stepRunning: "in progress",
