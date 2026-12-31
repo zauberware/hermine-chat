@@ -172,6 +172,20 @@ it("lets the visitor go on without the text while the server still works on it",
   expect(String(requests("POST").at(-1)![1].body)).toContain("Guten Tag");
 });
 
+it("keeps the focus in the chat when the text comes while it is on the way out", async () => {
+  vi.useFakeTimers();
+  microphone();
+  server.respond = () => Response.json({ status: "processing", job_id: "stt_1" });
+  show(dictating);
+  await click("Diktieren");
+  await click("Aufnahme beenden");
+  screen.getByRole("button", { name: "Aufnahme verwerfen" }).focus();
+  server.respond = () => Response.json({ status: "completed", text: "Hallo" });
+  await seconds(5);
+  expect(field()).toHaveProperty("value", "Hallo");
+  expect(document.activeElement).toBe(field());
+});
+
 it("says so when the microphone is refused or missing, and lets the visitor try again", async () => {
   microphone("NotAllowedError");
   show(dictating);

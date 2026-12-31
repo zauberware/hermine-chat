@@ -1,5 +1,5 @@
 import { Check, Mic, SendHorizontal, Square, X } from "lucide-react";
-import { useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { language, t } from "../translations";
 import type { useDictation } from "../useDictation";
@@ -9,6 +9,27 @@ import { RecordingWave } from "./RecordingWave";
 /** For example Japanese: Enter and Escape belong to the input method. Safari only says 229. */
 const isComposing = ({ nativeEvent, keyCode }: KeyboardEvent) =>
   nativeEvent.isComposing || keyCode === 229;
+
+/** Goes away on its own when the text is there. Then the field gets the focus that was in it. */
+function Discard({ onClick, onLoseFocus }: { onClick: () => void; onLoseFocus: () => void }) {
+  const place = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(
+    () => () => {
+      if (place.current?.querySelector(":focus")) onLoseFocus();
+    },
+    [],
+  );
+  return (
+    <span ref={place} className="-ml-2.5">
+      <IconButton
+        icon={X}
+        label={t("dictateDiscard")}
+        onClick={onClick}
+        look="rounded-pill text-muted-foreground hover:bg-accent hover:text-foreground"
+      />
+    </span>
+  );
+}
 
 /** The field for the next message, the microphone, and one button that sends or stops. */
 export function Composer({
@@ -71,15 +92,12 @@ export function Composer({
     >
       <div className="flex items-end gap-2 rounded-panel border border-input bg-card py-1.5 pr-1.5 pl-4 focus-within:border-foreground">
         {dictating && (
-          <IconButton
-            icon={X}
-            label={t("dictateDiscard")}
+          <Discard
             onClick={() => {
               flushSync(() => dictation?.cancel());
               focusField();
             }}
-            look="rounded-pill text-muted-foreground hover:bg-accent hover:text-foreground"
-            className="-ml-2.5"
+            onLoseFocus={focusField}
           />
         )}
         {stream && (
