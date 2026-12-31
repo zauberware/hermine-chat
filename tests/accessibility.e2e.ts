@@ -80,7 +80,7 @@ test("darkens the links on every surface when the action colour is light", async
 test("has no violations that axe finds when the chat cannot be loaded", async ({
   page,
 }) => {
-  await page.route(`${HERMINE}/chat/agent`, (route) => route.abort());
+  await page.route(`${HERMINE}/chat/agent?*`, (route) => route.abort());
   await openCustomerPage(page);
   await launcher(page).click();
   await expect(chat(page).getByRole("button", { name: "Erneut versuchen" })).toBeVisible();
@@ -167,7 +167,7 @@ test("can be read with a zoom of 400 %", async ({ page }) => {
   // 1280 x 1024.
   await page.setViewportSize({ width: 320, height: 256 });
   const privacyDisclaimer = "Ihre Nachrichten werden gespeichert. ".repeat(30);
-  await page.route(`${HERMINE}/chat/agent`, (route) =>
+  await page.route(`${HERMINE}/chat/agent?*`, (route) =>
     route.fulfill({ json: { ...agent, privacyDisclaimer }, headers: cors }),
   );
   await openCustomerPage(page);

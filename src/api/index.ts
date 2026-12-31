@@ -98,7 +98,8 @@ export const loadAgent = async ({
   target,
 }: WidgetSettings): Promise<IAgent | undefined> => {
   const response = await request(
-    `${target}/chat/agent`,
+    // The visitor agrees to the default notice in the language of the button below it.
+    `${target}/chat/agent?locale=${language()}`,
     createFetchConfig(agentSlug, accountId)
   );
   const agent: IAgent | undefined = response.ok ? await readJson(response) : undefined;
