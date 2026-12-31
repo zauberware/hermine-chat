@@ -1,3 +1,10 @@
+/** One website can have several agents, also of several accounts. */
+export type AgentAddress = { accountId: string; agentSlug: string };
+
+/** The key of what is stored for one agent. */
+export const keyFor = (name: string, { accountId, agentSlug }: AgentAddress) =>
+  `${name}:${accountId}/${agentSlug}`;
+
 const memory = new Map<string, string>();
 /** Browsers can refuse the storage or a write. Then the chat lasts as long as the page. */
 export const storage = {

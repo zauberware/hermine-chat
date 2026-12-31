@@ -4,7 +4,6 @@ import type { WidgetSettings } from "./settings";
 
 /** Loads the visitor's conversation, or starts one, the first time it is `needed`. */
 export function useConversation(settings: WidgetSettings, needed: boolean) {
-  const { accountId, agentSlug, target } = settings;
   // While a new one is loading, the last one still tells who the agent is.
   const [conversation, setConversation] = useState<IConversation>();
   const [status, setStatus] = useState<"loading" | "ready" | "failed">(
@@ -17,7 +16,7 @@ export function useConversation(settings: WidgetSettings, needed: boolean) {
   useEffect(() => {
     if (!request) return;
     let outdated = false;
-    loadOrCreateConversation(accountId, agentSlug, target, request.fresh)
+    loadOrCreateConversation(settings, request.fresh)
       .catch((error: unknown) => {
         // Without its text, which can name the conversation. A wrapper of the
         // page around fetch can reject with anything, also with nothing.
@@ -33,7 +32,7 @@ export function useConversation(settings: WidgetSettings, needed: boolean) {
     return () => {
       outdated = true;
     };
-  }, [request, accountId, agentSlug, target]);
+  }, [request, settings]);
 
   const start = (fresh: boolean) => {
     if (status === "loading") return;

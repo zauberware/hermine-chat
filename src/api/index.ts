@@ -1,7 +1,14 @@
+import type { WidgetSettings } from "../settings";
+import {
+  forgetConversation,
+  forgetDeletedConversation,
+  getOwnershipToken,
+  storeConversation,
+  storedConversations,
+} from "../storedConversation";
 import { language } from "../translations";
 import { createFetchConfig } from "../utils";
 import { captureMessage, reported } from "../utils/errorReporting";
-import { storage } from "../utils/storage";
 
 export interface IMessage {
   id: string;
@@ -53,8 +60,6 @@ export interface IConversation {
   voice?: { call: boolean; dictation: boolean; readAloud: boolean };
 }
 
-const DEFAULT_BASE_URL = "https://hermine.ai";
-
 /** Somebody at this internet address asks too often. */
 export class TooManyRequests extends Error {}
 
@@ -77,72 +82,13 @@ export const request = async (url: string, init?: RequestInit) => {
 export const readJson = (response: Response) =>
   reported(response.json(), "Could not read the response as JSON");
 
-const CONVERSATION_KEY = "hermine_conversation_ids";
-// GDPR ownership tokens (map conversationId -> signed token). The token is
-// issued by the backend and authorizes export (Art. 15) and deletion
-// (Art. 17) of the visitor's own conversation.
-const TOKEN_KEY = "hermine_conversation_tokens";
-
-const readConversationIds = (): string[] => {
-  try {
-    const ids = JSON.parse(storage.getItem(CONVERSATION_KEY) || "[]");
-    return Array.isArray(ids) ? ids : [];
-  } catch (e) {
-    return [];
-  }
-};
-
-const readTokenMap = (): Record<string, string> => {
-  try {
-    return JSON.parse(storage.getItem(TOKEN_KEY) || "{}");
-  } catch (e) {
-    return {};
-  }
-};
-
-const storeOwnershipToken = (conversationId: string, token?: string) => {
-  if (!conversationId || !token) return;
-  const tokens = readTokenMap();
-  tokens[conversationId] = token;
-  storage.setItem(TOKEN_KEY, JSON.stringify(tokens));
-};
-
-// Another tab can remove the token of a conversation that is still open here.
-const usedTokens = new Map<string, string>();
-
-export const getOwnershipToken = (conversationId?: string): string | undefined => {
-  if (!conversationId) return undefined;
-  const token = readTokenMap()[conversationId] ?? usedTokens.get(conversationId);
-  if (token) usedTokens.set(conversationId, token);
-  return token;
-};
-
-// Remove one conversation (and its token) from local storage, e.g. after the
-// visitor permanently deleted it on the server.
-export const removeLocalConversation = (conversationId: string) => {
-  const ids = readConversationIds().filter((id) => id !== conversationId);
-  storage.setItem(CONVERSATION_KEY, JSON.stringify(ids));
-  usedTokens.delete(conversationId);
-  const tokens = readTokenMap();
-  delete tokens[conversationId];
-  storage.setItem(TOKEN_KEY, JSON.stringify(tokens));
-};
-
-export const createConversation: (
-  accountId: string,
-  agentSlug: string,
-  baseUrl?: string,
-  fetchConfig?: RequestInit
-) => Promise<string> = async (
-  accountId,
-  agentSlug,
-  baseUrl = DEFAULT_BASE_URL,
-  fetchConfig
-) => {
-  const url = `${baseUrl}/c/${accountId}/${agentSlug}/new`;
-  const response = await request(url, {
-    ...fetchConfig,
-  });
+/** Resolves to nothing if the server refused it. */
+export const createConversation = async (
+  settings: WidgetSettings
+): Promise<string | undefined> => {
+  const { accountId, agentSlug, target } = settings;
+  const url = `${target}/c/${accountId}/${agentSlug}/new`;
+  const response = await request(url, createFetchConfig(agentSlug, accountId));
 
   // A non-public agent redirects this request to the login page (HTML), which
   // used to crash the JSON parse and silently kill the widget. Fail loud.
@@ -151,25 +97,21 @@ export const createConversation: (
       `HermineChat: could not create a conversation (HTTP ${response.status}). ` +
         "Check that the agent is publicly accessible."
     );
-    return undefined as unknown as string;
+    return undefined;
   }
 
-  const jsonText = await readJson(response);
-  storeOwnershipToken(jsonText.conversation_id, jsonText.ownership_token);
-  storage.setItem(
-    CONVERSATION_KEY,
-    JSON.stringify([jsonText.conversation_id, ...readConversationIds()])
-  );
-  return jsonText.conversation_id as string;
+  const { conversation_id, ownership_token } = await readJson(response);
+  storeConversation(settings, conversation_id, ownership_token);
+  return conversation_id;
 };
 
 // The backend serves an anonymous conversation only to its owner: every
 // per-conversation call carries the ownership token stored on creation
 // (X-Conversation-Token). It never sends the token again. Without a stored one
-// the conversation does not load, and getConversation starts a fresh one.
+// the conversation does not load, and the visitor gets a new one.
 export const withConversationToken = (
-  fetchConfig: RequestInit = {},
-  conversationId?: string
+  fetchConfig: RequestInit,
+  conversationId: string
 ): RequestInit => {
   const token = getOwnershipToken(conversationId);
   if (!token) return fetchConfig;
@@ -246,26 +188,11 @@ export const regenerateAnswer = (
     fetchConfig
   );
 
-const getHeaders = (headers: any) => {
-  let headerObj: any = {};
-  const keys = headers.keys();
-  let header = keys.next();
-  while (header.value) {
-    headerObj[header.value] = headers.get(header.value);
-    header = keys.next();
-  }
-  return headerObj;
-};
-
-// Low-level load of a single conversation by id. Returns the parsed
-// conversation on HTTP 200, or undefined on any non-200 (gone / not
-// accessible). No side effects — the healing/creation logic lives in
-// getConversation so this can be reused for both the requested id and a
-// freshly created one without risking a create loop.
+/** Resolves to nothing if the server does not have it, or not for this visitor and agent. */
 export const loadConversation = async (
   conversationId: string,
   baseUrl: string,
-  fetchConfig: any
+  fetchConfig: RequestInit
 ): Promise<IConversation | undefined> => {
   const url = `${baseUrl}/chat/conversations/${conversationId}`;
   const response = await request(url, {
@@ -273,66 +200,32 @@ export const loadConversation = async (
     cache: "no-cache",
   });
   if (response.status !== 200) return undefined;
-
-  const conversation = (await readJson(response)) as IConversation;
-  // Guarantee the returned object carries the id we loaded so callers can sync
-  // their local state to it (important after healing a stale id).
-  return { ...conversation, conversationId: conversation.conversationId || conversationId };
+  return { ...(await readJson(response)), conversationId };
 };
 
-export const getConversation: (
-  conversationId: string,
-  baseUrl?: string,
-  fetchConfig?: any
-) => Promise<IConversation | undefined> = async (
-  conversationId,
-  baseUrl = DEFAULT_BASE_URL,
-  fetchConfig
-) => {
-  const conversation = await loadConversation(conversationId, baseUrl, fetchConfig);
-  if (conversation) return conversation;
-
-  // The stored conversation is gone — deleted by the visitor, or expired /
-  // anonymized by the retention crons — or otherwise no longer accessible.
-  // Drop the dead id so we stop retrying it, then start a fresh conversation
-  // and return it, so the widget self-heals instead of logging "Could not
-  // fetch conversation" and spawning an orphan conversation on every retry.
-  removeLocalConversation(conversationId);
-
-  const headers = getHeaders(fetchConfig.headers);
-  const newConversationId = await createConversation(
-    headers["x-account-id"],
-    headers["x-agent-slug"],
-    baseUrl,
-    fetchConfig
-  );
-  const replacement =
-    newConversationId &&
-    (await loadConversation(newConversationId, baseUrl, fetchConfig));
-  if (replacement) return replacement;
-
-  // Neither the stored conversation nor a new one, for example because the agent
-  // is no longer public. Without the id: it points to the chat of one visitor.
-  captureMessage("Could not load or recreate conversation");
-  return undefined;
-};
-
-/** The conversation the visitor had last on this page, or a new one if there is none or on request. */
+/** The conversation the visitor had last with this agent, or a new one if there is none or on request. */
 export const loadOrCreateConversation = async (
-  accountId: string,
-  agentSlug: string,
-  baseUrl: string,
+  settings: WidgetSettings,
   fresh: boolean
 ): Promise<IConversation | undefined> => {
+  const { accountId, agentSlug, target } = settings;
   const fetchConfig = createFetchConfig(agentSlug, accountId);
-  const lastIds = readConversationIds();
-  const id =
-    (!fresh && lastIds[0]) ||
-    (await createConversation(accountId, agentSlug, baseUrl, fetchConfig));
-  if (!id) return undefined;
-  // Not before there is a new one. As in version 1, it takes the place of all others.
-  if (fresh) lastIds.forEach(removeLocalConversation);
-  return getConversation(id, baseUrl, fetchConfig);
+  // Can be gone: deleted by the visitor, or by the server after its time.
+  // Of version 1, it can also be one with another agent of the website.
+  for (const { id } of fresh ? [] : storedConversations(settings)) {
+    const conversation = await loadConversation(id, target, fetchConfig);
+    if (!conversation) continue;
+    storeConversation(settings, id);
+    return conversation;
+  }
+
+  const id = await createConversation(settings);
+  const conversation = id && (await loadConversation(id, target, fetchConfig));
+  if (conversation) return conversation;
+  // For example because the agent is no longer public. Without the id: it points
+  // to the chat of one visitor.
+  captureMessage("Could not load or recreate conversation");
+  return undefined;
 };
 
 /** Resolves to the rating that the server has now, null for none. */
@@ -369,8 +262,8 @@ const withOwnershipToken = (
 // "gone": the server does not know it, or its agent is no longer public.
 export const exportConversation = async (
   conversationId: string,
-  baseUrl: string = DEFAULT_BASE_URL,
-  fetchConfig: RequestInit = {}
+  baseUrl: string,
+  fetchConfig: RequestInit
 ): Promise<"exported" | "gone" | undefined> => {
   const token = getOwnershipToken(conversationId);
   if (!token) {
@@ -407,23 +300,26 @@ export const exportConversation = async (
 };
 
 // GDPR Art. 17: permanently delete the visitor's own conversation on the
-// server (messages, files, analysis data) and clean up local storage.
+// server (messages, files, analysis data) and forget it in the browser.
 export const deleteConversationRemote = async (
   conversationId: string,
-  baseUrl: string = DEFAULT_BASE_URL,
-  fetchConfig: RequestInit = {}
+  settings: WidgetSettings
 ): Promise<"deleted" | "gone" | undefined> => {
-  const response = await request(`${baseUrl}/chat/conversations/${conversationId}`, {
-    ...withConversationToken(fetchConfig, conversationId),
+  const { accountId, agentSlug, target } = settings;
+  const response = await request(`${target}/chat/conversations/${conversationId}`, {
+    ...withConversationToken(createFetchConfig(agentSlug, accountId), conversationId),
     method: "DELETE",
   });
-  if (response.status === 404) return "gone";
+  if (response.status === 404) {
+    forgetConversation(settings, conversationId);
+    return "gone";
+  }
 
   if (!response.ok) {
     console.error(`HermineChat: conversation deletion failed (HTTP ${response.status}).`);
     return undefined;
   }
 
-  removeLocalConversation(conversationId);
+  forgetDeletedConversation(settings, conversationId);
   return "deleted";
 };

@@ -1,5 +1,6 @@
 import { adapters } from "@rails/actioncable";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { adoptSettings } from "../settings";
 import { createFetchConfig } from "../utils";
 import { subscribeChannel } from "../utils/channels/conversation_channel";
 import { startErrorReporting } from "../utils/errorReporting";
@@ -7,7 +8,6 @@ import {
   createConversation,
   deleteConversationRemote,
   exportConversation,
-  getConversation,
   loadOrCreateConversation,
   sendMessage,
   sendFeedback,
@@ -16,6 +16,9 @@ import {
 const CONVERSATION_ID = "a585678e-0000-4000-8000-fdca6a1c91c9";
 const MESSAGE = "message of the visitor";
 const TARGET = "https://hermine.example";
+const agent = (agentSlug: string, accountId = "account") =>
+  adoptSettings({ accountId, agentSlug, target: TARGET }).settings;
+const AGENT = agent("agent");
 
 const answer = (status: number, body: unknown = {}) =>
   new Response(JSON.stringify(body), { status });
@@ -38,7 +41,8 @@ it("reports a conversation that could not be loaded without its id", async () =>
   vi.spyOn(console, "error").mockImplementation(() => {});
   startErrorReporting();
 
-  await getConversation(CONVERSATION_ID, TARGET, createFetchConfig("b", "a"));
+  localStorage.setItem("hermine_conversation_ids", JSON.stringify([CONVERSATION_ID]));
+  await loadOrCreateConversation(AGENT, false);
 
   expect(sent(fetchMock, CONVERSATION_ID)).toHaveLength(1);
   await vi.waitFor(() =>
@@ -58,8 +62,7 @@ it.each([429, 503])(
     );
     const fetchMock = vi.fn(async (..._args: any[]) => answer(status));
     vi.stubGlobal("fetch", fetchMock);
-    const load = () =>
-      loadOrCreateConversation("account", "agent", TARGET, false);
+    const load = () => loadOrCreateConversation(AGENT, false);
     await expect(load()).rejects.toThrow();
 
     fetchMock.mockImplementation(async () => answer(200, { messages: [] }));
@@ -87,15 +90,15 @@ it.each([200, 404])(
     );
     const config = createFetchConfig("agent", "account");
 
-    await createConversation("account", "agent", TARGET, config);
-    await getConversation(CONVERSATION_ID, TARGET, config);
+    await createConversation(AGENT);
+    await loadOrCreateConversation(AGENT, false);
     await sendMessage(MESSAGE, CONVERSATION_ID, TARGET, config);
     await sendFeedback(CONVERSATION_ID, CONVERSATION_ID, TARGET, config, {
       sentiment: "positive",
       comment: MESSAGE,
     }).catch(() => {});
     await exportConversation(CONVERSATION_ID, TARGET, config);
-    await deleteConversationRemote(CONVERSATION_ID, TARGET, config);
+    await deleteConversationRemote(CONVERSATION_ID, AGENT);
 
     const output = JSON.stringify(written.map(({ mock }) => mock.calls));
     expect(output).not.toContain(CONVERSATION_ID);
@@ -153,4 +156,89 @@ it("hands on what the server sends without writing it to the console", () => {
   say({ type: "confirm_subscription", identifier });
   expect(socket.close).toHaveBeenCalled();
   expect(callbacks.connected).toHaveBeenCalledOnce();
+});
+
+/** Stands in for hermine.ai, which has these conversations: ids and the slugs of their agents. */
+const hermineWith = (conversations: Record<string, string>) => {
+  const requests: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, { method, headers }: RequestInit) => {
+    const path = url.replace(TARGET, "");
+    const slug = new Headers(headers).get("X-Agent-Slug")!;
+    const token = new Headers(headers).get("X-Conversation-Token");
+    requests.push(`${method} ${path} ${token}`);
+    if (path.endsWith("/new")) {
+      const id = `new-${slug}-${requests.length}`;
+      conversations[id] = slug;
+      return answer(201, { conversation_id: id, ownership_token: `token of ${id}` });
+    }
+    const id = path.split("/").at(-1)!;
+    if (conversations[id] !== slug || token !== `token of ${id}`) return answer(404);
+    if (method === "DELETE") delete conversations[id];
+    return answer(200, { messages: [] });
+  });
+  return requests;
+};
+const load = async (settings = AGENT, fresh = false) =>
+  (await loadOrCreateConversation(settings, fresh))?.conversationId;
+const storeAsVersion1 = (...ids: string[]) => {
+  localStorage.setItem("hermine_conversation_ids", JSON.stringify(ids));
+  localStorage.setItem(
+    "hermine_conversation_tokens",
+    JSON.stringify(Object.fromEntries(ids.map((id) => [id, `token of ${id}`]))),
+  );
+};
+
+it("keeps the conversations with two agents of a website apart", async () => {
+  hermineWith({});
+  const a = await load(agent("a"));
+  const b = await load(agent("b"));
+  // The same slug in another account is another agent.
+  const other = await load(agent("a", "other"));
+  expect(new Set([a, b, other]).size).toBe(3);
+
+  expect(await load(agent("a"))).toBe(a);
+  expect(await load(agent("b"))).toBe(b);
+  const next = await load(agent("b"), true);
+  expect(next).not.toBe(b);
+  expect(await load(agent("b"))).toBe(next);
+  expect(await load(agent("a"))).toBe(a);
+  expect(await deleteConversationRemote(a!, agent("a"))).toBe("deleted");
+});
+
+it("goes on with a conversation of version 1, also after another agent did not find it", async () => {
+  const requests = hermineWith({ "from-1": "a" });
+  storeAsVersion1("from-1");
+  const b = await load(agent("b"));
+  expect(requests).toContain("GET /chat/conversations/from-1 token of from-1");
+  expect(b).not.toBe("from-1");
+  expect(localStorage.getItem("hermine_conversation_tokens")).toContain("token of from-1");
+
+  expect(await load(agent("a"))).toBe("from-1");
+  // Asks for it only once.
+  requests.length = 0;
+  expect(await load(agent("b"))).toBe(b);
+  expect(requests).toEqual([`GET /chat/conversations/${b} token of ${b}`]);
+});
+
+it("finds the conversation of version 1 also behind one with another agent", async () => {
+  hermineWith({ "from-b": "b", "from-a": "a" });
+  storeAsVersion1("from-b", "from-a");
+  expect(await load(agent("a"))).toBe("from-a");
+});
+
+it("forgets a deleted conversation of version 1 everywhere, and no other one", async () => {
+  hermineWith({ "from-a": "a", "from-b": "b" });
+  storeAsVersion1("from-a", "from-b");
+  await load(agent("a"));
+  expect(await deleteConversationRemote("from-a", agent("a"))).toBe("deleted");
+  expect(JSON.stringify(localStorage)).not.toContain("from-a");
+  expect(await load(agent("b"))).toBe("from-b");
+});
+
+it("keeps the conversation another tab has started when the last one is deleted here", async () => {
+  hermineWith({});
+  const last = await load();
+  const next = await load(AGENT, true);
+  expect(await deleteConversationRemote(last!, AGENT)).toBe("deleted");
+  expect(await load()).toBe(next);
 });
