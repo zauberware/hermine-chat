@@ -24,3 +24,12 @@ export const storage = {
     }
   },
 };
+
+/** Null for nothing, and for what cannot be read. */
+export const readJson = (key: string): any => {
+  try {
+    return JSON.parse(storage.getItem(key) ?? "null");
+  } catch {
+    return null;
+  }
+};
