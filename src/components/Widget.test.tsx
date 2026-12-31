@@ -13,8 +13,8 @@ import {
   vi,
   type MockInstance,
 } from "vitest";
-import { removeLocalConversation } from "../api";
 import { adoptSettings, type ISettings } from "../settings";
+import { storage } from "../utils/storage";
 import { Widget } from "./Widget";
 
 // Nothing leaves the test.
@@ -34,6 +34,8 @@ const LOADED = {
 };
 /** The same key as in version 1, so that a consent from there still holds. */
 const CONSENT = "hermine_chat_privacy_accepted";
+const CONVERSATION = "hermine_chat_conversation:account/agent";
+const storedId = () => JSON.parse(localStorage.getItem(CONVERSATION)!).id;
 const HOUR = 60 * 60 * 1000;
 
 const answer = (id: string) => async (url: string) =>
@@ -84,7 +86,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
   vi.restoreAllMocks();
   // Also from the memory that stands in for the storage.
-  removeLocalConversation("1");
+  storage.setItem(CONVERSATION, "");
   vi.unstubAllGlobals();
 });
 
@@ -301,29 +303,29 @@ it("starts a new conversation and stays open", async () => {
       "https://hermine.example/chat/conversations/2",
     ]),
   );
-  expect(localStorage.getItem("hermine_conversation_ids")).toBe('["2"]');
+  expect(storedId()).toBe("2");
 });
 
 it("keeps the last conversation until there is a new one", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  localStorage.setItem("hermine_conversation_ids", '["7"]');
+  localStorage.setItem(CONVERSATION, '{"id":"7","token":"token"}');
   await openLoaded();
   await vi.waitFor(() => expect(screen.queryByText(/geladen/)).toBeNull());
   // As a wrapper of the page around fetch can do.
   fetchMock.mockImplementation(() => Promise.reject());
   click("Neue Unterhaltung");
   await screen.findByText(/konnte nicht geladen werden/);
-  expect(localStorage.getItem("hermine_conversation_ids")).toBe('["7"]');
+  expect(storedId()).toBe("7");
 
   // The next try is for a new one again, not for the last one.
   fetchMock.mockImplementation(answer("8"));
   click("Erneut versuchen");
   await vi.waitFor(() => expect(screen.queryByText(/geladen/)).toBeNull());
-  expect(localStorage.getItem("hermine_conversation_ids")).toBe('["8"]');
+  expect(storedId()).toBe("8");
 });
 
 it("goes on with the last conversation of the visitor", async () => {
-  localStorage.setItem("hermine_conversation_ids", '["7"]');
+  localStorage.setItem(CONVERSATION, '{"id":"7","token":"token"}');
   await openLoaded();
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
     "https://hermine.example/chat/conversations/7",
@@ -638,21 +640,20 @@ it("deletes the chat only after a confirmation, then starts a new one", async ()
   expect(screen.getByText("Ihr Chat wurde endgültig gelöscht.")).toBeTruthy();
   expect(document.activeElement).toBe(chat());
   expect(await screen.findByRole("textbox")).toBeTruthy();
-  expect(localStorage.getItem("hermine_conversation_ids")).toBe('["2"]');
+  expect(storedId()).toBe("2");
   // Agreed once, also for the next chat.
   expect(localStorage.getItem(CONSENT)).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "Wann ist offen?" }));
   expect(screen.queryByText("Ihr Chat wurde endgültig gelöscht.")).toBeNull();
   await act(async () => {});
-  removeLocalConversation("2");
 });
 
 it("says when the chat is no longer there, and starts a new one", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   await openMenu({}, () => new Response(null, { status: 404 }));
   // Another tab has deleted the chat or started a new one. Both remove the token.
-  localStorage.removeItem("hermine_conversation_tokens");
+  localStorage.removeItem(CONVERSATION);
   click("Meine Daten herunterladen");
   expect(await screen.findByText(/^Der bisherige Chat ist/)).toBeTruthy();
   click("Datenschutz");
@@ -674,8 +675,7 @@ it("forgets a deleted chat also when no new one can be created", async () => {
   click("Chat endgültig löschen");
   click("Endgültig löschen");
   expect(await screen.findByText(/konnte nicht geladen werden/)).toBeTruthy();
-  expect(localStorage.getItem("hermine_conversation_ids")).toBe("[]");
-  expect(localStorage.getItem("hermine_conversation_tokens")).toBe("{}");
+  expect(localStorage.getItem(CONVERSATION)).toBe("{}");
 });
 
 it.each([
@@ -700,14 +700,13 @@ it.each([
   await screen.findByText("Wann ist offen?");
   expect(screen.queryByText(/^Der bisherige Chat ist/)).toBeNull();
   expect(field().value).toBe("Wo ist das Amt?\nUnd wann?");
-  expect(localStorage.getItem("hermine_conversation_ids")).toBe('["2"]');
+  expect(storedId()).toBe("2");
 
   // Only this once.
   fetchMock.mockImplementation(answer("3"));
   click("Neue Unterhaltung");
   await screen.findByText("Wann ist offen?");
   expect(field().value).toBe("");
-  removeLocalConversation("3");
 });
 
 it("does not delete what is still being downloaded", async () => {

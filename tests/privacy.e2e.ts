@@ -139,9 +139,9 @@ for (const width of [1280, 375]) {
     await expect(chat(page)).toBeFocused();
     expect(
       await page.evaluate(() =>
-        localStorage.getItem("hermine_conversation_ids"),
+        localStorage.getItem("hermine_chat_conversation:account/agent"),
       ),
-    ).toBe('["2"]');
+    ).toBe('{"id":"2","token":"token"}');
   });
 }
 

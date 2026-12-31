@@ -24,7 +24,7 @@ import { MarkdownText } from "./MarkdownText";
 
 /** What visitors can do with their data: read the notice, copy the chat id, export and delete. */
 export function PrivacyMenu({
-  settings: { accountId, agentSlug, target, privacyActionsEnabled },
+  settings,
   conversation: { conversationId, privacyDisclaimer },
   withNotice,
   onResult,
@@ -55,12 +55,6 @@ export function PrivacyMenu({
       document.removeEventListener("pointerdown", onPointerDown, true);
   }, [isOpen]);
 
-  const request = [
-    conversationId,
-    target,
-    createFetchConfig(agentSlug, accountId),
-  ] as const;
-
   const copyId = async () => {
     try {
       await navigator.clipboard.writeText(conversationId);
@@ -81,7 +75,12 @@ export function PrivacyMenu({
   const download = async () => {
     onResult(t("exporting"));
     setExporting(true);
-    const outcome = await exportConversation(...request).catch(() => undefined);
+    const { target, agentSlug, accountId } = settings;
+    const outcome = await exportConversation(
+      conversationId,
+      target,
+      createFetchConfig(agentSlug, accountId),
+    ).catch(() => undefined);
     setExporting(false);
     onResult(
       outcome === "exported" ? (
@@ -93,7 +92,7 @@ export function PrivacyMenu({
   };
 
   const deleteChat = async () => {
-    const outcome = await deleteConversationRemote(...request).catch(
+    const outcome = await deleteConversationRemote(conversationId, settings).catch(
       () => undefined,
     );
     if (outcome) {
@@ -130,7 +129,7 @@ export function PrivacyMenu({
     </li>
   );
 
-  const withActions = privacyActionsEnabled !== false;
+  const withActions = settings.privacyActionsEnabled !== false;
   if (!withNotice && !withActions) return null;
   return (
     <>
