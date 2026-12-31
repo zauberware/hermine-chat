@@ -1,5 +1,5 @@
 import { Download } from "lucide-react";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { language, t } from "../translations";
@@ -89,7 +89,8 @@ const LOOKS = [
 ].join(" ");
 
 /** A text from the server, of the AI or of the agent. No HTML, no foreign content. */
-export const MarkdownText = ({
+// Reading a long chat once more takes a slow phone half a second.
+export const MarkdownText = memo(function MarkdownText({
   target,
   busy,
   children,
@@ -99,14 +100,16 @@ export const MarkdownText = ({
   /** There is more to come. */
   busy?: boolean;
   children: string;
-}) => (
-  <div aria-busy={busy} className={LOOKS}>
-    <Markdown
-      remarkPlugins={[remarkGfm]}
-      components={COMPONENTS}
-      urlTransform={(url) => resolveUrl(url, target)}
-    >
-      {children}
-    </Markdown>
-  </div>
-);
+}) {
+  return (
+    <div aria-busy={busy} className={LOOKS}>
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        components={COMPONENTS}
+        urlTransform={(url) => resolveUrl(url, target)}
+      >
+        {children}
+      </Markdown>
+    </div>
+  );
+});
