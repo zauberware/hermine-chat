@@ -234,6 +234,8 @@ Read [docs/shadow-dom.md](docs/shadow-dom.md) before you add styles, menus or di
 - Publish to npm under a tag of its own (`--tag beta`) or drop the step. Without a tag, npm refuses a prerelease or, in older versions, offers it as `latest`.
 - Mark the GitHub release as a prerelease.
 
+Version 2 needs a hermine.ai that has `GET /chat/agent`. The platform goes live first, without it the chat does not open.
+
 Until then `package.json` holds a prerelease of 2.0.0. The widget reports its errors under this version. Raise it without creating a tag:
 
 ```bash
