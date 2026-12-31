@@ -64,7 +64,7 @@ export function Dialog({
       </h2>
       <div
         id={textId}
-        className="min-h-0 overflow-y-auto overscroll-contain text-muted-foreground"
+        className="min-h-0 overflow-y-auto overscroll-contain scroll-hint-background text-muted-foreground"
       >
         {children}
       </div>

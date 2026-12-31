@@ -385,28 +385,24 @@ export const exportConversation = async (
 
 // GDPR Art. 17: permanently delete the visitor's own conversation on the
 // server (messages, files, analysis data) and clean up local storage.
+// "gone": the server does not know it, or its agent is no longer public.
 export const deleteConversationRemote = async (
   conversationId: string,
   baseUrl: string = DEFAULT_BASE_URL,
   fetchConfig: RequestInit = {}
-): Promise<boolean> => {
-  const token = getOwnershipToken(conversationId);
-  if (!token) {
-    console.error("HermineChat: no ownership token stored for this conversation.");
-    return false;
-  }
-
+): Promise<"deleted" | "gone" | undefined> => {
+  // Also without a token: another tab removes it when it deletes the conversation.
   const response = await request(`${baseUrl}/chat/conversations/${conversationId}`, {
-    ...fetchConfig,
+    ...withConversationToken(fetchConfig, conversationId),
     method: "DELETE",
-    headers: withOwnershipToken(fetchConfig.headers, token),
   });
+  if (response.status === 404) return "gone";
 
   if (!response.ok) {
     console.error(`HermineChat: conversation deletion failed (HTTP ${response.status}).`);
-    return false;
+    return undefined;
   }
 
   removeLocalConversation(conversationId);
-  return true;
+  return "deleted";
 };

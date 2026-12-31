@@ -39,6 +39,7 @@ export function PrivacyMenu({
   onDeleted: () => void;
 }) {
   const [open, setOpen] = useState<"menu" | "notice" | "deletion">();
+  const [exporting, setExporting] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const isOpen = open === "menu";
@@ -79,7 +80,9 @@ export function PrivacyMenu({
 
   const download = async () => {
     onResult(t("exporting"));
+    setExporting(true);
     const done = await exportConversation(...request).catch(() => false);
+    setExporting(false);
     onResult(
       done ? (
         t("exported")
@@ -90,34 +93,36 @@ export function PrivacyMenu({
   };
 
   const deleteChat = async () => {
-    const deleted = await deleteConversationRemote(...request).catch(
-      () => false,
+    const outcome = await deleteConversationRemote(...request).catch(
+      () => undefined,
     );
-    if (deleted) {
+    if (outcome) {
       // First, because the dialog gives the focus back to the menu.
       flushSync(close);
-      onResult(t("deleted"));
+      onResult(t(outcome));
       onDeleted();
     }
-    return deleted;
+    return outcome !== undefined;
   };
 
   const item = (
     Icon: LucideIcon,
     label: string,
-    onSelect: () => void,
-    look = "",
+    onSelect: false | (() => void),
+    look = "hover:bg-accent",
   ) => (
     <li>
       <button
         type="button"
+        aria-disabled={!onSelect}
         onClick={() => {
+          if (!onSelect) return;
           // This button goes away. A dialog gives the focus back to there, too.
           trigger.current?.focus();
           close();
           onSelect();
         }}
-        className={`flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-sm hover:bg-accent pointer-coarse:min-h-11 ${look}`}
+        className={`flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-sm aria-disabled:opacity-40 pointer-coarse:min-h-11 ${look}`}
       >
         <Icon className="size-4 shrink-0" />
         {label}
@@ -152,7 +157,11 @@ export function PrivacyMenu({
           ref={trigger}
           type="button"
           aria-expanded={isOpen}
-          onClick={() => setOpen(isOpen ? undefined : "menu")}
+          onClick={() => {
+            // So that the same result is news again.
+            if (!exporting) onResult(undefined);
+            setOpen(isOpen ? undefined : "menu");
+          }}
           className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
         >
           <Shield className="size-3.5" />
@@ -166,12 +175,13 @@ export function PrivacyMenu({
             {withActions && (
               <>
                 {item(Copy, t("copyId"), copyId)}
-                {item(Download, t("export"), download)}
+                {item(Download, t("export"), !exporting && download)}
                 {item(
                   Trash2,
                   t("deleteChat"),
-                  () => setOpen("deletion"),
-                  "text-destructive",
+                  // Not before the visitor has the copy.
+                  !exporting && (() => setOpen("deletion")),
+                  "text-destructive hover:bg-destructive hover:text-destructive-foreground",
                 )}
               </>
             )}
@@ -188,7 +198,7 @@ export function PrivacyMenu({
             </Button>
           }
         >
-          <MarkdownText target={target}>{privacyDisclaimer}</MarkdownText>
+          <MarkdownText>{privacyDisclaimer}</MarkdownText>
         </Dialog>
       )}
       {open === "deletion" && (

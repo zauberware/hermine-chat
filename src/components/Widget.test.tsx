@@ -625,7 +625,8 @@ it("deletes the chat only after a confirmation, then starts a new one", async ()
   click("Chat endgültig löschen");
   click("Endgültig löschen");
   // Impatient visitors.
-  click("Wird gelöscht …");
+  expect(screen.getByText("Wird gelöscht …")).toBeTruthy();
+  click("Endgültig löschen");
   click("Abbrechen");
   expect(screen.getByRole("alertdialog")).toBeTruthy();
   expect(deletions()).toHaveLength(1);
@@ -647,4 +648,48 @@ it("deletes the chat only after a confirmation, then starts a new one", async ()
   expect(screen.queryByText("Ihr Chat wurde endgültig gelöscht.")).toBeNull();
   await act(async () => {});
   removeLocalConversation("2");
+});
+
+it("says when the chat is no longer there, and starts a new one", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  await openMenu({}, () => new Response(null, { status: 404 }));
+  // Deleted in another tab, which has removed the token as well.
+  localStorage.removeItem("hermine_conversation_tokens");
+  click("Chat endgültig löschen");
+  click("Endgültig löschen");
+  expect(await screen.findByText(/^Diesen Chat gibt es/)).toBeTruthy();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await screen.findByRole("textbox");
+  expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/new"))).toHaveLength(2);
+});
+
+it("does not delete what is still being downloaded", async () => {
+  Object.assign(URL, { createObjectURL: () => "#", revokeObjectURL() {} });
+  let finish = (_: Response) => {};
+  await openMenu({}, () => new Promise((resolve) => (finish = resolve)));
+  click("Meine Daten herunterladen");
+  click("Datenschutz");
+  click("Chat endgültig löschen");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByText(/^Ihre Daten werden/)).toBeTruthy();
+
+  await act(async () => finish(Response.json({})));
+  expect(screen.getByText("Ihre Daten wurden heruntergeladen.")).toBeTruthy();
+  click("Chat endgültig löschen");
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+});
+
+it("shows the result of a choice until the menu or the chat is opened again", async () => {
+  vi.stubGlobal("navigator", { language: "de-DE" });
+  await openMenu();
+  const result = () => screen.queryByText(/^Ihre Chat-Kennung/);
+  click("Chat-Kennung kopieren");
+  expect(result()).toBeTruthy();
+  click("Datenschutz");
+  expect(result()).toBeNull();
+
+  click("Chat-Kennung kopieren");
+  click("Chat schließen");
+  click("Chat");
+  expect(result()).toBeNull();
 });

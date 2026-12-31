@@ -109,6 +109,13 @@ for (const width of [1280, 375]) {
     await expect(question).toContainText("konnte nicht gelöscht werden");
     expect(asked).toEqual(["GET token", "DELETE token"]);
 
+    // Nothing can be called off any more.
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(`${HERMINE}/chat/conversations/1`, async (route) => {
+      if (route.request().method() === "DELETE") await answered;
+      return route.fallback();
+    });
     status = 200;
     await page.route(`${HERMINE}/c/*/*/new`, (route) =>
       route.fulfill({
@@ -118,6 +125,10 @@ for (const width of [1280, 375]) {
     );
     const next = page.waitForRequest(`${HERMINE}/chat/conversations/2`);
     await question.getByText("Endgültig löschen", { exact: true }).click();
+    await expect(question).toContainText("Wird gelöscht …");
+    await page.keyboard.press("Escape");
+    await expect(question).toBeVisible();
+    answer();
     await next;
     await expect(question).toBeHidden();
     await expect(chat(page)).toContainText("Chat wurde endgültig gelöscht");

@@ -43,7 +43,7 @@ export function DeleteDialog({
               if (!(await onDelete())) setState("failed");
             }}
           >
-            {t(deleting ? "deleting" : "deleteConfirm")}
+            {t("deleteConfirm")}
           </Button>
         </>
       }
@@ -52,8 +52,9 @@ export function DeleteDialog({
       <p
         role="status"
         lang={language()}
-        className="text-destructive not-empty:mt-3"
+        className={`not-empty:mt-3 ${deleting ? "" : "text-destructive"}`}
       >
+        {deleting && t("deleting")}
         {state === "failed" && t("deleteFailed")}
       </p>
     </Dialog>
