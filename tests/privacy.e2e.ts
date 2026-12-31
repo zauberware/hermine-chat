@@ -257,7 +257,7 @@ for (const width of [1280, 375]) {
     await expect(log(page)).toContainText("Ab 8 Uhr.");
 
     await startNew.click();
-    await expect(question).toContainText("endgültig vom Server löschen");
+    await expect(question).toContainText("bleibt er auf dem Server gespeichert");
     // Enter must neither delete anything nor leave the chat.
     await expect(question.getByText("Abbrechen")).toBeFocused();
     for (const button of await question.getByRole("button").all()) {

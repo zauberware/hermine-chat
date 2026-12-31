@@ -284,11 +284,39 @@ it("asks again for another agent, and after version 1", async () => {
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
+it("lets visitors withdraw their consent when the chat cannot be loaded", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/new") ? new Response(null, { status: 503 }) : answer("1")(url),
+  );
+  await openLoaded();
+  await screen.findByText(/konnte nicht geladen werden/);
+  click("Datenschutz");
+  click("Zustimmung widerrufen");
+  expect(localStorage.getItem(CONSENT)).toBeNull();
+  // Agreeing again is another try.
+  fetchMock.mockImplementation(answer("1"));
+  await act(async () => click("Akzeptieren und loslegen"));
+  expect(await screen.findByRole("textbox")).toBeTruthy();
+});
+
+it("asks again when another tab withdraws the consent while the chat is loading", async () => {
+  localStorage.removeItem(CONSENT);
+  fetchMock.mockImplementation((url: string) =>
+    url.endsWith("/new") ? new Promise(() => {}) : answer("1")(url),
+  );
+  await openLoaded();
+  click("Akzeptieren und loslegen");
+  fireEvent(window, new StorageEvent("storage", { key: CONSENT, newValue: null }));
+  const accept = screen.getByRole("button", { name: "Akzeptieren und loslegen" });
+  expect(accept.getAttribute("aria-disabled")).not.toBe("true");
+});
+
 it("asks again after the consent was withdrawn, here or in another tab", async () => {
   await openMenu();
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Wann haben Sie" } });
   click("Zustimmung widerrufen");
-  expect(screen.getByText(/^Ihre Zustimmung ist widerrufen. Der bisherige Chat/)).toBeTruthy();
+  expect(screen.getByText("Ihre Zustimmung ist widerrufen.")).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(document.activeElement).toBe(chat());
   expect(disconnect).toHaveBeenCalledOnce();
@@ -357,6 +385,45 @@ it("speaks English where the browser is not German", async () => {
   vi.spyOn(navigator, "language", "get").mockReturnValue("fr");
   await openLoaded();
   expect(screen.getByRole("button", { name: "New conversation" })).toBeTruthy();
+});
+
+it("creates one conversation for one consent, also after the last one was deleted before", async () => {
+  localStorage.removeItem(CONSENT);
+  localStorage.setItem(CONVERSATION, '{"id":"7","token":"token"}');
+  await openLoaded();
+  click("Datenschutz");
+  click("Chat endgültig löschen");
+  await act(async () => click("Endgültig löschen"));
+  await act(async () => click("Akzeptieren und loslegen"));
+  await screen.findByRole("textbox");
+  expect(requested().filter((path) => path.endsWith("/new"))).toHaveLength(1);
+});
+
+it("creates no conversation without a consent when the last try has failed", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const works = answer("1");
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/new") ? new Response(null, { status: 503 }) : works(url),
+  );
+  await openLoaded({ privacyDisclaimerTtlHours: 0 });
+  await act(async () => click("Akzeptieren und loslegen"));
+  await screen.findByText(/konnte nicht geladen werden/);
+  click("Chat schließen");
+  fetchMock.mockImplementation(works);
+  fetchMock.mockClear();
+  await act(async () => click("Chat"));
+  expect(requested()).toEqual([]);
+  await act(async () => click("Akzeptieren und loslegen"));
+  await screen.findByRole("textbox");
+  expect(requested()).toEqual(["/c/account/agent/new", "/chat/conversations/1"]);
+});
+
+it("offers no actions for a conversation of version 1 that can be with another agent", async () => {
+  localStorage.removeItem(CONSENT);
+  localStorage.setItem("hermine_conversation_ids", '["7"]');
+  await openLoaded();
+  expect(screen.queryByRole("button", { name: "Datenschutz" })).toBeNull();
+  localStorage.removeItem("hermine_conversation_ids");
 });
 
 it("says that it loads, then that it failed, and tries again", async () => {
@@ -483,6 +550,30 @@ it("offers no deletion before a new conversation where the page hides it", async
   click("Neu beginnen");
   await vi.waitFor(() => expect(storedId()).toBe("8"));
   expect(deletions()).toHaveLength(0);
+});
+
+it.each([
+  [true, "Der bisherige Chat bleibt gespeichert, bis Sie ihn hier unter „Datenschutz“ löschen."],
+  [false, "Der bisherige Chat bleibt auf dem Server gespeichert."],
+])("says after a withdrawal what is still stored, with the actions: %s", async (privacyActionsEnabled, text) => {
+  await openAsked({ privacyActionsEnabled });
+  click("Datenschutz");
+  click("Zustimmung widerrufen");
+  expect(screen.getByText(`Ihre Zustimmung ist widerrufen. ${text}`)).toBeTruthy();
+});
+
+it("asks also when the last conversation of version 1 could not be loaded", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  localStorage.setItem("hermine_conversation_ids", '["7"]');
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/7") ? new Response(null, { status: 500 }) : answer("8")(url),
+  );
+  await openLoaded();
+  await screen.findByText(/konnte nicht geladen werden/);
+  click("Neue Unterhaltung");
+  expect(question()).toBeTruthy();
+  // It can be with another agent.
+  expect(screen.queryByRole("button", { name: "Löschen und neu beginnen" })).toBeNull();
 });
 
 it("asks also when the last conversation could not be loaded", async () => {

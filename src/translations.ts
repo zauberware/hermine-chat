@@ -103,7 +103,7 @@ const de = {
   newKeep: "Ohne Löschen neu beginnen",
   newStart: "Neu beginnen",
   newText:
-    "Den bisherigen Chat können Sie danach hier nicht mehr öffnen oder herunterladen. Sie können ihn jetzt endgültig vom Server löschen. Sonst bleibt er dort gespeichert, und Sie können ihn später nicht mehr selbst löschen.",
+    "Den bisherigen Chat können Sie danach hier nicht mehr öffnen. Möchten Sie ihn behalten, laden Sie ihn vorher unter „Datenschutz“ herunter. Ohne Löschen bleibt er auf dem Server gespeichert, und Sie können ihn später nicht mehr selbst löschen.",
   newTextStays:
     "Den bisherigen Chat können Sie danach hier nicht mehr öffnen. Er bleibt auf dem Server gespeichert.",
   newTitle: "Neue Unterhaltung beginnen?",
@@ -154,6 +154,8 @@ const de = {
   withdrawn: "Ihre Zustimmung ist widerrufen.",
   withdrawnChatStays:
     "Ihre Zustimmung ist widerrufen. Der bisherige Chat bleibt gespeichert, bis Sie ihn hier unter „Datenschutz“ löschen.",
+  withdrawnChatStored:
+    "Ihre Zustimmung ist widerrufen. Der bisherige Chat bleibt auf dem Server gespeichert.",
   you: "Sie:",
 };
 
@@ -254,7 +256,7 @@ const en: typeof de = {
   newKeep: "Start new without deleting",
   newStart: "Start new",
   newText:
-    "After this you can no longer open or download the previous chat here. You can permanently delete it from the server now. Otherwise it stays stored there, and you cannot delete it yourself later.",
+    "After this you can no longer open the previous chat here. If you want to keep it, download it first under “Data privacy”. If you do not delete it, it stays stored on the server, and you cannot delete it yourself later.",
   newTextStays:
     "After this you can no longer open the previous chat here. It stays stored on the server.",
   newTitle: "Start a new conversation?",
@@ -302,6 +304,8 @@ const en: typeof de = {
   withdrawn: "Your consent has been withdrawn.",
   withdrawnChatStays:
     "Your consent has been withdrawn. The previous chat stays stored until you delete it here under “Data privacy”.",
+  withdrawnChatStored:
+    "Your consent has been withdrawn. The previous chat stays stored on the server.",
   you: "You:",
 };
 

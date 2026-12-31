@@ -14,7 +14,7 @@ import {
   type IConversation,
 } from "../api";
 import type { WidgetSettings } from "../settings";
-import { storedConversations } from "../storedConversation";
+import { ownConversationId, storedConversations } from "../storedConversation";
 import { language, t } from "../translations";
 import { canCall } from "../useCall";
 import type { useConsent } from "../useConsent";
@@ -85,8 +85,7 @@ export function ChatWindow({
   const [question, setQuestion] = useState<"delete" | "new" | "newInCall">();
   const [exporting, setExporting] = useState(false);
   /** Whoever does not agree again can still download and delete the last chat. */
-  const conversationId =
-    conversation?.conversationId ?? storedConversations(settings)[0]?.id;
+  const conversationId = conversation?.conversationId ?? ownConversationId(settings);
   const withActions = settings.privacyActionsEnabled !== false;
 
   const download = async (id: string) => {
@@ -122,14 +121,23 @@ export function ChatWindow({
     setCallIn(undefined);
     chat.startNew();
   };
+  /** Whether the visitor has anything stored in the chat. */
+  const hasContent = () =>
+    atStake.current.chat ||
+    atStake.current.call ||
+    // Nobody knows as long as it is not loaded.
+    (chat.status === "failed" && storedConversations(settings).length > 0);
   const askForNew = () => {
-    // A chat that could not be loaded may have content.
-    const unknown = status === "failed" && conversationId !== undefined;
-    if (atStake.current.call) setQuestion("newInCall");
-    else if (atStake.current.chat || unknown) setQuestion("new");
-    else startNew();
+    if (!hasContent()) startNew();
+    else setQuestion(atStake.current.call ? "newInCall" : "new");
   };
 
+  // Also withdrawn in another tab.
+  useLayoutEffect(() => {
+    if (accepted) return;
+    setCallIn(undefined);
+    setStarting(false);
+  }, [accepted]);
   // Old news when the chat is opened again.
   useLayoutEffect(
     () => () => {
@@ -216,6 +224,7 @@ export function ChatWindow({
             clearResult();
             setStarting(true);
             consent.accept();
+            if (chat.status === "failed") chat.tryAgain();
           }}
         />
       )}
@@ -255,7 +264,7 @@ export function ChatWindow({
           {result}
         </p>
         <div className="flex flex-wrap items-center">
-          {agent && (!accepted || ready) && (
+          {agent && (!accepted || status !== "loading") && (
             <PrivacyMenu
               conversationId={withActions ? conversationId : undefined}
               notice={accepted ? agent.privacyDisclaimer?.trim() : undefined}
@@ -263,7 +272,15 @@ export function ChatWindow({
               onResult={setResult}
               onWithdraw={() => {
                 keepFocus();
-                setCallIn(undefined);
+                setResult(
+                  t(
+                    !hasContent()
+                      ? "withdrawn"
+                      : withActions && conversationId
+                        ? "withdrawnChatStays"
+                        : "withdrawnChatStored",
+                  ),
+                );
                 consent.withdraw();
               }}
               onExport={() => download(conversationId!)}
@@ -283,14 +300,14 @@ export function ChatWindow({
         <NewConversationDialog
           endsCall={question === "newInCall"}
           onDelete={
-            withActions
+            withActions && conversationId
               ? () => {
                   // Hangs up first, or the voice server would go on writing into the chat.
                   flushSync(() => {
                     setCallIn(undefined);
                     setQuestion("new");
                   });
-                  return deleteChat(conversationId!);
+                  return deleteChat(conversationId);
                 }
               : undefined
           }

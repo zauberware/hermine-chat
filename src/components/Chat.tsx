@@ -63,11 +63,11 @@ export function Chat({
     rate,
   } = useMessages(settings, conversation);
   const [draft, setDraft] = useState(takeAlong.current);
+  const started = hasStarted(messages, unsent);
   useLayoutEffect(() => {
     const texts = [...unsent.map(({ message }) => message.result), draft];
     takeAlong.current = failure === "gone" ? texts.join("\n").trim() : "";
   });
-  const started = hasStarted(messages, unsent);
   useLayoutEffect(() => {
     atStake.current.chat = started && failure !== "gone";
     return () => {
@@ -100,8 +100,8 @@ export function Chat({
     if (!starting) return;
     onStarted();
     // Unless the visitor has gone on in the page.
-    const root = field.current?.getRootNode() as Document | ShadowRoot;
-    if (root.activeElement) focusField();
+    const root = field.current?.getRootNode() as Document | ShadowRoot | undefined;
+    if (root?.activeElement) focusField();
   }, [starting]);
 
   const submit = (text: string) => {

@@ -22,11 +22,19 @@ const usedTokens = new Map<string, string>();
 export const getOwnershipToken = (id: string): string | undefined =>
   usedTokens.get(id) ?? readJson(TOKENS_V1)?.[id];
 
-/** The conversation with this agent. More than one only from version 1, and maybe with another agent. */
-export const storedConversations = (agent: AgentAddress): StoredConversation[] => {
-  const own: StoredConversation | null = readJson(keyFor(NAME, agent));
+const ownEntry = (agent: AgentAddress): Partial<StoredConversation> | null => {
+  const own = readJson(keyFor(NAME, agent));
   if (own?.token) usedTokens.set(own.id, own.token);
-  if (own) return own.id ? [own] : [];
+  return own;
+};
+
+/** Not set for one of version 1 before it was loaded: it can be with another agent. */
+export const ownConversationId = (agent: AgentAddress) => ownEntry(agent)?.id;
+
+/** The conversation with this agent. More than one only from version 1, and maybe with another agent. */
+export const storedConversations = (agent: AgentAddress): { id: string }[] => {
+  const own = ownEntry(agent);
+  if (own) return own.id ? [{ id: own.id }] : [];
   const ids: unknown = readJson(IDS_V1);
   return Array.isArray(ids) ? ids.map((id) => ({ id })) : [];
 };
@@ -41,15 +49,10 @@ export const storeConversation = (
   write(agent, { id, token });
 };
 
-/** For a conversation the server does not have for this agent any more. */
-export const forgetConversation = (agent: AgentAddress, id: string) => {
-  // Another tab can have started the next one.
-  if (storedConversations(agent).some((stored) => stored.id === id)) write(agent, {});
-};
-
 /** Also what version 1 has stored of it. Not before the server has deleted it. */
 export const forgetDeletedConversation = (agent: AgentAddress, id: string) => {
-  forgetConversation(agent, id);
+  // Another tab can have started the next one.
+  if (storedConversations(agent).some((stored) => stored.id === id)) write(agent, {});
   usedTokens.delete(id);
   const ids: unknown = readJson(IDS_V1);
   if (Array.isArray(ids) && ids.includes(id)) {

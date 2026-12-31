@@ -138,10 +138,7 @@ export function PrivacyMenu({
             {notice && (
               <>
                 {item(FileText, t("showNotice"), () => setOpen("notice"))}
-                {item(ShieldOff, t("withdraw"), () => {
-                  onResult(t(conversationId ? "withdrawnChatStays" : "withdrawn"));
-                  onWithdraw();
-                })}
+                {item(ShieldOff, t("withdraw"), onWithdraw)}
               </>
             )}
             {conversationId && (
