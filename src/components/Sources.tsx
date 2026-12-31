@@ -113,10 +113,10 @@ const COMPONENTS: Components = {
       <li className="max-w-full">
         <Link
           href={href!}
-          className="flex min-h-7 items-center gap-1.5 rounded-pill border border-border bg-card px-2.5 font-semibold transition-colors hover:text-foreground pointer-coarse:min-h-11"
+          className="flex min-h-7 items-center gap-1.5 rounded-pill border border-border bg-card px-2.5 py-1 font-semibold transition-colors hover:text-foreground pointer-coarse:min-h-11"
         >
           <Icon className="size-3.5 shrink-0 text-primary-text" />
-          <span title={String(children)} className="line-clamp-2 py-1 wrap-anywhere">
+          <span title={String(children)} className="line-clamp-2 wrap-anywhere">
             {children}
           </span>
         </Link>

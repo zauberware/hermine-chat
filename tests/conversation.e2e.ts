@@ -193,7 +193,7 @@ test("shows the source of an answer, rates it and comments on it, on a phone", a
   await openCustomerPage(page, { policy: customerPolicy });
   await openAndAccept(page);
   await chat(page).getByRole("button", { name: QUESTION }).click();
-  const name = "oeffnungszeiten-aller-stellen-der-stadtverwaltung-und-der-ortsteile";
+  const name = "oeffnungszeiten-aller-stellen-der-stadtverwaltung-und-der-ortsteile-".repeat(3);
   const href = `https://www.rathaus.example/service/zeiten/${name}`;
   await hermine.finish(`Ab 8 Uhr [1](${href}).`);
   const source = chat(page).getByRole("list", { name: "Quellen" }).getByRole("link");
