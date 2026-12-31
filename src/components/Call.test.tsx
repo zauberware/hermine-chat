@@ -51,7 +51,9 @@ const calls = (path: string) =>
 /** The end of the line in the browser. The test plays the other one. */
 class Peer {
   static last: Peer;
-  iceGatheringState = "complete";
+  /** Whether a new one knows its ways through the network at once. */
+  static gathering = "complete";
+  iceGatheringState = Peer.gathering;
   connectionState = "new";
   localDescription?: { sdp: string };
   addTrack = vi.fn();
@@ -61,6 +63,7 @@ class Peer {
   setRemoteDescription = vi.fn(async () => {});
   close = vi.fn();
   onconnectionstatechange?: () => void;
+  onicegatheringstatechange?: () => void;
   ontrack?: (event: unknown) => void;
   ondatachannel?: (event: unknown) => void;
   channel = {
@@ -86,7 +89,7 @@ class Peer {
 class Loudspeaker {
   static last: Loudspeaker;
   srcObject: { tracks: unknown[] } | null = null;
-  play = vi.fn(async () => {});
+  play = vi.fn(async (): Promise<void> => {});
   constructor() {
     Loudspeaker.last = this;
   }
@@ -133,6 +136,7 @@ beforeEach(() => {
     [CALL]: () => Response.json({ id: "7", ice_servers: ICE_SERVERS }),
     [`${CALL}/7/connect`]: () => Response.json({ sdp: "answer", type: "answer" }),
   };
+  Peer.gathering = "complete";
   track = { stop: vi.fn(), enabled: true };
   getUserMedia = vi.fn(async () => ({
     getTracks: () => [track],
@@ -150,7 +154,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 const noButton = () =>
@@ -204,7 +208,7 @@ it("calls the assistant, mutes, hangs up and shows what was said", async () => {
   await peer.becomes("connected");
   expect(screen.getByText("Ich höre zu …")).toBeTruthy();
   await peer.says({ type: "state", state: "speaking" });
-  expect(screen.getByText("Der Assistent spricht …")).toBeTruthy();
+  expect(screen.getByText("Die KI spricht …")).toBeTruthy();
   await peer.says({ type: "state", state: "thinking" });
   expect(screen.getByText("Einen Moment bitte …")).toBeTruthy();
   await peer.says({ type: "state", state: "idle" });
@@ -250,16 +254,26 @@ it("says that a new conversation ends the call, and hangs up before the chat is 
 
   await click("Neue Unterhaltung");
   let hungUp: boolean | undefined;
+  let askedAgain = false;
   const answer = fetchMock.getMockImplementation()!;
   fetchMock.mockImplementation(async (url, init) => {
-    if (init?.method !== "DELETE") return answer(url, init);
-    hungUp = Peer.last.close.mock.calls.length > 0;
-    return Response.json({ status: "deleted" });
+    if (init?.method === "DELETE") {
+      hungUp = Peer.last.close.mock.calls.length > 0;
+      return Response.json({ status: "deleted" });
+    }
+    if (url.endsWith("/new")) return Response.json({ conversation_id: "2" });
+    if (url.endsWith("/chat/conversations/2")) return Response.json({ messages, voice });
+    askedAgain ||= hungUp !== undefined;
+    return answer(url, init);
   });
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   await click("Löschen und neu beginnen");
   expect(hungUp).toBe(true);
   expect(track.stop).toHaveBeenCalled();
   expect(await screen.findByText("Ihr Chat wurde endgültig gelöscht.")).toBeTruthy();
+  // Not even for the last words of the call.
+  await seconds(5);
+  expect(askedAgain).toBe(false);
 });
 
 it("hangs up before the chat is deleted from the menu, and says so", async () => {
@@ -340,7 +354,7 @@ it("waits for a connection that comes back, and says so when it does not", async
   // Whoever uses the keyboard must not end up in the page.
   expect(document.activeElement).toBe(button("Stummschalten"));
   await peer.becomes("connected");
-  expect(screen.getByText("Der Assistent spricht …")).toBeTruthy();
+  expect(screen.getByText("Die KI spricht …")).toBeTruthy();
   await peer.becomes("failed");
   expect(screen.getByText(/Verbindung ist abgebrochen/)).toBeTruthy();
   expect(track.stop).toHaveBeenCalled();
@@ -359,6 +373,48 @@ it("ignores what it does not understand, and a line that the server has replaced
   expect(button("Auflegen")).toBeTruthy();
   await act(async () => own.onclose!());
   expect(screen.getByText(/Verbindung ist abgebrochen/)).toBeTruthy();
+});
+
+it("sends an offer that names all ways to the browser", async () => {
+  Peer.gathering = "gathering";
+  await dial();
+  expect(calls(`${CALL}/7/connect`)).toHaveLength(0);
+  const peer = Peer.last;
+  peer.localDescription = { sdp: "offer with all ways" };
+  peer.iceGatheringState = "complete";
+  await act(async () => peer.onicegatheringstatechange!());
+  const [[, { body }]] = calls(`${CALL}/7/connect`);
+  expect(JSON.parse(String(body)).sdp).toBe("offer with all ways");
+});
+
+it("does not wait long for a way that nobody finds", async () => {
+  Peer.gathering = "gathering";
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await dial();
+  await seconds(3);
+  expect(calls(`${CALL}/7/connect`)).toHaveLength(1);
+});
+
+it("ends a call that the visitor cannot hear", async () => {
+  await dial();
+  Loudspeaker.last.play.mockRejectedValue(new DOMException("", "NotAllowedError"));
+  await act(async () => Peer.last.ontrack!({ track: {} }));
+  expect(screen.getByText(/nicht aufgebaut werden/)).toBeTruthy();
+  expect(Peer.last.close).toHaveBeenCalled();
+});
+
+it("keeps the focus in the chat when the call is over", async () => {
+  await dial();
+  await Peer.last.becomes("connected");
+  button("Auflegen").focus();
+  await Peer.last.says({ type: "session_end", reason: "idle" });
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Sprachanruf" }));
+
+  await click("Anruf starten");
+  await Peer.last.becomes("connected");
+  button("Auflegen").focus();
+  await click("Auflegen");
+  expect(document.activeElement).toBe(screen.getByRole("textbox"));
 });
 
 it("does not end a call that is on when the time to connect is over", async () => {
@@ -400,7 +456,7 @@ it("does not call before the answer that is being written is complete", async ()
   vi.useFakeTimers({ shouldAdvanceTime: true });
   await dial();
   expect(getUserMedia).not.toHaveBeenCalled();
-  expect(screen.getByText(/schreibt noch eine Antwort. Danach können Sie anrufen/)).toBeTruthy();
+  expect(screen.getByText("Die KI schreibt noch eine Antwort. Danach können Sie anrufen.")).toBeTruthy();
   messages = [question, message({ id: "a1", result: "Ein Moment." })];
   await seconds(11);
   await click("Anruf starten");

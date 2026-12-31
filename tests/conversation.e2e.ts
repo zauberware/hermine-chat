@@ -362,7 +362,7 @@ test("calls the assistant and shows afterwards what was said, on a phone", async
   await expect(call.getByText(/keine Leitung frei/)).toBeVisible();
 
   await call.getByRole("button", { name: "Anruf starten" }).click();
-  await expect(call.getByText("Der Assistent spricht …")).toBeVisible();
+  await expect(call.getByText("Die KI spricht …")).toBeVisible();
   // Without an audio device, as in the container, Firefox has no sound.
   const hears = (sound: boolean) =>
     browserName === "firefox" ||

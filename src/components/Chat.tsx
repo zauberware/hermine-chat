@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { IAgent, IConversation } from "../api";
 import type { WidgetSettings } from "../settings";
@@ -93,6 +93,14 @@ export function Chat({
     readAloud.stop();
     dictation.release();
   }, [calling]);
+  const [callsOver, setCallsOver] = useState(0);
+  // Waits while the chat is closed. Ends with the conversation: the next one does not need it.
+  useEffect(() => {
+    if (callsOver === 0) return;
+    reload();
+    const timer = setTimeout(reload, LAST_WORDS_MS);
+    return () => clearTimeout(timer);
+  }, [callsOver, reload]);
 
   /** On a phone, the keyboard would cover the messages. */
   const focusField = () => {
@@ -123,10 +131,7 @@ export function Chat({
         answering={running}
         escape={escape}
         atStake={atStake}
-        onOver={() => {
-          reload();
-          setTimeout(reload, LAST_WORDS_MS);
-        }}
+        onOver={() => setCallsOver((count) => count + 1)}
         onClose={() => {
           flushSync(onCallEnd);
           focusField();
