@@ -569,6 +569,20 @@ it("does not take over the rating of the last answer", async () => {
   fireEvent.click(button("Antwort neu erzeugen"));
   await receive({ result: "Um 8.", is_finished: true, has_errors: false });
   expect(pressed("Antwort war nicht hilfreich")).toBe(false);
+
+  // Not even one that is still on its way.
+  let save = (_: Response) => {};
+  respond = (path) =>
+    path.endsWith("/feedback")
+      ? new Promise<Response>((resolve) => (save = resolve))
+      : Response.json({ status: "ok" });
+  fireEvent.click(button("Antwort war nicht hilfreich"));
+  fireEvent.click(button("Antwort neu erzeugen"));
+  await act(async () =>
+    save(Response.json({ feedback: { sentiment: "negative" } })),
+  );
+  await receive({ result: "Um 9.", is_finished: true, has_errors: false });
+  expect(pressed("Antwort war nicht hilfreich")).toBe(false);
 });
 
 it("keeps the answer when it cannot be created again", async () => {

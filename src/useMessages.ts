@@ -222,10 +222,13 @@ export function useMessages(
 
   /** Resolves to false if the feedback could not be saved. */
   const rate = async (answer: IMessage, feedback: IFeedback) => {
+    const before = rewrites.current;
     const sentiment = await sendFeedback(answer.id, ...server, feedback).catch(
       () => undefined,
     );
     if (sentiment === undefined) return false;
+    // By now, there may be another answer.
+    if (before !== rewrites.current) return true;
     change(answer.id, (message) => ({
       ...message,
       feedback_sentiment: sentiment,
