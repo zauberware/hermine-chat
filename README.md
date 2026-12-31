@@ -110,7 +110,7 @@ If you installed the widget via npm, only failed requests to hermine.ai and conv
 
 Call `HermineChat()` once per page. While the widget is there, every further call is ignored, with a warning in the browser console.
 
-It returns a function that removes the widget and ends an open chat, a call and a recording. After that you can call `HermineChat()` again, the chat is still there.
+The first call returns a function that removes the widget and ends an open chat, a call and a recording. What an ignored call returns does nothing. After that you can call `HermineChat()` again, the chat is still there.
 
 ```javascript
 const removeChat = HermineChat({ accountId: "<your-account-id>", agentSlug: "<your-agent-slug>" });
