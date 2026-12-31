@@ -1,0 +1,96 @@
+import { Mic, MicOff, Phone, PhoneOff } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
+import { language, t } from "../translations";
+import { useCall } from "../useCall";
+import type { Server } from "../useMessages";
+import { AgentAvatar } from "./AgentAvatar";
+import { Button } from "./Button";
+import { RecordingWave } from "./RecordingWave";
+
+/** What takes turns while the visitor talks. A screen reader would talk over it. */
+const TURNS = ["listening", "answering", "callSpeaking"];
+
+/** A call with the assistant, in place of the messages. */
+export function Call({
+  server,
+  name,
+  image,
+  onClose,
+}: {
+  server: Server;
+  name: string;
+  image?: string | null;
+  onClose: () => void;
+}) {
+  const { state, result, microphone, muted, start, hangUp, toggleMute } =
+    useCall(server);
+  const view = useRef<HTMLDivElement>(null);
+  const active = state !== undefined;
+  const connected = active && TURNS.includes(state);
+
+  // The button that was clicked is gone.
+  useLayoutEffect(() => view.current?.focus({ preventScroll: true }), []);
+  useLayoutEffect(() => {
+    // Unless the visitor has gone on in the page.
+    const now = document.activeElement;
+    if (!now || now === document.body) view.current?.focus({ preventScroll: true });
+  }, [active]);
+
+  return (
+    <div
+      ref={view}
+      role="group"
+      aria-label={t("call")}
+      tabIndex={-1}
+      lang={language()}
+      className="mx-auto flex min-h-0 w-full max-w-sm flex-1 flex-col items-center gap-4 overflow-y-auto p-6 text-center outline-none *:shrink-0"
+    >
+      <AgentAvatar
+        image={image}
+        name={name}
+        className={`mt-auto size-24 text-lg transition-shadow ${state === "callSpeaking" ? "ring-4 ring-primary-text" : ""}`}
+      />
+      <div role="status" className="empty:hidden">
+        {active && !connected && t(state)}
+        {result && t(result)}
+        {connected && muted && t("callMuted")}
+      </div>
+      {connected && !(muted && state === "listening") && <p>{t(state)}</p>}
+      {connected && microphone && <RecordingWave stream={microphone} />}
+      {!active && <p className="text-sm text-muted-foreground">{t("callNotice")}</p>}
+      <div className="mb-auto flex flex-wrap justify-center gap-3">
+        {active ? (
+          <>
+            {connected && (
+              <Button look="outline" onClick={toggleMute}>
+                {muted ? <MicOff /> : <Mic />}
+                {t(muted ? "callUnmute" : "callMute")}
+              </Button>
+            )}
+            <Button
+              look="destructive"
+              onClick={() => {
+                hangUp();
+                onClose();
+              }}
+            >
+              <PhoneOff />
+              {t("callHangUp")}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button look="primary" onClick={start}>
+              <Phone />
+              {t("callStart")}
+            </Button>
+            {/* Where the visitor may be about to hang up when the call ends on its own. */}
+            <Button look="outline" onClick={onClose}>
+              {t("callBack")}
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

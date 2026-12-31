@@ -1,0 +1,175 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { Busy, connectCall, failureOf, prepareCall } from "./api";
+import type { Server } from "./useMessages";
+import { reported } from "./utils/errorReporting";
+import { microphoneFailure, type MicrophoneFailure } from "./utils/microphone";
+
+/** From the microphone until the visitor can speak. Browsers can take very long to give up. */
+const GIVE_UP_MS = 45_000;
+/** For the ways through the network. The most useful ones are found at once. */
+const GATHERING_MS = 2000;
+
+/** What the browser needs for a call. It has no microphone on a page without HTTPS. */
+export const canCall = () =>
+  typeof RTCPeerConnection !== "undefined" && navigator.mediaDevices !== undefined;
+
+type State =
+  | "microphoneWaiting"
+  | "callConnecting"
+  | "callInterrupted"
+  | "listening"
+  | "answering"
+  | "callSpeaking";
+
+type Result =
+  | MicrophoneFailure
+  | "callBusy"
+  | "callEnded"
+  | "callEndedIdle"
+  | "callEndedLimit"
+  | "callFailed"
+  | "callLost"
+  | "callRefused"
+  | "tooManyRequests";
+
+/** The server also knows `idle` and `listening`. */
+const TURNS: Record<string, State> = {
+  thinking: "answering",
+  speaking: "callSpeaking",
+};
+const ENDS: Record<string, Result> = {
+  idle: "callEndedIdle",
+  max_duration: "callEndedLimit",
+  cost_cap: "callEndedLimit",
+};
+
+/** The server wants an offer that already names all ways to the browser. */
+const gathered = (peer: RTCPeerConnection) =>
+  new Promise<void>((resolve) => {
+    const check = () => {
+      if (peer.iceGatheringState === "complete") resolve();
+    };
+    peer.onicegatheringstatechange = check;
+    check();
+    setTimeout(resolve, GATHERING_MS);
+  });
+
+/** A call with the assistant. The sound goes between the browser and the voice server. */
+export function useCall(server: Server) {
+  /** Set from the click until the call is over. */
+  const [state, setState] = useState<State>();
+  /** Why the last call is over. */
+  const [result, setResult] = useState<Result>();
+  const [microphone, setMicrophone] = useState<MediaStream>();
+  const [muted, setMuted] = useState(false);
+  const attempt = useRef<AbortController>(undefined);
+
+  /** Ends the call, whatever it is at. The microphone must not stay on. */
+  const end = (next?: Result) => {
+    attempt.current?.abort();
+    attempt.current = undefined;
+    setState(undefined);
+    setMicrophone(undefined);
+    setMuted(false);
+    setResult(next);
+  };
+  // When the chat is closed, too.
+  useLayoutEffect(() => () => end(), []);
+
+  const start = async () => {
+    end();
+    const controller = new AbortController();
+    const { signal } = controller;
+    attempt.current = controller;
+    const finish = (next: Result) => {
+      if (!signal.aborted) end(next);
+    };
+    /** What still arrives from a call that is over does not count. */
+    const become = (next: State) => {
+      if (!signal.aborted) setState(next);
+    };
+
+    setState("microphoneWaiting");
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (error) {
+      return finish(microphoneFailure(error));
+    }
+    const release = () => stream.getTracks().forEach((track) => track.stop());
+    // The chat can be closed while the browser asks the visitor.
+    if (signal.aborted) return release();
+    signal.addEventListener("abort", release);
+    setMicrophone(stream);
+    setState("callConnecting");
+
+    const timer = setTimeout(() => finish("callFailed"), GIVE_UP_MS);
+    signal.addEventListener("abort", () => clearTimeout(timer));
+    try {
+      const { id, ice_servers } = await prepareCall(...server, signal);
+      const peer = new RTCPeerConnection({ iceServers: ice_servers });
+      let channel: RTCDataChannel;
+      const listenTo = (next: RTCDataChannel) => {
+        channel = next;
+        channel.onmessage = ({ data }) => {
+          const { type, state, reason } = JSON.parse(data);
+          if (type === "state") become(TURNS[state] ?? "listening");
+          else if (type === "session_end") finish(ENDS[reason] ?? "callEnded");
+        };
+        // Long before the connection counts as failed.
+        channel.onclose = () => finish("callLost");
+      };
+      listenTo(peer.createDataChannel("control"));
+      // The server can use this one or open its own.
+      peer.ondatachannel = (event) => listenTo(event.channel);
+      const audio = new Audio();
+      signal.addEventListener("abort", () => {
+        audio.srcObject = null;
+        if (channel.readyState === "open") channel.send('{"type":"bye"}');
+        peer.close();
+      });
+
+      stream.getTracks().forEach((track) => peer.addTrack(track, stream));
+      peer.ontrack = ({ track }) => {
+        audio.srcObject = new MediaStream([track]);
+        reported(audio.play()).catch(() => finish("callFailed"));
+      };
+      peer.onconnectionstatechange = () => {
+        if (peer.connectionState === "connected") {
+          clearTimeout(timer);
+          become("listening");
+        } else if (peer.connectionState === "disconnected") {
+          // Comes back on its own, or fails.
+          become("callInterrupted");
+        } else if (peer.connectionState === "failed") {
+          finish("callLost");
+        }
+      };
+
+      await peer.setLocalDescription();
+      await gathered(peer);
+      signal.throwIfAborted();
+      const sdp = await connectCall(id, peer.localDescription!.sdp, ...server, signal);
+      await peer.setRemoteDescription({ type: "answer", sdp });
+    } catch (error) {
+      finish(
+        error instanceof Busy
+          ? "callBusy"
+          : failureOf(error, "callRefused", "callFailed"),
+      );
+    }
+  };
+
+  return {
+    state,
+    result,
+    microphone,
+    muted,
+    start,
+    hangUp: () => end(),
+    toggleMute: () => {
+      microphone?.getAudioTracks().forEach((track) => (track.enabled = muted));
+      setMuted(!muted);
+    },
+  };
+}

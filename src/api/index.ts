@@ -33,6 +33,8 @@ export interface IMessage {
   /** What the visitor thinks of the answer, and why. */
   feedback_sentiment?: Sentiment | null;
   feedback?: string | null;
+  /** Of what was said in a call, and of the call itself. */
+  voice_session_id?: string | null;
   /** Of a question: what was done for the answer, by id. The server does not keep them. */
   steps?: Map<string, IStep>;
 }
@@ -79,12 +81,15 @@ export class TooManyRequests extends Error {}
 /** A spending or request limit refuses the next answer. */
 export class LimitReached extends Error {}
 
+/** The server has no room for one more, for example no free line for a call. */
+export class Busy extends Error {}
+
 /** The server will not do this, also not when it is asked again. */
 export class Refused extends Error {}
 
 /** What to tell the visitor. */
 export const failureOf = <T extends string>(error: unknown, refused: T, failed: T) => {
-  if (error instanceof Refused) return refused;
+  if (error instanceof Refused || error instanceof LimitReached) return refused;
   return error instanceof TooManyRequests ? "tooManyRequests" : failed;
 };
 
@@ -93,6 +98,7 @@ const request = async (url: string, init?: RequestInit) => {
   const response = await reported(fetch(url, init));
   if (response.status === 429) throw new TooManyRequests();
   if (response.status === 402) throw new LimitReached();
+  if (response.status === 503) throw new Busy();
   if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
   return response;
 };
@@ -308,6 +314,43 @@ export const loadSpeech = async (
   const audio = await request(`${url}/tts_audio`, init);
   if (!audio.ok) throw new Error(`HTTP ${audio.status}`);
   return reported(audio.arrayBuffer());
+};
+
+/** Asks for a call. Resolves to its id and the servers that help the browser to get through. */
+export const prepareCall = async (
+  conversationId: string,
+  baseUrl: string,
+  fetchConfig: RequestInit,
+  signal: AbortSignal
+): Promise<{ id: string; ice_servers: RTCIceServer[] }> => {
+  const response = await request(`${baseUrl}/conversations/${conversationId}/voice_session`, {
+    ...withConversationToken(fetchConfig, conversationId),
+    method: "POST",
+    signal,
+  });
+  if (!response.ok) throw new Refused();
+  return readJson(response);
+};
+
+/** Connects a prepared call. Takes the offer of the browser, resolves to the answer of the voice server. */
+export const connectCall = async (
+  callId: string,
+  sdp: string,
+  conversationId: string,
+  baseUrl: string,
+  fetchConfig: RequestInit,
+  signal: AbortSignal
+): Promise<string> => {
+  const url = `${baseUrl}/conversations/${conversationId}/voice_session/${callId}/connect`;
+  // The language the assistant speaks.
+  const response = await request(`${url}?locale=${language()}`, {
+    ...withConversationToken(fetchConfig, conversationId),
+    method: "POST",
+    body: JSON.stringify({ sdp }),
+    signal,
+  });
+  if (!response.ok) throw new Refused();
+  return (await readJson(response)).sdp;
 };
 
 /** Resolves to false if the server refused it. */

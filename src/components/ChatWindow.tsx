@@ -7,6 +7,7 @@ import {
 import type { WidgetSettings } from "../settings";
 import { language, t } from "../translations";
 import type { useConversation } from "../useConversation";
+import { canCall } from "../useCall";
 import { useConsent } from "../useConsent";
 import { Button } from "./Button";
 import { Chat } from "./Chat";
@@ -45,8 +46,20 @@ export function ChatWindow({
   /** What came of a choice in the privacy menu. */
   const [result, setResult] = useState<ReactNode>();
   const clearResult = () => setResult(undefined);
+  /** Shows the call in place of the messages. */
+  const [calling, setCalling] = useState(false);
   // Old news when the chat is opened again.
-  useLayoutEffect(() => clearResult, []);
+  useLayoutEffect(
+    () => () => {
+      clearResult();
+      setCalling(false);
+    },
+    [],
+  );
+  const startNew = () => {
+    setCalling(false);
+    chat.startNew();
+  };
 
   return (
     <div
@@ -54,6 +67,10 @@ export function ChatWindow({
       role="dialog"
       aria-label={title}
       tabIndex={-1}
+      onKeyDown={(event) => {
+        // It would close the chat, and hang up by accident.
+        if (calling && event.key === "Escape") event.stopPropagation();
+      }}
       className={`fixed inset-0 z-10 flex flex-col overflow-hidden bg-background outline-none ${
         fullScreen
           ? ""
@@ -68,8 +85,16 @@ export function ChatWindow({
         onFullScreen={onFullScreen}
         onNewConversation={() => {
           clearResult();
-          chat.startNew();
+          startNew();
         }}
+        onCall={
+          status === "ready" && consent.accepted && !calling && canCall()
+            ? () => {
+                clearResult();
+                setCalling(true);
+              }
+            : undefined
+        }
         onClose={onClose}
       />
       {status === "ready" && conversation ? (
@@ -83,6 +108,12 @@ export function ChatWindow({
             consent.accept();
           }}
           onSend={clearResult}
+          title={title}
+          calling={calling}
+          onCallEnd={() => {
+            keepFocus();
+            setCalling(false);
+          }}
         />
       ) : (
         <div
@@ -124,7 +155,7 @@ export function ChatWindow({
               onResult={setResult}
               onDeleted={() => {
                 keepFocus();
-                chat.startNew();
+                startNew();
               }}
             />
           )}

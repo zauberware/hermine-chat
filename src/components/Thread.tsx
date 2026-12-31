@@ -83,7 +83,10 @@ export function Thread({
           <AnswerActions
             answer={message}
             onRate={(feedback) => onRate(message, feedback)}
-            onRegenerate={message === last ? regenerate : undefined}
+            // For what was said in a call, the server has no request to repeat.
+            onRegenerate={
+              message === last && !message.voice_session_id ? regenerate : undefined
+            }
             readAloud={
               readAloud && {
                 state:

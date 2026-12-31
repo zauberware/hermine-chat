@@ -73,6 +73,8 @@ If the agent allows public voice input, visitors can dictate their message. The 
 
 If the agent allows read aloud in the widget, visitors can listen to an answer. This needs no `media-src` in your Content Security Policy, the audio is loaded from `https://app.hermine.ai` through `connect-src`.
 
+If the agent allows public voice calls, visitors can talk to the assistant. The button is at the top of the chat once they have agreed to the privacy notice. A call needs HTTPS and the microphone too, but no change of your Content Security Policy. It ends when the visitor closes the chat or leaves the page. What was said is in the chat afterwards.
+
 ### Error reporting
 
 The widget reports its own errors to `sentry.zauberware.com`, so that we can fix them. If your page has a Content Security Policy, allow this host in `connect-src`. A report contains the error, the version of the widget, the address of the page without its query string and the browser. Sentry also stores the IP address the report comes from. Errors of your page, sessions and performance data are not recorded, and a Sentry of your own is not affected.

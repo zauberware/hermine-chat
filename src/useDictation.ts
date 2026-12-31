@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { failureOf, transcribe } from "./api";
 import type { Server } from "./useMessages";
+import { microphoneFailure, type MicrophoneFailure } from "./utils/microphone";
 
 const MAX_RECORDING_MS = 5 * 60_000;
 /** The server does not always say that it has failed. */
@@ -17,18 +18,12 @@ const recordingType = () =>
     : undefined;
 
 type Result =
+  | MicrophoneFailure
   | "dictated"
   | "dictationEmpty"
   | "dictationFailed"
   | "dictationRefused"
-  | "microphoneDenied"
-  | "microphoneFailed"
   | "tooManyRequests";
-
-const microphoneFailure = (error: unknown): Result =>
-  (error as Error | undefined)?.name === "NotAllowedError"
-    ? "microphoneDenied"
-    : "microphoneFailed";
 
 /** Turns what the visitor says into a text. */
 export function useDictation(server: Server, onText: (text: string) => void) {

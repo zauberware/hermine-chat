@@ -1,3 +1,4 @@
+import { Phone } from "lucide-react";
 import { memo } from "react";
 import type { IMessage } from "../api";
 import { language, t } from "../translations";
@@ -7,7 +8,7 @@ import { MarkdownText } from "./MarkdownText";
 export const hasFailed = ({ has_errors, is_finished, result }: IMessage) =>
   has_errors || (is_finished && !result?.trim());
 
-/** A question in a bubble or an answer. What else the chat holds, for example a call, is not shown. */
+/** A question in a bubble, an answer, or the beginning of a call. */
 export const Message = memo(function Message({
   message,
   target,
@@ -20,6 +21,17 @@ export const Message = memo(function Message({
     return (
       <p className="max-w-[80%] self-end rounded-lg border border-border bg-card px-4 py-3 wrap-break-word whitespace-pre-wrap shadow-(--hermine-shadow-bubble)">
         {result}
+      </p>
+    );
+  }
+  if (message_type === "voice_call") {
+    return (
+      <p
+        lang={language()}
+        className="-mb-3 flex items-center gap-1.5 text-xs text-muted-foreground"
+      >
+        <Phone className="size-3 shrink-0" />
+        {t("call")}
       </p>
     );
   }

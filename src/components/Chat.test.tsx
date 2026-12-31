@@ -53,7 +53,7 @@ const show = (
   settings: Partial<ISettings> = {},
   accepted = true,
 ) => {
-  const chat = (
+  const chat = (calling = false) => (
     <Chat
       settings={
         adoptSettings({
@@ -73,14 +73,18 @@ const show = (
       accepted={accepted}
       onAccept={() => {}}
       onSend={() => {}}
+      title="Bürgerservice"
+      calling={calling}
+      onCallEnd={() => {}}
     />
   );
   // As in the widget, which keeps the closed chat.
-  const { rerender, ...rest } = render(<Activity>{chat}</Activity>);
+  const { rerender, ...rest } = render(<Activity>{chat()}</Activity>);
   return {
     ...rest,
-    close: () => rerender(<Activity mode="hidden">{chat}</Activity>),
-    reopen: () => rerender(<Activity>{chat}</Activity>),
+    close: () => rerender(<Activity mode="hidden">{chat()}</Activity>),
+    reopen: () => rerender(<Activity>{chat()}</Activity>),
+    call: () => rerender(<Activity>{chat(true)}</Activity>),
   };
 };
 
@@ -1135,6 +1139,23 @@ it("ends a recording after 5 minutes, and discards it when the chat is closed", 
   expect(screen.getByText(/Ich höre zu/)).toBeTruthy();
 });
 
+it("finishes a recording when the visitor calls, and keeps its text for later", async () => {
+  vi.useFakeTimers();
+  microphone();
+  respond = (path) =>
+    Response.json(
+      path.endsWith("/generate_stt")
+        ? { job_id: "1" }
+        : { status: "completed", text: "Hallo" },
+    );
+  const { call, reopen } = show(dictating);
+  await click("Diktieren");
+  call();
+  await seconds(1);
+  reopen();
+  expect(field().value).toBe("Hallo");
+});
+
 it("does not keep the microphone when the chat is closed before the visitor allows it", async () => {
   const { track } = microphone();
   show(dictating);
@@ -1242,13 +1263,14 @@ it("reads one answer at a time, until its end or a click", async () => {
   expect(audioSession.type).toBe("ambient");
 });
 
-it("stops reading when the chat is closed, the answer is written again or the visitor dictates", async () => {
+it("stops reading when the chat is closed, the answer is written again or the visitor calls or dictates", async () => {
   const { contexts } = loudspeaker();
   microphone();
   answers();
   respond = () => Response.json({ status: "ready" });
+  let view: ReturnType<typeof show>;
   const start = async () => {
-    show({ voice: { ...voice, readAloud: true, dictation: true } });
+    view = show({ voice: { ...voice, readAloud: true, dictation: true } });
     await click(
       screen.getAllByRole("button", { name: "Antwort vorlesen" }).at(-1)!,
     );
@@ -1257,6 +1279,7 @@ it("stops reading when the chat is closed, the answer is written again or the vi
   };
   for (const stop of [
     async () => cleanup(),
+    async () => view.call(),
     () => click("Antwort neu erzeugen"),
     () => click("Diktieren"),
   ]) {
