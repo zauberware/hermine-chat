@@ -7,22 +7,20 @@ import { MarkdownText } from "./MarkdownText";
 /** The privacy notice of the agent, in place of the field until the visitor agrees. */
 export function Consent({
   text,
-  target,
   onAccept,
 }: {
   text: string;
-  target: string;
   onAccept: () => void;
 }) {
   const title = useId();
   return (
-    <div className="flex min-h-0 flex-col gap-3 border-t border-border p-3">
-      {/* A long text scrolls, the button stays in sight. */}
+    <div className="flex max-h-3/4 flex-col gap-3 border-t border-border p-3">
+      {/* A long text scrolls, the button and the end of the chat stay in sight. */}
       <div
         role="region"
         aria-labelledby={title}
         tabIndex={0}
-        className="max-h-60 space-y-2 overflow-y-auto overscroll-contain rounded-lg bg-muted p-3 text-sm text-muted-foreground focus-visible:-outline-offset-2"
+        className="min-h-0 space-y-2 overflow-y-auto overscroll-contain rounded-lg bg-muted scroll-hint-muted p-3 text-sm text-muted-foreground focus-visible:-outline-offset-2"
       >
         <p
           id={title}
@@ -32,7 +30,7 @@ export function Consent({
           <ShieldCheck className="size-4 shrink-0 text-primary" />
           {t("consentTitle")}
         </p>
-        <MarkdownText target={target}>{text}</MarkdownText>
+        <MarkdownText>{text}</MarkdownText>
       </div>
       <Button look="primary" lang={language()} onClick={onAccept}>
         {t("consentAccept")}
