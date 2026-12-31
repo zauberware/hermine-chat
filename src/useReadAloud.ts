@@ -1,14 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { loadSpeech, Refused, TooManyRequests } from "./api";
-import type { WidgetSettings } from "./settings";
-import { createFetchConfig } from "./utils";
+import { failureOf, loadSpeech } from "./api";
+import type { Server } from "./useMessages";
 import { reported } from "./utils/errorReporting";
 
 /** The server does not say that it has failed. */
 const GIVE_UP_MS = 90_000;
 
 export type SpeechState =
-  | "preparing"
+  | "speechPreparing"
   | "playing"
   | "speechFailed"
   | "speechRefused"
@@ -21,10 +20,7 @@ const setAudioSession = (type: "playback" | "auto") => {
 };
 
 /** Reads answers aloud, one at a time. With Web Audio, pages forbid an audio element with our address. */
-export function useReadAloud(
-  { accountId, agentSlug, target }: WidgetSettings,
-  conversationId: string,
-) {
+export function useReadAloud(server: Server) {
   /** What was asked for last. */
   const [speech, setSpeech] = useState<{ answerId: string; state: SpeechState }>();
   const attempt = useRef<AbortController>(undefined);
@@ -42,7 +38,7 @@ export function useReadAloud(
     const controller = new AbortController();
     const { signal } = controller;
     attempt.current = controller;
-    setSpeech({ answerId, state: "preparing" });
+    setSpeech({ answerId, state: "speechPreparing" });
     // In the click itself. Later, Safari does not take it as a wish of the visitor.
     const context = new AudioContext();
     context.resume().catch(() => {});
@@ -53,13 +49,7 @@ export function useReadAloud(
     });
     const timer = setTimeout(() => controller.abort(), GIVE_UP_MS);
     try {
-      const file = await loadSpeech(
-        answerId,
-        conversationId,
-        target,
-        createFetchConfig(agentSlug, accountId),
-        signal,
-      );
+      const file = await loadSpeech(answerId, ...server, signal);
       const sound = context.createBufferSource();
       sound.buffer = await reported(context.decodeAudioData(file));
       signal.throwIfAborted();
@@ -72,13 +62,10 @@ export function useReadAloud(
     } catch (error) {
       if (attempt.current !== controller) return;
       stop();
-      const state =
-        error instanceof Refused
-          ? "speechRefused"
-          : error instanceof TooManyRequests
-            ? "tooManyRequests"
-            : "speechFailed";
-      setSpeech({ answerId, state });
+      setSpeech({
+        answerId,
+        state: failureOf(error, "speechRefused", "speechFailed"),
+      });
     } finally {
       clearTimeout(timer);
     }

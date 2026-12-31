@@ -1149,9 +1149,7 @@ it("reads one answer at a time, until its end or a click", async () => {
   const [first, second] = screen.getAllByRole("button", {
     name: "Antwort vorlesen",
   });
-  await act(async () => {
-    fireEvent.click(first);
-  });
+  await click(first);
   expect(screen.getByText(/wird vorbereitet/)).toBeTruthy();
   const [url, { headers }] = requests("POST")[0];
   expect(url).toBe(
@@ -1169,18 +1167,14 @@ it("reads one answer at a time, until its end or a click", async () => {
   expect((init.headers as Headers).get("X-Conversation-Token")).toBe("token");
   expect(screen.queryByText(/wird vorbereitet/)).toBeNull();
 
-  await act(async () => {
-    fireEvent.click(second);
-  });
+  await click(second);
   expect(contexts[0].close).toHaveBeenCalled();
   expect(sounds).toHaveLength(2);
   await act(async () => sounds[1].onended!());
   expect(contexts[1].close).toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: "Vorlesen beenden" })).toBeNull();
 
-  await act(async () => {
-    fireEvent.click(first);
-  });
+  await click(first);
   await click("Vorlesen beenden");
   expect(contexts[2].close).toHaveBeenCalled();
 });
@@ -1192,11 +1186,9 @@ it("stops reading when the chat is closed, the answer is written again or the vi
   respond = () => Response.json({ status: "ready" });
   const start = async () => {
     show({ voice: { ...voice, readAloud: true, dictation: true } });
-    await act(async () => {
-      fireEvent.click(
-        screen.getAllByRole("button", { name: "Antwort vorlesen" }).at(-1)!,
-      );
-    });
+    await click(
+      screen.getAllByRole("button", { name: "Antwort vorlesen" }).at(-1)!,
+    );
     expect(button("Vorlesen beenden")).toBeTruthy();
     expect(contexts.at(-1)!.close).not.toHaveBeenCalled();
   };
@@ -1230,4 +1222,33 @@ it.each([
   const { length } = fetchMock.mock.calls;
   await seconds(10);
   expect(fetchMock.mock.calls).toHaveLength(length);
+});
+
+it("does not listen to the answer it reads aloud", async () => {
+  const { sounds } = loudspeaker();
+  const { track, getUserMedia } = microphone();
+  let allow = () => {};
+  const allowed = new Promise<void>((resolve) => (allow = resolve));
+  getUserMedia.mockImplementationOnce(async () => {
+    await allowed;
+    return { getTracks: () => [track] };
+  });
+  saved = [message({}), question, message({ id: "a1", result: "Ab 8 Uhr." })];
+  respond = () => Response.json({ status: "ready", job_id: "1" });
+  show({ voice: { ...voice, readAloud: true, dictation: true } });
+  // The browser still asks for the microphone.
+  await click("Diktieren");
+  await click("Antwort vorlesen");
+  await act(async () => allow());
+  expect(track.stop).toHaveBeenCalled();
+  expect(screen.queryByText(/Ich höre zu/)).toBeNull();
+  await click("Vorlesen beenden");
+
+  await click("Diktieren");
+  expect(screen.getByText(/Ich höre zu/)).toBeTruthy();
+  await click("Antwort vorlesen");
+  expect(track.stop).toHaveBeenCalledTimes(2);
+  // What was said until then is not lost.
+  expect(screen.getByText(/in Text umgewandelt/)).toBeTruthy();
+  expect(sounds).toHaveLength(2);
 });

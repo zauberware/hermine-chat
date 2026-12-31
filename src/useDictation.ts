@@ -107,6 +107,14 @@ export function useDictation(server: Server, onText: (text: string) => void) {
     }
   };
 
+  /** Ends the recording, or does not wait for the microphone any more. */
+  const release = () => {
+    if (recorder) {
+      recorder.stop();
+      finish();
+    } else if (!transcribing) reset();
+  };
+
   return {
     possible: recordingType() !== undefined,
     stream: recorder?.stream,
@@ -115,10 +123,9 @@ export function useDictation(server: Server, onText: (text: string) => void) {
     dismissFailure: () => setFailure(undefined),
     /** Starts a recording or finishes it. */
     toggle: () => {
-      if (recorder) {
-        recorder.stop();
-        finish();
-      } else if (!attempt.current) start();
+      if (recorder) release();
+      else if (!attempt.current) start();
     },
+    release,
   };
 }

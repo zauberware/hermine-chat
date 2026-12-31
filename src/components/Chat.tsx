@@ -41,7 +41,7 @@ export function Chat({
   const dictation = useDictation(server, (text) =>
     setDraft((typed) => (typed.trim() ? `${typed.trimEnd()} ${text}` : text)),
   );
-  const readAloud = useReadAloud(settings, conversation.conversationId);
+  const readAloud = useReadAloud(server);
   const { inputPlaceholderDe, inputPlaceholderEn } = conversation;
 
   const submit = async (text: string) => {
@@ -70,7 +70,7 @@ export function Chat({
                 ...readAloud,
                 start: (answerId) => {
                   // The microphone would hear it.
-                  if (dictation.stream) dictation.toggle();
+                  dictation.release();
                   return readAloud.start(answerId);
                 },
               }

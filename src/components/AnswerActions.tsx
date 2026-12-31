@@ -76,7 +76,7 @@ export function AnswerActions({
   };
 
   const speech = readAloud?.state;
-  const speaks = speech === "preparing" || speech === "playing";
+  const speaks = speech === "speechPreparing" || speech === "playing";
 
   return (
     <div lang={language()} className="-mt-4 text-muted-foreground">
@@ -118,9 +118,7 @@ export function AnswerActions({
           role="status"
           className={`text-xs ${speaks ? "" : "text-destructive"}`}
         >
-          {speech === "preparing"
-            ? t("speechPreparing")
-            : speech && speech !== "playing" && t(speech)}
+          {speech && speech !== "playing" && t(speech)}
         </p>
       )}
       <p
