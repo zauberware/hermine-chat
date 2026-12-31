@@ -22,7 +22,7 @@ export function useLoaded<T>(
         // Without its text, which can name the conversation. A wrapper of the
         // page around fetch can reject with anything, also with nothing.
         const name = error instanceof Error ? error.name : "";
-        console.error("HermineChat: could not load the chat.", name);
+        console.error("HermineChat: loading failed.", name);
         return undefined;
       })
       .then((loaded) => {
