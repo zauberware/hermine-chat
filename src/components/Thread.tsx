@@ -1,6 +1,6 @@
 import { ArrowDown, Sparkles } from "lucide-react";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
-import type { IConversation, IMessage } from "../api";
+import type { IConversation, IFeedback, IMessage } from "../api";
 import { language, t } from "../translations";
 import { AnswerActions } from "./AnswerActions";
 import { IconButton } from "./IconButton";
@@ -17,6 +17,7 @@ export function Thread({
   prompts,
   onPrompt,
   onRegenerate,
+  onRate,
 }: {
   messages: IMessage[];
   target: string;
@@ -25,6 +26,8 @@ export function Thread({
   prompts: IConversation["prompts"];
   onPrompt: (prompt: string) => void;
   onRegenerate: (answer: IMessage) => void;
+  /** Resolves to false if the feedback could not be saved. */
+  onRate: (answer: IMessage, feedback: IFeedback) => Promise<boolean>;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [atEnd, setAtEnd] = useState(true);
@@ -58,6 +61,7 @@ export function Thread({
     return (
       <AnswerActions
         answer={message}
+        onRate={(feedback) => onRate(message, feedback)}
         onRegenerate={message === last ? regenerate : undefined}
       />
     );

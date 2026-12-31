@@ -3,10 +3,12 @@ import {
   LimitReached,
   loadConversation,
   regenerateAnswer,
+  sendFeedback,
   sendMessage,
   stopAnswer,
   TooManyRequests,
   type IConversation,
+  type IFeedback,
   type IMessage,
 } from "./api";
 import type { WidgetSettings } from "./settings";
@@ -203,6 +205,9 @@ export function useMessages(
       result: "",
       is_finished: false,
       has_errors: false,
+      // They were for the last one.
+      feedback_sentiment: null,
+      feedback: null,
     }));
     await ask(
       regenerateAnswer(answer.id, ...server).finally(() => rewrites.current++),
@@ -215,6 +220,20 @@ export function useMessages(
     );
   };
 
+  /** Resolves to false if the feedback could not be saved. */
+  const rate = async (answer: IMessage, feedback: IFeedback) => {
+    const sentiment = await sendFeedback(answer.id, ...server, feedback).catch(
+      () => undefined,
+    );
+    if (sentiment === undefined) return false;
+    change(answer.id, (message) => ({
+      ...message,
+      feedback_sentiment: sentiment,
+      feedback: sentiment && (feedback.comment ?? message.feedback),
+    }));
+    return true;
+  };
+
   return {
     messages,
     running,
@@ -224,5 +243,6 @@ export function useMessages(
     send,
     stop,
     regenerate,
+    rate,
   };
 }

@@ -80,15 +80,6 @@ beforeEach(() => {
   // A mouse.
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
 });
-// jsdom knows the element, but not how to open it.
-Object.assign(HTMLDialogElement.prototype, {
-  showModal(this: HTMLDialogElement) {
-    this.open = true;
-  },
-  close(this: HTMLDialogElement) {
-    this.open = false;
-  },
-});
 afterEach(() => {
   cleanup();
   document.body.replaceChildren();
@@ -353,17 +344,17 @@ it("has no full screen where the page does not want it", async () => {
   expect(screen.queryByRole("button", { name: "Vollbild" })).toBeNull();
 });
 
-it("links the title to the conversation on hermine.ai on request", async () => {
+it("links the title to the chat page on hermine.ai on request", async () => {
   await openLoaded();
-  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.queryByRole("link", { name: /Chatseite/ })).toBeNull();
   cleanup();
 
   await openLoaded({ withConversationManagement: true });
   const link = await screen.findByRole<HTMLAnchorElement>("link", {
-    name: "Bürgerservice, Chat in neuem Tab öffnen",
+    name: "Bürgerservice, Chatseite in neuem Tab öffnen, ohne diese Unterhaltung",
   });
   expect(link.href).toBe(
-    "https://hermine.example/c/account/agent?conversation_id=1",
+    "https://hermine.example/c/account/agent",
   );
 });
 
@@ -696,4 +687,14 @@ it("shows the result of a choice until the menu or the chat is opened again", as
   click("Chat schließen");
   click("Chat");
   expect(result()).toBeNull();
+});
+
+it("names the software behind the chat, also without a consent", async () => {
+  localStorage.removeItem(CONSENT);
+  await openLoaded();
+  const link = screen.getByRole<HTMLAnchorElement>("link", {
+    name: "Bereitgestellt von hermine.ai",
+  });
+  expect(link.href).toBe("https://hermine.ai/");
+  expect(link.target).toBe("_blank");
 });

@@ -11,6 +11,7 @@ import { useConsent } from "../useConsent";
 import { Button } from "./Button";
 import { Chat } from "./Chat";
 import { Header } from "./Header";
+import { HermineCredit } from "./HermineCredit";
 import { PrivacyMenu } from "./PrivacyMenu";
 
 const SHADOWS = {
@@ -114,18 +115,21 @@ export function ChatWindow({
         >
           {result}
         </p>
-        {status === "ready" && conversation && (
-          <PrivacyMenu
-            settings={settings}
-            conversation={conversation}
-            withNotice={consent.accepted}
-            onResult={setResult}
-            onDeleted={() => {
-              keepFocus();
-              chat.startNew();
-            }}
-          />
-        )}
+        <div className="flex flex-wrap items-center">
+          {status === "ready" && conversation && (
+            <PrivacyMenu
+              settings={settings}
+              conversation={conversation}
+              withNotice={consent.accepted}
+              onResult={setResult}
+              onDeleted={() => {
+                keepFocus();
+                chat.startNew();
+              }}
+            />
+          )}
+          <HermineCredit />
+        </div>
       </div>
     </div>
   );

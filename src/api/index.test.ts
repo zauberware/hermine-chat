@@ -10,7 +10,7 @@ import {
   getConversation,
   loadOrCreateConversation,
   sendMessage,
-  submitMessageFeedback,
+  sendFeedback,
 } from "./index";
 
 const CONVERSATION_ID = "a585678e-0000-4000-8000-fdca6a1c91c9";
@@ -90,14 +90,10 @@ it.each([200, 404])(
     await createConversation("account", "agent", TARGET, config);
     await getConversation(CONVERSATION_ID, TARGET, config);
     await sendMessage(MESSAGE, CONVERSATION_ID, TARGET, config);
-    await submitMessageFeedback(
-      CONVERSATION_ID,
-      CONVERSATION_ID,
-      MESSAGE,
-      "agent",
-      "account",
-      TARGET,
-    ).catch(() => {});
+    await sendFeedback(CONVERSATION_ID, CONVERSATION_ID, TARGET, config, {
+      sentiment: "positive",
+      comment: MESSAGE,
+    }).catch(() => {});
     await exportConversation(CONVERSATION_ID, TARGET, config);
     await deleteConversationRemote(CONVERSATION_ID, TARGET, config);
 

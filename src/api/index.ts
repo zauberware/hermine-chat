@@ -30,6 +30,20 @@ export interface IMessage {
   has_errors: boolean;
   /** Why the answer failed, if there is something to tell. A limit is no matter of minutes. */
   error_reason?: "limit" | "busy" | null;
+  /** What the visitor thinks of the answer, and why. */
+  feedback_sentiment?: Sentiment | null;
+  feedback?: string | null;
+}
+
+export type Sentiment = "positive" | "negative";
+
+export interface IFeedback {
+  sentiment: Sentiment;
+  /** Takes the rating back, with its comment. */
+  toggle?: "1";
+  comment?: string;
+  /** Lets the people of the account read the whole conversation. Without this key the server does so too. */
+  share_conversation?: boolean;
 }
 
 export interface IConversation {
@@ -340,34 +354,22 @@ export const getTheme = async (
   return json || {};
 };
 
-export const submitMessageFeedback = async (
-  conversationId: string,
+/** Resolves to the rating that the server has now, null for none. */
+export const sendFeedback = async (
   messageId: string,
-  feedback: string,
-  agentSlug: string,
-  accountId: string,
-  baseUrl: string = DEFAULT_BASE_URL
-): Promise<any> => {
-  const fetchConfig = createFetchConfig(agentSlug, accountId);
-
-  const response = await request(
-    `${baseUrl}/chat/conversations/${conversationId}/messages/${messageId}/feedback`,
-    {
-      ...withConversationToken(fetchConfig, conversationId),
-      method: "POST",
-      body: JSON.stringify({
-        message: {
-          feedback: feedback,
-        },
-      }),
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error(`Failed to submit feedback: ${response.statusText}`);
-  }
-
-  return readJson(response);
+  conversationId: string,
+  baseUrl: string,
+  fetchConfig: RequestInit,
+  feedback: IFeedback
+): Promise<Sentiment | null> => {
+  const url = `${baseUrl}/chat/conversations/${conversationId}/messages/${messageId}/feedback`;
+  const response = await request(url, {
+    ...withConversationToken(fetchConfig, conversationId),
+    method: "POST",
+    body: JSON.stringify({ message: feedback }),
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return (await readJson(response)).feedback?.sentiment ?? null;
 };
 
 // fetchConfig.headers is a Headers instance (see createFetchConfig), so a
