@@ -1,20 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  chat,
   customerPolicy,
   fontFaces,
   HERMINE,
   hostileCss,
   IMAGE,
+  launcher,
   openCustomerPage,
   openRealPage,
   PAGE,
   WIDGET,
 } from "./customerPage";
-
-// By its state, because a real page gives the button a name of its own.
-const launcher = (page: Page) =>
-  page.locator(".widget-root button[aria-expanded]");
-const chat = (page: Page) => page.locator(".widget-root").getByRole("dialog");
 
 /** Every resolved style of every element of the widget, variables left out. */
 const readStyles = (page: Page) =>
@@ -41,15 +38,11 @@ const settle = (page: Page) =>
       ),
     );
 
-/** Opens the chat. The field stands in for the message field until the widget has one. */
+/** Opens the chat and waits for its field. */
 const openWithField = async (page: Page) => {
   // Not with the pointer, a real page can cover the button with a cookie banner.
   await launcher(page).evaluate((button: HTMLElement) => button.click());
-  // Not by a text, the settings of a real page can replace it.
-  await expect(chat(page).getByRole("status")).toBeEmpty();
-  await page
-    .locator(".widget-root")
-    .evaluate((root) => root.append(document.createElement("textarea")));
+  await expect(chat(page).getByRole("textbox")).toBeVisible();
 };
 
 /** Collects what the content security policy refuses, call it before the page opens. */
@@ -543,7 +536,9 @@ test("fills the screen on request and always on a phone", async ({ page }) => {
     height: 700,
   });
   await expect(launcher(page)).toBeHidden();
-  await expect(chat(page).getByRole("button")).toHaveCount(2);
+  await expect(
+    chat(page).getByRole("button", { name: /full screen/i }),
+  ).toHaveCount(0);
 });
 
 test("keeps the action colour on a dark widget", async ({ page }) => {

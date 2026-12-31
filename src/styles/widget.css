@@ -45,6 +45,20 @@
     "Hermine Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Hermine Onest", ui-sans-serif, system-ui, sans-serif;
 
+  --animate-wand: hermine-wand 2.4s ease-out infinite;
+  @keyframes hermine-wand {
+    0%,
+    100% {
+      transform: rotate(-8deg);
+    }
+    35% {
+      transform: rotate(6deg) translateY(-1px);
+    }
+    70% {
+      transform: rotate(-3deg) translateY(0.5px);
+    }
+  }
+
   --color-*: initial;
   --color-background: var(--hermine-background);
   --color-foreground: var(--hermine-foreground);

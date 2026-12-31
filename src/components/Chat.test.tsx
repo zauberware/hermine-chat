@@ -1,0 +1,376 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { IConversation, IMessage } from "../api";
+import { adoptSettings, type ISettings } from "../settings";
+import {
+  subscribeChannel,
+  type AnswerEvent,
+} from "../utils/channels/conversation_channel";
+import { Chat } from "./Chat";
+
+vi.mock("../utils/channels/conversation_channel", () => ({
+  subscribeChannel: vi.fn(() => () => {}),
+}));
+
+const message = (fields: Partial<IMessage>): IMessage => ({
+  id: "welcome",
+  message_type: "ai",
+  result: "Willkommen im **Rathaus**.",
+  is_finished: true,
+  has_errors: false,
+  ...fields,
+});
+const question = message({
+  id: "q1",
+  message_type: "user",
+  result: "Wann ist offen?",
+});
+const unwritten = message({ id: "a1", result: "...", is_finished: false });
+
+/** What the server has saved. */
+let saved: IMessage[];
+let respond: (path: string) => Response | Promise<Response>;
+let load: () => Response | Promise<Response>;
+const fetchMock = vi.fn(async (url: string, _init: RequestInit) => {
+  const path = url.replace("https://hermine.example", "");
+  return path === "/chat/conversations/1" ? load() : respond(path);
+});
+const requests = (method: string) =>
+  fetchMock.mock.calls.filter(([, init]) => init.method === method);
+
+const show = (
+  conversation: Partial<IConversation> = {},
+  settings: Partial<ISettings> = {},
+) =>
+  render(
+    <Chat
+      settings={
+        adoptSettings({
+          accountId: "account",
+          agentSlug: "agent",
+          target: "https://hermine.example",
+          ...settings,
+        }).settings
+      }
+      conversation={{
+        conversationId: "1",
+        messages: saved,
+        prompts: ["Wann ist offen?", "", null],
+        ...conversation,
+      }}
+    />,
+  );
+
+const field = () => screen.getByRole<HTMLTextAreaElement>("textbox");
+const button = (name: string) => screen.getByRole("button", { name });
+const ask = (text = "Wann ist offen?") => {
+  fireEvent.change(field(), { target: { value: text } });
+  fireEvent.keyDown(field(), { key: "Enter" });
+};
+const channel = () => vi.mocked(subscribeChannel).mock.lastCall![2];
+const receive = (event: Partial<AnswerEvent>) =>
+  act(async () =>
+    channel().received({
+      id: "a1",
+      result: "...",
+      is_finished: false,
+      ...event,
+    }),
+  );
+const askAndWait = async () => {
+  ask();
+  await vi.waitFor(() => expect(requests("POST")).toHaveLength(1));
+  await act(async () => {});
+};
+
+beforeEach(() => {
+  vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
+  vi.stubGlobal("fetch", fetchMock);
+  // A mouse.
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  localStorage.setItem("hermine_conversation_tokens", '{"1":"token"}');
+  saved = [message({})];
+  load = () => Response.json({ messages: saved, prompts: [] });
+  respond = (path) => {
+    if (path === "/conversations/1/messages") {
+      saved = [message({}), question, unwritten];
+      return Response.json({ status: "ok", id: "q1" }, { status: 201 });
+    }
+    return Response.json({ status: "ok" });
+  };
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+it("starts with the welcome, the examples and the notice that an AI answers", async () => {
+  show();
+  expect(screen.getByText("Rathaus").tagName).toBe("STRONG");
+  expect(screen.getByText(/erstellt eine KI/)).toBeTruthy();
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+
+  fireEvent.click(button("Wann ist offen?"));
+  await vi.waitFor(() => expect(requests("POST")).toHaveLength(1));
+  await act(async () => {});
+  const [url, { body, headers }] = requests("POST")[0];
+  expect(url).toBe("https://hermine.example/conversations/1/messages");
+  expect(JSON.parse(body as string)).toEqual({
+    message: { result: "Wann ist offen?" },
+  });
+  expect((headers as Headers).get("X-Conversation-Token")).toBe("token");
+  // The examples are gone, the notice stays.
+  expect(screen.queryByRole("listitem")).toBeNull();
+  expect(screen.getByText(/erstellt eine KI/)).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("log"));
+});
+
+it("shows the answer while it is written, then as it was saved", async () => {
+  show();
+  await askAndWait();
+  expect(field().value).toBe("");
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+
+  await receive({ result: "Das Rathaus" });
+  expect(screen.getByText("Das Rathaus")).toBeTruthy();
+  expect(screen.queryByText("Antwort wird erstellt …")).toBeNull();
+  // A saved conversation that is older than the last piece.
+  await act(async () => channel().connected());
+  expect(screen.getByText("Das Rathaus")).toBeTruthy();
+
+  await receive({ result: "Ab 8 Uhr.", is_finished: true, has_errors: false });
+  // Overtaken by the end.
+  await receive({ result: "Das Rathaus öffnet" });
+  await act(async () => channel().connected());
+  expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
+  expect(button("Senden")).toBeTruthy();
+});
+
+it("shows a piece of the answer that is faster than the saved conversation", async () => {
+  load = () => new Promise(() => {});
+  show();
+  await askAndWait();
+  await receive({ result: "Das" });
+  await receive({ result: "Das Rathaus" });
+  expect(screen.getByText("Das Rathaus")).toBeTruthy();
+  expect(screen.queryByText("Antwort wird erstellt …")).toBeNull();
+});
+
+it("keeps a question that a slow request for the conversation does not know", async () => {
+  let arrive = () => {};
+  show();
+  const before = Response.json({ messages: saved, prompts: [] });
+  load = () => new Promise((resolve) => (arrive = () => resolve(before)));
+  act(() => {
+    channel().connected();
+  });
+  load = () => Response.json({ messages: saved, prompts: [] });
+  await askAndWait();
+  await act(async () => arrive());
+  expect(screen.getAllByText("Wann ist offen?")).toHaveLength(1);
+  expect(button("Antwort anhalten")).toBeTruthy();
+});
+
+it("starts again when the server does, after an error", async () => {
+  show();
+  await askAndWait();
+  await receive({ result: "Das Rathaus" });
+  await receive({ result: "..." });
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  await receive({ result: "Das" });
+  expect(screen.getByText("Das")).toBeTruthy();
+});
+
+it("does not call a question lost when only the answer to it was", async () => {
+  respond = () => {
+    saved = [message({}), question, unwritten];
+    return Promise.reject(new TypeError("Failed"));
+  };
+  show();
+  await askAndWait();
+  expect(screen.getAllByText("Wann ist offen?")).toHaveLength(1);
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(screen.queryByText(/nicht gesendet/)).toBeNull();
+  expect(field().value).toBe("");
+});
+
+it("keeps what is typed when an example is clicked", async () => {
+  show();
+  fireEvent.change(field(), { target: { value: "Entwurf" } });
+  fireEvent.click(button("Wann ist offen?"));
+  await act(async () => {});
+  expect(field().value).toBe("Entwurf");
+});
+
+it("sends with Enter, but not while composing, with Shift, without a text or during an answer", async () => {
+  show();
+  fireEvent.change(field(), { target: { value: "Hallo" } });
+  fireEvent.keyDown(field(), { key: "Enter", isComposing: true });
+  // Safari, for the Enter that ends it.
+  fireEvent.keyDown(field(), { key: "Enter", keyCode: 229 });
+  fireEvent.keyDown(field(), { key: "Enter", shiftKey: true });
+  fireEvent.change(field(), { target: { value: " \n" } });
+  fireEvent.keyDown(field(), { key: "Enter" });
+  fireEvent.click(button("Senden"));
+  expect(requests("POST")).toHaveLength(0);
+
+  await askAndWait();
+  ask("Noch etwas");
+  expect(requests("POST")).toHaveLength(1);
+  expect(field().value).toBe("Noch etwas");
+});
+
+it("stops the answer on the server and keeps what is written", async () => {
+  show();
+  await askAndWait();
+  await receive({ result: "Das Rathaus" });
+
+  respond = () => {
+    saved = [
+      message({}),
+      question,
+      message({ id: "a1", result: "Das Rathaus\n\n---\n*Abgebrochen*" }),
+    ];
+    return Response.json({ status: "ok" });
+  };
+  fireEvent.click(button("Antwort anhalten"));
+  // A second click has nothing more to stop.
+  fireEvent.click(button("Antwort anhalten"));
+  await screen.findByText("Abgebrochen");
+  expect(screen.getByText("Das Rathaus")).toBeTruthy();
+  expect(button("Senden")).toBeTruthy();
+  // For the next question.
+  expect(document.activeElement).toBe(field());
+  const [, ...stops] = requests("POST");
+  expect(stops.map(([url]) => url)).toEqual([
+    "https://hermine.example/chat/conversations/1/stop?locale=de",
+  ]);
+  expect((stops[0][1].headers as Headers).get("X-Conversation-Token")).toBe(
+    "token",
+  );
+});
+
+it("stops only when the server has the question", async () => {
+  let arrive = () => {};
+  const paths: string[] = [];
+  const respondNow = respond;
+  respond = (path) => {
+    paths.push(path);
+    return path.endsWith("/messages")
+      ? new Promise((resolve) => (arrive = () => resolve(respondNow(path))))
+      : respondNow(path);
+  };
+  show();
+  ask();
+  await vi.waitFor(() => expect(paths).toHaveLength(1));
+  fireEvent.click(button("Antwort anhalten"));
+  await act(async () => {});
+  expect(paths).toHaveLength(1);
+
+  arrive();
+  await vi.waitFor(() =>
+    expect(paths[1]).toBe("/chat/conversations/1/stop?locale=de"),
+  );
+});
+
+it("says when the answer cannot be stopped, and lets the visitor try again", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  show();
+  await askAndWait();
+  respond = () => new Response(null, { status: 502 });
+  fireEvent.click(button("Antwort anhalten"));
+  await screen.findByText("Die Antwort konnte nicht angehalten werden.");
+  expect(button("Antwort anhalten").getAttribute("aria-disabled")).toBe(
+    "false",
+  );
+
+  await receive({ result: "Ab 8 Uhr.", is_finished: true });
+  expect(screen.queryByText(/nicht angehalten/)).toBeNull();
+});
+
+it.each([
+  ["refuses it", () => new Response(null, { status: 422 })],
+  ["cannot be reached", () => Promise.reject(new TypeError("Failed"))],
+])("gives a message back that the server %s", async (_, failure) => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  respond = failure;
+  show();
+  ask();
+  await screen.findByText(/konnte nicht gesendet werden/);
+  expect(field().value).toBe("Wann ist offen?");
+  expect(screen.queryByText("Antwort wird erstellt …")).toBeNull();
+});
+
+it("says that an answer failed, not with the text of the server", async () => {
+  show();
+  await askAndWait();
+  await receive({ result: "Timeout", is_finished: true, has_errors: true });
+  expect(screen.getByText(/konnte nicht erstellt werden/)).toBeTruthy();
+  expect(screen.queryByText("Timeout")).toBeNull();
+  expect(button("Senden")).toBeTruthy();
+});
+
+it("goes on with an answer that was running when the page was loaded", async () => {
+  saved = [message({}), question, unwritten];
+  show();
+  expect(button("Antwort anhalten")).toBeTruthy();
+  await receive({ result: "Das Rathaus öffnet" });
+  expect(screen.getByText("Das Rathaus öffnet")).toBeTruthy();
+});
+
+it("asks for the answer when nothing arrives, for example without a WebSocket", async () => {
+  saved = [message({}), question, unwritten];
+  vi.useFakeTimers();
+  show();
+  saved = [message({}), question, message({ id: "a1", result: "Ab 8 Uhr." })];
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
+
+  const { length } = fetchMock.mock.calls;
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(fetchMock.mock.calls).toHaveLength(length);
+});
+
+it("opens links next to the page and loads and runs nothing from an answer", () => {
+  saved = [
+    message({
+      result:
+        "[Satzung](/rails/satzung.pdf) [Termin](https://rathaus.example) [Böse](javascript:alert(1)) <img src=x onerror=alert(1)> ![Karte](https://other.example/karte.png) ![Plan](data:image/png;base64,AA) Fußnote[^1]\n\n[^1]: Text",
+    }),
+  ];
+  const { container } = show();
+  const link = screen.getByRole<HTMLAnchorElement>("link", { name: "Termin" });
+  expect(link.target).toBe("_blank");
+  expect(link.rel).toContain("noopener");
+  // The server names its own files without itself.
+  expect(
+    screen.getByRole<HTMLAnchorElement>("link", { name: "Satzung" }).href,
+  ).toBe("https://hermine.example/rails/satzung.pdf");
+  expect(container.innerHTML).not.toContain("javascript:");
+  expect(container.querySelector("img")).toBeNull();
+  expect(screen.getByRole("link", { name: "Karte" })).toBeTruthy();
+  // Without an address or to a place in the page, a link would open the customer's page.
+  expect(container.querySelector("[href=''], [href^='#']")).toBeNull();
+});
+
+it("takes the placeholder of the page, then the one of the agent", () => {
+  const agent = { inputPlaceholderDe: "Ihre Frage", inputPlaceholderEn: "Ask" };
+  show(agent);
+  expect(field().placeholder).toBe("Ihre Frage");
+  cleanup();
+  show(agent, { textInputPlaceholder: "Frag uns" });
+  expect(field().placeholder).toBe("Frag uns");
+  cleanup();
+  show();
+  expect(field().placeholder).toBe("Nachricht eingeben …");
+});

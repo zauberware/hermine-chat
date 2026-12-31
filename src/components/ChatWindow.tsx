@@ -2,6 +2,7 @@ import type { Ref } from "react";
 import type { WidgetSettings } from "../settings";
 import { language, t } from "../translations";
 import type { useConversation } from "../useConversation";
+import { Chat } from "./Chat";
 import { Header } from "./Header";
 
 const SHADOWS = {
@@ -51,29 +52,37 @@ export function ChatWindow({
         onNewConversation={chat.startNew}
         onClose={onClose}
       />
-      <div
-        role="status"
-        lang={language()}
-        className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-4 text-center text-muted-foreground"
-      >
-        {status === "loading" && t("loading")}
-        {status === "failed" && (
-          <>
-            {t("loadFailed")}
-            <button
-              type="button"
-              onClick={({ currentTarget }) => {
-                // This button goes away, the focus has to stay in the chat.
-                currentTarget.closest<HTMLElement>("[role=dialog]")?.focus();
-                chat.tryAgain();
-              }}
-              className="min-h-9 cursor-pointer rounded-md border border-border-strong px-4 font-medium text-foreground transition-colors hover:bg-accent pointer-coarse:min-h-11"
-            >
-              {t("tryAgain")}
-            </button>
-          </>
-        )}
-      </div>
+      {status === "ready" && conversation ? (
+        <Chat
+          key={conversation.conversationId}
+          settings={settings}
+          conversation={conversation}
+        />
+      ) : (
+        <div
+          role="status"
+          lang={language()}
+          className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-4 text-center text-muted-foreground"
+        >
+          {status === "loading" && t("loading")}
+          {status === "failed" && (
+            <>
+              {t("loadFailed")}
+              <button
+                type="button"
+                onClick={({ currentTarget }) => {
+                  // This button goes away, the focus has to stay in the chat.
+                  currentTarget.closest<HTMLElement>("[role=dialog]")?.focus();
+                  chat.tryAgain();
+                }}
+                className="min-h-9 cursor-pointer rounded-md border border-border-strong px-4 font-medium text-foreground transition-colors hover:bg-accent pointer-coarse:min-h-11"
+              >
+                {t("tryAgain")}
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

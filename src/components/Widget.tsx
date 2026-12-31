@@ -1,4 +1,5 @@
 import {
+  Activity,
   useEffect,
   useRef,
   useState,
@@ -39,15 +40,16 @@ const wantsTeaser = (settings: WidgetSettings) => {
   }
 };
 
+const stopPropagation = (event: KeyboardEvent) => event.stopPropagation();
+
 /** What the widget puts at the edge of the page. The page stays usable between the parts. */
 export function Widget({ settings }: { settings: WidgetSettings }) {
-  const [view, setView] = useState<"closed" | "window" | "fullScreen">(
-    "closed",
-  );
+  /** Not set until the first opening. */
+  const [view, setView] = useState<"closed" | "window" | "fullScreen">();
   const [showsTeaser, setShowsTeaser] = useState(() => wantsTeaser(settings));
   const launcher = useRef<HTMLButtonElement>(null);
   const chatWindow = useRef<HTMLDivElement>(null);
-  const isOpen = view !== "closed";
+  const isOpen = view === "window" || view === "fullScreen";
   const chat = useConversation(
     settings,
     isOpen || showsTeaser || settings.floatingButtonIcon === "image",
@@ -77,25 +79,32 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
     if (!isOpen) return;
     // Seen from the page, everything in the widget is its host. That one takes no focus.
     const before = document.activeElement as HTMLElement | null;
-    chatWindow.current?.focus();
+    const opened = chatWindow.current;
+    opened?.focus();
     return () => {
       const button = launcher.current;
       const { host } = (button?.getRootNode() ?? {}) as Partial<ShadowRoot>;
       const now = document.activeElement;
+      const inWidget = now === host || opened?.contains(now);
       // The visitor has gone on in the page.
-      if (now && now !== document.body && now !== host) return;
+      if (now && now !== document.body && !inWidget) return;
       button?.focus({ preventScroll: true });
       if (before !== document.body) before?.focus({ preventScroll: true });
     };
   }, [isOpen]);
 
-  const onKeyDown = ({ key }: KeyboardEvent) => {
-    if (key === "Escape") close();
+  const onKeyDown = (event: KeyboardEvent) => {
+    // Shortcuts of the page must not react to what a visitor types here.
+    event.stopPropagation();
+    // While composing, for example Japanese, Escape belongs to the input method.
+    if (event.key === "Escape" && !event.nativeEvent.isComposing) close();
   };
 
   return (
     <div
       onKeyDown={onKeyDown}
+      onKeyPress={stopPropagation}
+      onKeyUp={stopPropagation}
       className={`pointer-events-none fixed inset-0 m-[10px] flex items-end gap-3 *:pointer-events-auto xs:mr-(--hermine-spacing-right,24px) ${LOCATIONS[settings.location]}`}
       style={
         {
@@ -105,18 +114,21 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
         } as CSSProperties
       }
     >
-      {isOpen && (
-        <ChatWindow
-          ref={chatWindow}
-          settings={settings}
-          title={title}
-          chat={chat}
-          fullScreen={view === "fullScreen"}
-          onFullScreen={() =>
-            setView(view === "fullScreen" ? "window" : "fullScreen")
-          }
-          onClose={close}
-        />
+      {view && (
+        // Keeps the text in the field and the answer so far while the chat is closed.
+        <Activity mode={isOpen ? "visible" : "hidden"}>
+          <ChatWindow
+            ref={chatWindow}
+            settings={settings}
+            title={title}
+            chat={chat}
+            fullScreen={view === "fullScreen"}
+            onFullScreen={() =>
+              setView(view === "fullScreen" ? "window" : "fullScreen")
+            }
+            onClose={close}
+          />
+        </Activity>
       )}
       {showsTeaser && (
         <Teaser

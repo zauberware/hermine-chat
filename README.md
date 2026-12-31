@@ -61,6 +61,10 @@ The example above always fetches the most recent version (`current`). Be aware t
 ></script>
 ```
 
+### Content Security Policy
+
+If your page has a Content Security Policy, allow `https://app.hermine.ai` and `wss://app.hermine.ai` in `connect-src`, and `https://app.hermine.ai` in `img-src`. Without `wss://app.hermine.ai` the answers still come, but in large pieces every 10 seconds.
+
 ### Error reporting
 
 The widget reports its own errors to `sentry.zauberware.com`, so that we can fix them. If your page has a Content Security Policy, allow this host in `connect-src`. A report contains the error, the version of the widget, the address of the page without its query string and the browser. Sentry also stores the IP address the report comes from. Errors of your page, sessions and performance data are not recorded, and a Sentry of your own is not affected.
