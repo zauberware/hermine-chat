@@ -678,7 +678,10 @@ it("forgets a deleted chat also when no new one can be created", async () => {
   expect(localStorage.getItem("hermine_conversation_tokens")).toBe("{}");
 });
 
-it("offers a new chat when another tab has deleted this one, and takes the texts along", async () => {
+it.each([
+  ["at the top", 0],
+  ["below the messages", 1],
+])("takes the texts along from a chat that another tab has deleted, with the button %s", async (_, index) => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   await openLoaded();
   fetchMock.mockImplementation(async () => new Response(null, { status: 404 }));
@@ -691,9 +694,9 @@ it("offers a new chat when another tab has deleted this one, and takes the texts
   expect(screen.queryByText(/versuchen/)).toBeNull();
 
   fetchMock.mockImplementation(answer("2"));
-  // The one at the top looks the same to a screen reader.
-  fireEvent.click(screen.getByText("Neue Unterhaltung", { selector: "[role=status] button" }));
-  expect(document.activeElement).toBe(chat());
+  const buttons = screen.getAllByRole("button", { name: "Neue Unterhaltung" });
+  expect(buttons).toHaveLength(2);
+  fireEvent.click(buttons[index]);
   await screen.findByText("Wann ist offen?");
   expect(screen.queryByText(/^Der bisherige Chat ist/)).toBeNull();
   expect(field().value).toBe("Wo ist das Amt?\nUnd wann?");

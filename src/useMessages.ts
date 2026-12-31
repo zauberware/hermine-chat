@@ -97,16 +97,38 @@ const withEvent = (shown: IMessage[], event: AnswerEvent): IMessage[] => {
 /** A question that the server has not taken. */
 export interface UnsentQuestion {
   message: IMessage;
-  /** What was in the conversation when it was asked. */
-  before: IMessage[];
+  /** The id of the message it was asked after. */
+  after?: string;
+  /** The ids of messages that cannot be this question, for example an older one with the same text. */
+  others: string[];
 }
 
-/** Maybe only the reply to the question was lost. An older one can have the same text. */
-const savedIdOf = ({ message, before }: UnsentQuestion, loaded: IMessage[]) =>
+/** Maybe only the reply to the question was lost. */
+const savedIdOf = ({ message, others }: UnsentQuestion, loaded: IMessage[]) =>
   loaded.find(
-    ({ id, result }) =>
-      result === message.result && !before.some((known) => known.id === id),
+    ({ id, message_type, result, voice_session_id }) =>
+      message_type === "user" &&
+      !voice_session_id &&
+      result === message.result &&
+      !others.includes(id),
   )?.id;
+
+const idsOf = (messages: IMessage[]) => messages.map(({ id }) => id);
+
+/** Without those the server has after all. One saved question stands for one of them. */
+const withoutSaved = (questions: UnsentQuestion[], loaded: IMessage[]) => {
+  const saved: string[] = [];
+  return questions
+    .filter(({ others, ...question }) => {
+      const id = savedIdOf({ ...question, others: [...others, ...saved] }, loaded);
+      if (id) saved.push(id);
+      return !id;
+    })
+    .map((question) => ({
+      ...question,
+      others: [...new Set([...question.others, ...idsOf(loaded)])],
+    }));
+};
 
 type Failure =
   | "sendFailed"
@@ -158,19 +180,11 @@ export function useMessages(
     const conversation = await loadConversation(...server).catch(() => null);
     if (conversation === null) return [];
     setGone(!conversation);
-    if (!conversation) {
-      // Nothing more will come.
-      setMessages((shown) =>
-        shown.map((message) => ({ ...message, is_finished: true })),
-      );
-      return [];
-    }
-    setUnsent((questions) =>
-      questions.filter((question) => !savedIdOf(question, conversation.messages)),
-    );
+    if (!conversation) return [];
     // Otherwise it may still have the answer that is written again.
     if (before % 2 === 0 && before === rewrites.current) {
       setMessages((shown) => adopt(conversation.messages, shown));
+      setUnsent((questions) => withoutSaved(questions, conversation.messages));
     }
     return conversation.messages;
   }, [server]);
@@ -214,7 +228,7 @@ export function useMessages(
     return result;
   };
 
-  const send = async (text: string) => {
+  const send = async (text: string, again?: UnsentQuestion) => {
     const message: IMessage = {
       id: SENDING,
       message_type: "user",
@@ -222,14 +236,27 @@ export function useMessages(
       is_finished: false,
       has_errors: false,
     };
-    const question = { message, before: messages };
+    const question = again ?? {
+      message,
+      after: messages.at(-1)?.id,
+      others: idsOf(messages),
+    };
+    const find = async () => savedIdOf(question, await reload());
+    const post = () => sendMessage(text, ...server);
+    const place = again ? unsent.indexOf(again) : unsent.length;
+    setUnsent((questions) => questions.filter((other) => other !== again));
     setMessages((shown) => [...shown, message]);
     const sentId = await ask(
-      sendMessage(text, ...server),
+      // The first try may have reached the server.
+      again ? find().then((id) => id ?? post()) : post(),
       "sendFailed",
-      async () => savedIdOf(question, await reload()),
+      find,
     );
-    if (!sentId) setUnsent((questions) => [...questions, question]);
+    setUnsent((questions) =>
+      sentId
+        ? questions.map((other) => ({ ...other, others: [...other.others, sentId] }))
+        : [...questions.slice(0, place), question, ...questions.slice(place)],
+    );
     setMessages((shown) =>
       sentId && !shown.some(({ id }) => id === sentId)
         ? shown.map((message) =>
@@ -238,11 +265,6 @@ export function useMessages(
         : shown.filter(({ id }) => id !== SENDING),
     );
     reload();
-  };
-
-  const sendAgain = (question: UnsentQuestion) => {
-    setUnsent((questions) => questions.filter((other) => other !== question));
-    send(question.message.result);
   };
 
   const stop = async () => {
@@ -303,13 +325,22 @@ export function useMessages(
     return true;
   };
 
+  // Not before it is clear what becomes of the last question.
+  const over = gone && last?.id !== SENDING;
+  const shown = useMemo(
+    () =>
+      // Nothing more will come.
+      over ? messages.map((message) => ({ ...message, is_finished: true })) : messages,
+    [over, messages],
+  );
+
   return {
     server,
-    messages,
+    messages: shown,
     unsent,
-    running,
+    running: running && !over,
     stopping,
-    failure: gone
+    failure: over
       ? "gone"
       : // An answer that ended on its own needs no stop any more.
         failure === "stopFailed" && !running
@@ -317,7 +348,6 @@ export function useMessages(
         : failure,
     reload,
     send,
-    sendAgain,
     stop,
     regenerate,
     rate,

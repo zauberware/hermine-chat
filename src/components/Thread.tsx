@@ -115,6 +115,33 @@ export function Thread({
     );
   };
 
+  /** Where they were asked, or they would hide the next answer. */
+  const unsentAfter = (id?: string) =>
+    unsent
+      .filter(({ after }) => after === id)
+      .map((question, index) => (
+        <Fragment key={index}>
+          <Message message={question.message} target={target} />
+          <div
+            lang={language()}
+            className="-mt-4 flex items-center gap-3 self-end text-xs text-destructive"
+          >
+            {t("unsent")}
+            {onSendAgain && (
+              <Button
+                look="outline"
+                onClick={() => {
+                  keepFocus();
+                  onSendAgain(question);
+                }}
+              >
+                {t("tryAgain")}
+              </Button>
+            )}
+          </div>
+        </Fragment>
+      ));
+
   const notice = (
     // Who starts a chat has to know that an AI answers (EU AI Act, Art. 50).
     <p
@@ -146,6 +173,7 @@ export function Thread({
           className={`relative flex min-h-full flex-col gap-6 py-6 text-[15px] leading-relaxed ${started ? "" : "justify-end"}`}
         >
           {started && notice}
+          {unsentAfter()}
           {messages.map((message, index) => (
             <Fragment key={message.id}>
               <Message
@@ -157,34 +185,13 @@ export function Thread({
                 <Steps steps={message.steps} answer={messages[index + 1]} />
               )}
               {belowAnswer(message, index)}
+              {unsentAfter(message.id)}
             </Fragment>
           ))}
           {last &&
             !last.is_finished &&
             !working &&
             (asks || !last.result.trim()) && <TypingIndicator />}
-          {unsent.map((question, index) => (
-            <Fragment key={index}>
-              <Message message={question.message} target={target} />
-              <div
-                lang={language()}
-                className="-mt-4 flex items-center gap-3 self-end text-xs text-destructive"
-              >
-                {t("unsent")}
-                {onSendAgain && (
-                  <Button
-                    look="outline"
-                    onClick={() => {
-                      keepFocus();
-                      onSendAgain(question);
-                    }}
-                  >
-                    {t("tryAgain")}
-                  </Button>
-                )}
-              </div>
-            </Fragment>
-          ))}
           {!started && examples.length > 0 && (
             <ul aria-label={t("examples")} className="flex flex-wrap gap-2.5">
               {examples.map((prompt, index) => (

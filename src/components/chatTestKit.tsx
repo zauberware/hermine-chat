@@ -74,7 +74,7 @@ export const show = (
       accepted={accepted}
       onAccept={() => {}}
       onSend={() => {}}
-      firstDraft=""
+      takeAlong={{ current: "" }}
       onStartNew={() => {}}
       title="Bürgerservice"
       calling={calling}

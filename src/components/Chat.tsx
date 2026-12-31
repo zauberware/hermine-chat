@@ -22,7 +22,7 @@ export function Chat({
   accepted,
   onAccept,
   onSend,
-  firstDraft,
+  takeAlong,
   onStartNew,
   title,
   calling,
@@ -35,9 +35,9 @@ export function Chat({
   accepted: boolean;
   onAccept: () => void;
   onSend: () => void;
-  firstDraft: string;
-  /** With what the visitor has written, but could not send any more. */
-  onStartNew: (draft: string) => void;
+  /** What the visitor could not send any more, for the field of the next conversation. */
+  takeAlong: RefObject<string>;
+  onStartNew: () => void;
   title: string;
   /** The visitor talks to the assistant, or is about to. */
   calling: boolean;
@@ -54,12 +54,15 @@ export function Chat({
     failure,
     reload,
     send,
-    sendAgain,
     stop,
     regenerate,
     rate,
   } = useMessages(settings, conversation);
-  const [draft, setDraft] = useState(firstDraft);
+  const [draft, setDraft] = useState(takeAlong.current);
+  useLayoutEffect(() => {
+    const texts = [...unsent.map(({ message }) => message.result), draft];
+    takeAlong.current = failure === "gone" ? texts.join("\n").trim() : "";
+  });
   const field = useRef<HTMLTextAreaElement>(null);
   const dictation = useDictation(server, (text) => {
     flushSync(() =>
@@ -116,7 +119,7 @@ export function Chat({
           accepted && !running && failure !== "gone"
             ? (question) => {
                 onSend();
-                sendAgain(question);
+                send(question.message.result, question);
               }
             : undefined
         }
@@ -151,16 +154,7 @@ export function Chat({
       >
         {failure && t(failure)}
         {failure === "gone" && (
-          <Button
-            look="outline"
-            onClick={() =>
-              onStartNew(
-                [...unsent.map(({ message }) => message.result), draft]
-                  .join("\n")
-                  .trim(),
-              )
-            }
-          >
+          <Button look="outline" onClick={onStartNew}>
             {t("newConversation")}
           </Button>
         )}

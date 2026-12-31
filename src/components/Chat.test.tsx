@@ -252,8 +252,55 @@ it("does not take a question for sent because the same one was asked before", as
   expect(log().getAllByText("Wann ist offen?")).toHaveLength(2);
 });
 
+it("keeps each of two equal questions until it is sent itself", async () => {
+  const { respond } = server;
+  server.respond = () => Promise.reject(new TypeError("Failed"));
+  show();
+  const unsent = () => log().queryAllByText("Nicht gesendet");
+  ask();
+  await vi.waitFor(() => expect(unsent()).toHaveLength(1));
+  ask();
+  await vi.waitFor(() => expect(unsent()).toHaveLength(2));
+  server.respond = respond;
+  fireEvent.click(screen.getAllByRole("button", { name: "Erneut versuchen" })[0]);
+  await act(async () => {});
+  expect(unsent()).toHaveLength(1);
+  expect(log().getAllByText("Wann ist offen?")).toHaveLength(2);
+});
+
+it("does not send a question again that the server has after all", async () => {
+  const { load } = server;
+  server.load = () => Promise.reject(new TypeError("Failed"));
+  server.respond = () => {
+    server.saved = [message({}), question, message({ id: "a1", result: "Ab 8 Uhr." })];
+    return Promise.reject(new TypeError("Failed"));
+  };
+  show();
+  ask();
+  expect(await log().findByText("Nicht gesendet")).toBeTruthy();
+  server.load = load;
+  fireEvent.click(button("Erneut versuchen"));
+  expect(await log().findByText("Ab 8 Uhr.")).toBeTruthy();
+  expect(log().getAllByText("Wann ist offen?")).toHaveLength(1);
+  expect(requests("POST")).toHaveLength(1);
+});
+
+it("shows an unsent question where it was asked, not below the next answer", async () => {
+  const { respond } = server;
+  server.respond = () => Promise.reject(new TypeError("Failed"));
+  show();
+  ask("Hallo?");
+  expect(await log().findByText("Nicht gesendet")).toBeTruthy();
+  server.respond = respond;
+  ask();
+  await act(async () => {});
+  const { textContent } = screen.getByRole("log");
+  expect(textContent).toMatch(/Hallo\?.*Nicht gesendet.*Wann ist offen\?.*Antwort wird erstellt/);
+});
+
 it("waits for no answer when the chat was deleted", async () => {
   server.saved = [message({}), question, unwritten];
+  const { load } = server;
   show();
   expect(button("Antwort anhalten")).toBeTruthy();
   server.load = () => status(404);
@@ -261,6 +308,12 @@ it("waits for no answer when the chat was deleted", async () => {
   expect(screen.getByText(/^Der bisherige Chat ist/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Antwort anhalten" })).toBeNull();
   expect(log().queryByText("Antwort wird erstellt …")).toBeNull();
+
+  // The server was only confused for a moment.
+  server.load = load;
+  await act(async () => channel().connected());
+  expect(screen.queryByText(/^Der bisherige Chat ist/)).toBeNull();
+  expect(button("Antwort anhalten")).toBeTruthy();
 });
 
 it.each([
