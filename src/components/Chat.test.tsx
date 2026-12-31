@@ -608,11 +608,13 @@ it("names sources so that they are told apart and show where they lead", async (
     `[hier](${file}#page=2)`,
     "[sparkasse.de](https://other.example/login)",
     "[**Sparkasse.de**/login](https://second.example)",
+    "[sparkasse.de/zins.pdf](https://third.example)",
+    "[Satzung.pdf](https://rathaus.example/download/7)",
     "[Amt für Soziales](https://rathaus.example/soziales)",
   ];
   server.saved = [question, message({ id: "a1", result: links.join(" ") })];
   show();
-  fireEvent.click(await screen.findByRole("button", { name: "Alle anzeigen (7)" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Alle anzeigen (9)" }));
   const list = screen.getByRole("list", { name: "Quellen" });
   const names = within(list).getAllByRole("link").map((link) => link.textContent);
   expect(names).toEqual([
@@ -622,6 +624,8 @@ it("names sources so that they are told apart and show where they lead", async (
     "hier (Satzung.pdf)",
     "other.example/login",
     "second.example",
+    "third.example",
+    "Satzung.pdf",
     "Amt für Soziales",
   ]);
   expect(within(list).getByTitle(`${site}/pass`).textContent).toBe(names[0]);

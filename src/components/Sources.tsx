@@ -25,9 +25,13 @@ const textOf = (node: Node): string =>
       ? node.value
       : "";
 
+/** An address, or a word with a dot such as example.com. Not the name of a document. */
+const isAddress = (text: string) =>
+  /^(https?:|www\.)|^\S+\.\p{L}{2,}\S*$/iu.test(text) &&
+  !/^[^/]+\.(pdf|docx?|xlsx?)$/i.test(text);
+
 /** The AI often only writes a number as the text of a link, or an address, maybe of another page. */
-const isName = (text: string) =>
-  /\p{L}/u.test(text) && !/^(https?:|www\.)|^\S+\.\p{L}{2,}\S*$/iu.test(text);
+const isName = (text: string) => /\p{L}/u.test(text) && !isAddress(text);
 
 const nameOf = (address: string) => {
   const name = isFile(address)
