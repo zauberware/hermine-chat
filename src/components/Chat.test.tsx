@@ -663,7 +663,7 @@ it("keeps the answer when it cannot be created again", async () => {
   // The server asks for the limit before it empties the answer.
   server.respond = () => status(402);
   fireEvent.click(button("Antwort neu erzeugen"));
-  await screen.findByText(/keine weiteren Fragen/);
+  await screen.findByText(/keine weiteren Fragen.* Sie sehen wieder die bisherige Antwort\.$/);
   expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
 
   // Nothing at all gets through.
@@ -671,6 +671,8 @@ it("keeps the answer when it cannot be created again", async () => {
   fireEvent.click(button("Antwort neu erzeugen"));
   await screen.findByText(/nicht erreichbar/);
   expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
+  // It may be written all the same.
+  expect(screen.queryByText(/wieder die bisherige/)).toBeNull();
 
   // Only the answer to the request was lost.
   server.load = () =>
@@ -681,10 +683,34 @@ it("keeps the answer when it cannot be created again", async () => {
   expect(screen.queryByText(/nicht erreichbar/)).toBeNull();
 });
 
+it("does not start a second answer while the server writes one", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const last = message({ id: "a1", result: "Ab 8 Uhr." });
+  server.saved = [message({}), question, last];
+  show();
+  // For example an older one, started in another tab.
+  server.respond = () => status(409);
+  fireEvent.click(button("Antwort neu erzeugen"));
+  await screen.findByText(/konnte keine neue Antwort erzeugt werden/);
+  expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
+  // The hint is about the answer, not about the next question.
+  ask("Und am Samstag?");
+  await screen.findByText(/konnte nicht gesendet werden/);
+  expect(screen.queryByText(/wieder die bisherige/)).toBeNull();
+
+  // The same one: it goes on here.
+  server.saved = [message({}), question, unwritten];
+  fireEvent.click(button("Antwort neu erzeugen"));
+  await act(async () => {});
+  expect(screen.queryByText(/konnte keine neue/)).toBeNull();
+  await receive({ result: "Ab 9 Uhr.", is_finished: true });
+  expect(screen.getByText("Ab 9 Uhr.")).toBeTruthy();
+});
+
 it.each([
-  ["failed", /konnte keine neue Antwort erzeugt werden/],
-  ["busy", /sehr viele Fragen/],
-  ["limit", /keine weiteren Fragen/],
+  ["failed", /konnte keine neue Antwort erzeugt werden.* Sie sehen wieder die bisherige Antwort\.$/],
+  ["busy", /sehr viele Fragen.* Sie sehen wieder die bisherige Antwort\.$/],
+  ["limit", /keine weiteren Fragen.* Sie sehen wieder die bisherige Antwort\.$/],
 ] as const)("says so when the old answer is back after a new one failed: %s", async (error_reason, hint) => {
   const last = message({ id: "a1", result: "Ab 8 Uhr.", feedback_sentiment: "negative" });
   const unhelpful = () =>

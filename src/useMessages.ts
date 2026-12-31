@@ -178,8 +178,8 @@ export function useMessages(
 
   const last = messages.at(-1);
   const running = last !== undefined && !last.is_finished;
-  const back =
-    last?.id === renewed && !running && !last?.has_errors && last?.error_reason;
+  const good = last && last.id === renewed && !running && !hasFailed(last);
+  const back = good && last.error_reason;
 
   const server = useMemo(
     () =>
@@ -257,6 +257,7 @@ export function useMessages(
   };
 
   const send = async (text: string, again?: UnsentQuestion) => {
+    setRenewed(undefined);
     const message: IMessage = {
       id: SENDING,
       message_type: "user",
@@ -382,6 +383,8 @@ export function useMessages(
         failure === "stopFailed" && !running
         ? undefined
         : (failure ?? (back ? REASONS[back] : undefined)),
+    /** If there is a failure: whether the old answer is back. Unreachable, the server may still write a new one. */
+    sameAnswer: good && !over && failure !== "unreachable",
     reload,
     send,
     stop,
