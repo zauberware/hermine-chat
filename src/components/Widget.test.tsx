@@ -7,6 +7,7 @@ import {
   vi,
   type MockInstance,
 } from "vitest";
+import { removeLocalConversation } from "../api";
 import { adoptSettings, type ISettings } from "../settings";
 import { Widget } from "./Widget";
 
@@ -42,6 +43,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  // Also from the memory that stands in for the storage.
+  removeLocalConversation("1");
   vi.unstubAllGlobals();
 });
 
@@ -73,7 +76,7 @@ it("keeps the speech bubble if there is no conversation", async () => {
 it.each([
   ["refuses the storage", () => vi.spyOn(window, "localStorage", "get")],
   ["has no room left in it", () => vi.spyOn(Storage.prototype, "setItem")],
-])("shows the picture where the browser %s", async (_, spy) => {
+])("goes on with the conversation where the browser %s", async (_, spy) => {
   (spy() as MockInstance).mockImplementation(() => {
     throw new DOMException("Denied");
   });
@@ -81,6 +84,8 @@ it.each([
   await vi.waitFor(() =>
     expect(container.querySelector("img")?.src).toBe(IMAGE),
   );
+  const [, { headers }] = fetchMock.mock.lastCall!;
+  expect(headers.get("X-Conversation-Token")).toBe("token");
 });
 
 it("describes the button with the tooltip", () => {
