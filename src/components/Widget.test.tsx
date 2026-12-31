@@ -166,6 +166,53 @@ it("lets visitors delete the last conversation without agreeing again, and loads
   expect(document.activeElement).toBe(chat());
 });
 
+it("shows an agent without example questions and a chat without messages", async () => {
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/chat/agent")
+      ? Response.json({ ...AGENT, prompts: undefined })
+      : url.endsWith("/new")
+        ? answer("1")(url)
+        : Response.json({}),
+  );
+  await openLoaded();
+  expect(await screen.findByRole("textbox")).toBeTruthy();
+});
+
+it("keeps the messages when the server sends none later on", async () => {
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/chat/conversations/1")
+      ? Response.json({ messages: [message({ result: "Guten Tag" })] })
+      : answer("1")(url),
+  );
+  await openLoaded();
+  await screen.findByText("Guten Tag");
+  fetchMock.mockImplementation(async () => Response.json({}));
+  await act(async () => vi.mocked(subscribeChannel).mock.lastCall![2].connected());
+  expect(screen.getByText("Guten Tag")).toBeTruthy();
+});
+
+it("keeps the button when the chat crashes, says so and loads it again on request", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  // Nothing that the widget expects.
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/chat/conversations/1")
+      ? Response.json({ messages: [null] })
+      : answer("1")(url),
+  );
+  await openLoaded();
+  expect(await screen.findByText(/Im Chat ist ein Fehler aufgetreten/)).toBeTruthy();
+  expect(document.activeElement).toBe(chat());
+  click("Chat schließen");
+  expect(chat()).toBeNull();
+  click("Chat");
+
+  fetchMock.mockImplementation(answer("1"));
+  click("Erneut versuchen");
+  expect(document.activeElement).toBe(chat());
+  expect(await screen.findByRole("textbox")).toBeTruthy();
+  expect(screen.queryByText(/Im Chat ist ein Fehler aufgetreten/)).toBeNull();
+});
+
 it("shows the picture of the agent as soon as it is loaded", async () => {
   const { container } = show({ floatingButtonIcon: "image" });
   await vi.waitFor(() =>

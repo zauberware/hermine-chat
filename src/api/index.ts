@@ -54,7 +54,7 @@ export interface IAgent {
   /** Markdown. */
   welcomeMessage?: string | null;
   imageUrl?: string | null;
-  prompts: (string | null)[];
+  prompts?: (string | null)[];
   inputPlaceholderDe?: string | null;
   inputPlaceholderEn?: string | null;
   /** Markdown. The server has a default for agents without one, empty means there is nothing to agree to. */
@@ -231,6 +231,12 @@ export const loadConversation = async (
   return { ...(await readJson(response)), conversationId };
 };
 
+/** Only for the first loading. Later on, a chat without messages would lose those on the screen. */
+const withMessages = (conversation: IConversation): IConversation => ({
+  ...conversation,
+  messages: conversation.messages ?? [],
+});
+
 /** The conversation the visitor had last with this agent, or a new one if there is none. */
 export const loadOrCreateConversation = async (
   settings: WidgetSettings,
@@ -251,14 +257,14 @@ export const loadOrCreateConversation = async (
     const conversation = await loadConversation(id, target, fetchConfig);
     if (!conversation) continue;
     adoptConversation(settings, id);
-    return conversation;
+    return withMessages(conversation);
   }
 
   if (!isAccepted()) return undefined;
   const id = await createConversation(settings);
   if (!isAccepted()) return undefined;
   const conversation = id && (await loadConversation(id, target, fetchConfig));
-  if (conversation) return conversation;
+  if (conversation) return withMessages(conversation);
   // For example because the agent is no longer public. Without the id: it points
   // to the chat of one visitor.
   captureMessage("Could not load or recreate conversation");

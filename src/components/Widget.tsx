@@ -8,12 +8,14 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react";
+import { flushSync } from "react-dom";
 import { loadAgent, loadOrCreateConversation } from "../api";
 import type { WidgetSettings } from "../settings";
 import { useConsent } from "../useConsent";
 import { useLoaded } from "../useLoaded";
 import { usePageOpeners } from "../usePageOpeners";
 import { ChatWindow } from "./ChatWindow";
+import { CrashedWindow, CrashGuard } from "./CrashGuard";
 import { Launcher } from "./Launcher";
 import { Teaser } from "./Teaser";
 
@@ -190,20 +192,42 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
       {view && (
         // Keeps the text in the field and the answer so far while the chat is closed.
         <Activity mode={isOpen ? "visible" : "hidden"}>
-          <ChatWindow
-            ref={chatWindow}
-            settings={settings}
-            title={title}
-            agent={agent}
-            consent={consent}
-            chat={chat}
-            fullScreen={view === "fullScreen"}
-            covers={covers}
-            onFullScreen={() =>
-              setView(view === "fullScreen" ? "window" : "fullScreen")
-            }
-            onClose={close}
-          />
+          <CrashGuard
+            fallback={(reset) => (
+              <CrashedWindow
+                ref={chatWindow}
+                settings={settings}
+                title={title}
+                fullScreen={view === "fullScreen"}
+                covers={covers}
+                onTryAgain={() => {
+                  // The same data would crash it again.
+                  flushSync(() => {
+                    agent.forget();
+                    chat.forget();
+                    reset();
+                  });
+                  chatWindow.current?.focus();
+                }}
+                onClose={close}
+              />
+            )}
+          >
+            <ChatWindow
+              ref={chatWindow}
+              settings={settings}
+              title={title}
+              agent={agent}
+              consent={consent}
+              chat={chat}
+              fullScreen={view === "fullScreen"}
+              covers={covers}
+              onFullScreen={() =>
+                setView(view === "fullScreen" ? "window" : "fullScreen")
+              }
+              onClose={close}
+            />
+          </CrashGuard>
         </Activity>
       )}
       {covers && <FocusGuard chat={chatWindow} other={0} />}
