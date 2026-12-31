@@ -67,7 +67,7 @@ export interface IConversation {
   agentName?: string;
   subtitle?: string | null;
   /** What the agent allows. */
-  voice?: { call: boolean; dictation: boolean };
+  voice?: { call: boolean; dictation: boolean; readAloud: boolean };
   ownershipToken?: string;
 }
 
@@ -282,6 +282,32 @@ export const transcribe = async (
   // Its error is the one of the provider, nothing for the visitor.
   if (status !== "completed") throw new Error("The recording has no text");
   return text.trim();
+};
+
+/** Lets the server read an answer aloud. Resolves to the audio file. */
+export const loadSpeech = async (
+  messageId: string,
+  conversationId: string,
+  baseUrl: string,
+  fetchConfig: RequestInit,
+  signal: AbortSignal
+): Promise<ArrayBuffer> => {
+  const url = `${baseUrl}/conversations/${conversationId}/messages/${messageId}`;
+  const init = { ...withConversationToken(fetchConfig, conversationId), signal };
+  const isReady = async (response: Response) =>
+    (await readJson(response)).status === "ready" || undefined;
+
+  const started = await request(`${url}/generate_tts`, { ...init, method: "POST" });
+  if (!started.ok) throw new Refused();
+  if (!(await isReady(started))) {
+    await waitForResult(
+      async () => isReady(await request(`${url}/tts_status`, init)),
+      signal
+    );
+  }
+  const audio = await request(`${url}/tts_audio`, init);
+  if (!audio.ok) throw new Error(`HTTP ${audio.status}`);
+  return reported(audio.arrayBuffer());
 };
 
 /** Resolves to false if the server refused it. */

@@ -13,7 +13,7 @@ import {
 const QUESTION = "Wann hat das Rathaus geöffnet?";
 
 /** Stands in for hermine.ai with one conversation, which outlives the page. */
-async function startHermine(page: Page) {
+async function startHermine(page: Page, voice = {}) {
   const messages: Record<string, unknown>[] = [...conversation.messages];
   let asked = () => {};
   const question = new Promise<void>((resolve) => (asked = resolve));
@@ -44,7 +44,7 @@ async function startHermine(page: Page) {
   const fail = () => write("Timeout", true, true);
 
   await page.route(`${HERMINE}/chat/conversations/1`, (route) =>
-    route.fulfill({ json: { ...conversation, messages }, headers: cors }),
+    route.fulfill({ json: { ...conversation, messages, voice }, headers: cors }),
   );
   await page.route(`${HERMINE}/conversations/1/messages`, (route) => {
     // The question of the browser whether the page may send this.
@@ -227,13 +227,7 @@ test("dictates a question into the field, on a phone", async ({
 }) => {
   test.skip(browserName === "webkit", "Without MediaRecorder on Linux");
   await page.setViewportSize({ width: 375, height: 700 });
-  const hermine = await startHermine(page);
-  await page.route(`${HERMINE}/chat/conversations/1`, (route) =>
-    route.fulfill({
-      json: { ...conversation, voice: { dictation: true } },
-      headers: cors,
-    }),
-  );
+  const hermine = await startHermine(page, { dictation: true });
   let recording: Buffer | null = null;
   await page.route(`${HERMINE}/conversations/1/generate_stt`, (route) => {
     if (route.request().method() === "OPTIONS") return route.fallback();
@@ -269,4 +263,60 @@ test("dictates a question into the field, on a phone", async ({
   await page.keyboard.press("Enter");
   await hermine.finish("Ab 8 Uhr.");
   await expect(chat(page).getByText("Ab 8 Uhr.")).toBeVisible();
+});
+
+/** Half a second of silence as a WAV file. */
+const silence = () => {
+  const samples = 4000;
+  const wav = Buffer.alloc(44 + samples, 128);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + samples, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(samples, 40);
+  return wav;
+};
+
+test("reads an answer aloud where the page forbids foreign audio", async ({
+  page,
+  browserName,
+}) => {
+  const hermine = await startHermine(page, { readAloud: true });
+  let asked = 0;
+  const answer = `${HERMINE}/conversations/1/messages/a1`;
+  await page.route(`${answer}/generate_tts`, (route) =>
+    route.fulfill({ json: { status: "generating" }, headers: cors }),
+  );
+  await page.route(`${answer}/tts_status`, (route) =>
+    route.fulfill({
+      json: { status: ++asked < 2 ? "generating" : "ready" },
+      headers: cors,
+    }),
+  );
+  await page.route(`${answer}/tts_audio`, (route) =>
+    route.fulfill({ body: silence(), contentType: "audio/wav", headers: cors }),
+  );
+  await openCustomerPage(page, { policy: customerPolicy });
+  await openAndAccept(page);
+  await chat(page).getByRole("button", { name: QUESTION }).click();
+  await hermine.finish("Ab 8 Uhr.");
+  const listen = chat(page).getByRole("button", { name: "Antwort vorlesen" });
+  await listen.press("Enter");
+  await expect(chat(page).getByText("Vorlesen wird vorbereitet …")).toBeVisible();
+  await expect(chat(page).getByText("Vorlesen wird vorbereitet …")).toBeHidden();
+  if (browserName === "firefox") {
+    // Without an audio device, as in the container, time stands still there.
+    await chat(page).getByRole("button", { name: "Vorlesen beenden" }).press("Enter");
+  }
+  // Otherwise it has played to its end.
+  await expect(listen).toBeVisible();
+  await expect(listen).toBeFocused();
+  await expect(chat(page).getByText(/nicht vorgelesen/)).toBeHidden();
 });
