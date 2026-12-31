@@ -345,7 +345,7 @@ it("opens links next to the page and loads and runs nothing from an answer", () 
   saved = [
     message({
       result:
-        "[Satzung](/rails/satzung.pdf) [Termin](https://rathaus.example) [Böse](javascript:alert(1)) <img src=x onerror=alert(1)> ![Karte](https://other.example/karte.png) Fußnote[^1]\n\n[^1]: Text",
+        "[Satzung](/rails/satzung.pdf) [Termin](https://rathaus.example) [Böse](javascript:alert(1)) <img src=x onerror=alert(1)> ![Karte](https://other.example/karte.png) ![Plan](data:image/png;base64,AA) Fußnote[^1]\n\n[^1]: Text",
     }),
   ];
   const { container } = show();
@@ -359,8 +359,8 @@ it("opens links next to the page and loads and runs nothing from an answer", () 
   expect(container.innerHTML).not.toContain("javascript:");
   expect(container.querySelector("img")).toBeNull();
   expect(screen.getByRole("link", { name: "Karte" })).toBeTruthy();
-  // It would lead to a place in the customer's page.
-  expect(container.querySelector("[href^='#']")).toBeNull();
+  // Without an address or to a place in the page, a link would open the customer's page.
+  expect(container.querySelector("[href=''], [href^='#']")).toBeNull();
 });
 
 it("takes the placeholder of the page, then the one of the agent", () => {

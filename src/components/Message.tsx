@@ -5,9 +5,9 @@ import type { IMessage } from "../api";
 import { language, t } from "../translations";
 
 const COMPONENTS: Components = {
-  // Not in place of the customer's page. The mark of a footnote leads nowhere.
+  // Not in place of the customer's page. Refused addresses and marks of footnotes lead nowhere.
   a: ({ href, children }) =>
-    href?.startsWith("#") ? (
+    !href || href.startsWith("#") ? (
       children
     ) : (
       <a href={href} target="_blank" rel="noopener noreferrer">
@@ -15,11 +15,14 @@ const COMPONENTS: Components = {
       </a>
     ),
   // Only on request: any host could be in there, and would get to know the visitor.
-  img: ({ src, alt }) => (
-    <a href={src as string} target="_blank" rel="noopener noreferrer">
-      {alt || src}
-    </a>
-  ),
+  img: ({ src, alt }) =>
+    src ? (
+      <a href={src as string} target="_blank" rel="noopener noreferrer">
+        {alt || src}
+      </a>
+    ) : (
+      alt
+    ),
 };
 
 const MARKDOWN = [
@@ -69,7 +72,7 @@ export const Message = memo(function Message({
         components={COMPONENTS}
         // The server names its own files without itself.
         urlTransform={(url) =>
-          defaultUrlTransform(url.startsWith("/") ? target + url : url)
+          defaultUrlTransform(/^\/(?!\/)/.test(url) ? target + url : url)
         }
       >
         {result}
