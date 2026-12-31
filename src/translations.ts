@@ -317,10 +317,19 @@ const en: typeof de = {
   you: "You:",
 };
 
+let chosen: "de" | "en" | "auto" = "auto";
+/** What the page wants. Set before anything of the widget is shown. */
+export const chooseLanguage = (language: typeof chosen) => {
+  chosen = language;
+};
+
 /**
- * German where the browser is, English for everybody else, as in version 1.
+ * With `auto`, German where the browser is, English for everybody else, as in version 1.
  * Elements with these texts need it as their `lang`, the page can have another one.
  */
-export const language = () => (/^de\b/i.test(navigator.language) ? "de" : "en");
+export const language = () => {
+  if (chosen !== "auto") return chosen;
+  return /^de\b/i.test(navigator.language) ? "de" : "en";
+};
 
 export const t = (key: keyof typeof de) => ({ de, en })[language()][key];

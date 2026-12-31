@@ -30,6 +30,8 @@ export type WidgetSettings = {
   teaserSubText?: string;
   /** auto follows the system of the visitor. */
   theme: "light" | "dark" | "auto";
+  /** auto follows the browser of the visitor. */
+  language: "de" | "en" | "auto";
 };
 
 const any = () => true;
@@ -68,6 +70,7 @@ const ADOPTED: Record<keyof WidgetSettings, (value: unknown) => boolean> = {
   teaserText: text,
   teaserSubText: text,
   theme: oneOf("light", "dark", "auto"),
+  language: oneOf("de", "en", "auto"),
 };
 
 /** Colours of version 1 that stand for the one of version 2, the first one wins. */
@@ -110,6 +113,7 @@ const DEFAULTS: Partial<WidgetSettings> = {
   fullScreenEnabled: true,
   shadow: "large",
   theme: "light",
+  language: "auto",
 };
 
 /** `unused` names the keys without effect, of version 1 or misspelt. */
