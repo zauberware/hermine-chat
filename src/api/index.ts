@@ -27,6 +27,9 @@ export interface IConversation {
   inputPlaceholderDe?: string;
   inputPlaceholderEn?: string;
   imageUrl?: string | null;
+  agentName?: string;
+  subtitle?: string | null;
+  voice?: { call: boolean };
   ownershipToken?: string;
 }
 

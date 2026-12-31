@@ -10,9 +10,10 @@ import {
   WIDGET,
 } from "./customerPage";
 
-// By its place, because a real page gives the button a name of its own.
+// By its state, because a real page gives the button a name of its own.
 const launcher = (page: Page) =>
-  page.locator(".widget-root").getByRole("button");
+  page.locator(".widget-root button[aria-expanded]");
+const chat = (page: Page) => page.locator(".widget-root").getByRole("dialog");
 
 /** Every resolved style of every element of the widget, variables left out. */
 const readStyles = (page: Page) =>
@@ -39,9 +40,11 @@ const settle = (page: Page) =>
       ),
     );
 
-/** Stands in for the message field until the widget has one. */
-const addField = async (page: Page) => {
-  await expect(launcher(page)).toBeVisible();
+/** Opens the chat. The field stands in for the message field until the widget has one. */
+const openWithField = async (page: Page) => {
+  // Not with the pointer, a real page can cover the button with a cookie banner.
+  await launcher(page).evaluate((button: HTMLElement) => button.click());
+  await expect(chat(page).getByText("Fragen zum Rathaus")).toBeVisible();
   await page
     .locator(".widget-root")
     .evaluate((root) => root.append(document.createElement("textarea")));
@@ -77,7 +80,7 @@ const expectFontsAndImage = async (page: Page) => {
       ),
     )
     .toEqual(["loaded", "loaded"]);
-  const image = page.locator(".widget-root img");
+  const image = chat(page).locator("img");
   // Soft, so that the report of the policy is shown as well.
   await expect.soft(image).toBeVisible();
   await expect.soft(image).toHaveJSProperty("naturalWidth", 40);
@@ -131,10 +134,10 @@ test("looks the same on a hostile page as without a shadow root", async ({
   await openCustomerPage(page, {
     css: hostileCss,
     policy: customerPolicy,
-    settings: { floatingButtonIcon: "image", shadow: "small" },
+    settings: { location: "center", teaserEnabled: true },
   });
-  await addField(page);
-  await expect(page.locator(".widget-root img")).toBeVisible();
+  await openWithField(page);
+  await expect(chat(page).locator("img")).toBeVisible();
   await expectUntouchedLooks(page, { focus: true });
 });
 
@@ -148,12 +151,9 @@ for (const [name, policy] of [
 ]) {
   test(`is one file and runs under ${name}`, async ({ page }) => {
     const violations = await watchViolations(page);
-    const requests = await openCustomerPage(page, {
-      policy,
-      settings: { floatingButtonIcon: "image" },
-    });
+    const requests = await openCustomerPage(page, { policy });
     await expect(launcher(page)).toHaveAccessibleName("Chat");
-    await addField(page);
+    await openWithField(page);
 
     await expectFontsAndImage(page);
     expect(violations).toEqual([]);
@@ -191,7 +191,7 @@ test.describe("on a real page", () => {
 
     const violations = await watchViolations(page);
     await openRealPage(page, address!);
-    await addField(page);
+    await openWithField(page);
 
     await expectFontsAndImage(page);
     expect(violations.filter((it) => !ownViolations.includes(it))).toEqual([]);
@@ -442,6 +442,57 @@ test("keeps the icon readable while the pointer is on the button", async ({
     "background-color",
     "rgb(255, 51, 51)",
   );
+});
+
+for (const location of ["top", "center", "bottom"] as const) {
+  test(`keeps teaser, window and button on a low screen, ${location}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 800, height: 400 });
+    await openCustomerPage(page, {
+      settings: { location, teaserEnabled: true },
+    });
+    const teaser = page.getByRole("button", { name: /^(Hallo|Hello)!/ });
+    await expect(teaser).toBeInViewport({ ratio: 1 });
+    await expect(launcher(page)).toBeInViewport({ ratio: 1 });
+
+    await teaser.click();
+    await expect(teaser).toBeHidden();
+    await expect(chat(page)).toBeInViewport({ ratio: 1 });
+    await expect(chat(page)).toBeFocused();
+    await expect(launcher(page)).toBeInViewport({ ratio: 1 });
+    const window = (await chat(page).boundingBox())!;
+    const button = (await launcher(page).boundingBox())!;
+    expect(
+      window.y + window.height <= button.y ||
+        button.y + button.height <= window.y ||
+        window.x + window.width <= button.x,
+    ).toBe(true);
+  });
+}
+
+test("fills the screen on request and always on a phone", async ({ page }) => {
+  await openCustomerPage(page);
+  await launcher(page).click();
+  await chat(page)
+    .getByRole("button", { name: /^(Vollbild|Full screen)$/ })
+    .click();
+  const { width, height } = page.viewportSize()!;
+  expect(await chat(page).boundingBox()).toEqual({ x: 0, y: 0, width, height });
+  await expect(launcher(page)).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(launcher(page)).toBeFocused();
+
+  await page.setViewportSize({ width: 375, height: 700 });
+  await launcher(page).click();
+  expect(await chat(page).boundingBox()).toEqual({
+    x: 0,
+    y: 0,
+    width: 375,
+    height: 700,
+  });
+  await expect(launcher(page)).toBeHidden();
+  await expect(chat(page).getByRole("button")).toHaveCount(2);
 });
 
 test("keeps the action colour on a dark widget", async ({ page }) => {

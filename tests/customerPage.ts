@@ -40,6 +40,8 @@ export const conversation = {
   messages: [],
   prompts: [],
   imageUrl: IMAGE,
+  agentName: "Bürgerservice",
+  subtitle: "Fragen zum Rathaus",
 };
 
 /** Answers for our hosts: the built widget, a conversation and an image. Refuses what the page has no route for. */
