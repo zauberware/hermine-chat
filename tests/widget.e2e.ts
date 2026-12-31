@@ -143,7 +143,7 @@ test("does not take its place from a variable of the page", async ({
   page,
 }) => {
   await openCustomerPage(page, {
-    css: ":root { --widget-right: 300px; --widget-bottom: 200px }",
+    css: ":root { --hermine-spacing-right: 300px; --hermine-spacing-bottom: 200px }",
   });
   await expect(launcher(page)).toHaveCSS("margin-right", "24px");
   await expect(launcher(page)).toHaveCSS("margin-bottom", "24px");

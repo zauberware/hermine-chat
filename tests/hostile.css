@@ -41,3 +41,22 @@ body > div {
   --primary: lime;
   --background: yellow;
 }
+
+/* Registering a variable counts for the whole document, shadow roots included:
+   what the widget sets on its root would no longer reach the button. */
+@property --primary {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: lime;
+}
+
+@property --primary-foreground {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: lime;
+}
+
+@property --shadow-float {
+  syntax: "*";
+  inherits: false;
+}
