@@ -1,6 +1,5 @@
 import type { WidgetSettings } from "../settings";
 import {
-  forgetConversation,
   forgetDeletedConversation,
   getOwnershipToken,
   storeConversation,
@@ -310,10 +309,8 @@ export const deleteConversationRemote = async (
     ...withConversationToken(createFetchConfig(agentSlug, accountId), conversationId),
     method: "DELETE",
   });
-  if (response.status === 404) {
-    forgetConversation(settings, conversationId);
-    return "gone";
-  }
+  // Keeps the token: the agent can be public again, or the conversation be with another one.
+  if (response.status === 404) return "gone";
 
   if (!response.ok) {
     console.error(`HermineChat: conversation deletion failed (HTTP ${response.status}).`);
