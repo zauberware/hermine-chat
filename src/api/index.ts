@@ -33,6 +33,15 @@ export interface IMessage {
   /** What the visitor thinks of the answer, and why. */
   feedback_sentiment?: Sentiment | null;
   feedback?: string | null;
+  /** Of a question: what was done for the answer, by id. The server does not keep them. */
+  steps?: Map<string, IStep>;
+}
+
+export interface IStep {
+  id: string;
+  state: "running" | "done";
+  /** In the language of the widget. Several steps can have the same one. */
+  label: string;
 }
 
 export type Sentiment = "positive" | "negative";

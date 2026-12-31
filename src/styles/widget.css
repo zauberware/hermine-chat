@@ -82,6 +82,8 @@
   --color-accent-foreground: var(--hermine-accent-foreground);
   --color-destructive: var(--hermine-destructive);
   --color-destructive-foreground: var(--hermine-destructive-foreground);
+  --color-success-soft: var(--hermine-success-soft);
+  --color-success-soft-foreground: var(--hermine-success-soft-foreground);
   --color-brand: var(--hermine-brand);
   --color-placeholder: var(--hermine-placeholder);
 }
@@ -150,6 +152,8 @@
   --hermine-accent-foreground: #1c1c1c;
   --hermine-destructive: #b3261e;
   --hermine-destructive-foreground: #ffffff;
+  --hermine-success-soft: #e8f2e4;
+  --hermine-success-soft-foreground: #4c8a3f;
   --hermine-placeholder: #a8a29b;
   /* The logo of hermine, whatever the action colour is. */
   --hermine-brand: #a01f53;
@@ -190,6 +194,8 @@
   --hermine-accent-foreground: #f2f0ec;
   --hermine-destructive: #e0574d;
   --hermine-destructive-foreground: #141413;
+  --hermine-success-soft: #21301d;
+  --hermine-success-soft-foreground: #7cc067;
   --hermine-placeholder: #78736b;
   --hermine-brand: #ffffff;
   --hermine-shadow-panel:

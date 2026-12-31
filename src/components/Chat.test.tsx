@@ -8,6 +8,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IConversation, IMessage } from "../api";
+// Recorded from hermine.ai, two answers of an agent with tools.
+import recorded from "../recordedEvents.json";
 import { adoptSettings, type ISettings } from "../settings";
 import {
   subscribeChannel,
@@ -671,4 +673,177 @@ it("takes the placeholder of the page, then the one of the agent", () => {
   cleanup();
   show();
   expect(field().placeholder).toBe("Nachricht eingeben …");
+});
+
+/** What the ChatbotChannel of hermine.ai sends. */
+const replay = async (...events: any[]) => {
+  for (const event of events) {
+    await act(async () =>
+      event.type ? channel().stepped(event) : channel().received(event),
+    );
+  }
+};
+const step = (id: string, state: string, label: string) => ({
+  type: "step",
+  id,
+  state,
+  label,
+});
+const steps = () =>
+  within(screen.getByRole("list", { name: "Arbeitsschritte" }))
+    .getAllByRole("listitem")
+    .map(
+      (item) =>
+        `${item.textContent}: ${within(item).getByRole("img").getAttribute("aria-label")}`,
+    );
+const summary = () => screen.queryByRole("button", { name: /Arbeitsschritte/ });
+
+it("shows the recorded steps, one line for each kind, and folds them away when the text starts", async () => {
+  saved = [message({}), question, unwritten];
+  show();
+  const events = recorded.finished;
+  const next = (label: string, state: string) => {
+    const end = events.findIndex(
+      (event) => event.label === label && event.state === state,
+    );
+    return replay(...events.splice(0, end + 1));
+  };
+
+  await next("Sucht im Internet", "running");
+  expect(steps()).toEqual([
+    "Denkt nach: erledigt",
+    "Durchsucht die Wissensdatenbank: läuft",
+    "Sucht im Internet: läuft",
+  ]);
+  expect(summary()).toBeNull();
+  expect(screen.queryByText("Antwort wird erstellt …")).toBeNull();
+  // The saved conversation knows nothing of the steps.
+  await act(async () => channel().connected());
+  expect(steps()).toHaveLength(3);
+
+  await next("Liest eine Webseite", "done");
+  // Between two steps.
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  await next("Sucht im Internet", "running");
+  expect(steps()).toEqual([
+    "Denkt nach: erledigt",
+    "Durchsucht die Wissensdatenbank: erledigt",
+    "Liest eine Webseite: erledigt",
+    "Sucht im Internet: läuft",
+  ]);
+
+  await next("Durchsucht amtliche Quellen", "running");
+  expect(screen.getByText("Ich sehe noch einmal nach.")).toBeTruthy();
+  expect(screen.queryByRole("list")).toBeNull();
+  const working = screen.getByRole("button", {
+    name: /^läuft.*Durchsucht amtliche Quellen$/,
+  });
+  fireEvent.click(working);
+  expect(working.getAttribute("aria-expanded")).toBe("true");
+  expect(steps().at(-1)).toBe("Durchsucht amtliche Quellen: läuft");
+
+  await replay(...events);
+  expect(steps().at(-1)).toBe("Durchsucht amtliche Quellen: erledigt");
+  fireEvent.click(summary()!);
+  expect(screen.queryByRole("list")).toBeNull();
+});
+
+it("lets no step run on after a stop, although its end never came", async () => {
+  saved = [message({}), question, unwritten];
+  show();
+  await replay(...recorded.stopped.slice(0, -1));
+  expect(steps()).toContain("Liest eine Webseite: läuft");
+  await replay(recorded.stopped.at(-1)!);
+  expect(screen.getByText("Abgebrochen")).toBeTruthy();
+  fireEvent.click(summary()!);
+  expect(steps()).toContain("Liest eine Webseite: beendet");
+  // Overtaken by the end.
+  await replay(step("late", "running", "Arbeitet an der Antwort"));
+  expect(steps()).toHaveLength(4);
+  // It does not count for the next question either.
+  respond = () => new Promise(() => {});
+  ask("Und am Samstag?");
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+});
+
+it("shows no steps as done and no sources for an answer that failed", async () => {
+  saved = [message({}), question, unwritten];
+  show();
+  await replay(step("s1", "running", "Sucht im Internet"), {
+    id: "a1",
+    result: "Timeout at https://api.example",
+    is_finished: true,
+    has_errors: true,
+  });
+  expect(screen.queryByRole("list")).toBeNull();
+  fireEvent.click(summary()!);
+  expect(steps()).toEqual(["Sucht im Internet: beendet"]);
+});
+
+it("shows two steps of the same kind as running until both are done", async () => {
+  saved = [message({}), question, unwritten];
+  show();
+  await replay(
+    step("s1", "running", "Sucht im Internet"),
+    step("s2", "running", "Sucht im Internet"),
+    step("s2", "done", "Sucht im Internet"),
+  );
+  expect(steps()).toEqual(["Sucht im Internet: läuft"]);
+  await replay(step("s1", "done", "Sucht im Internet"));
+  expect(steps()).toEqual(["Sucht im Internet: erledigt"]);
+});
+
+it("ends a step without an end when the text goes on, and forgets all when the server starts again", async () => {
+  saved = [message({}), question, unwritten];
+  show();
+  await replay(step("s1", "running", "Sucht im Internet"));
+  await receive({ result: "Ab" });
+  fireEvent.click(summary()!);
+  expect(steps()).toEqual(["Sucht im Internet: erledigt"]);
+  await replay(step("s2", "running", "Liest eine Webseite"));
+  // Sent again with every step.
+  await receive({ result: "Ab" });
+  expect(steps()).toContain("Liest eine Webseite: läuft");
+
+  await receive({ result: "..." });
+  expect(screen.queryByRole("list")).toBeNull();
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+});
+
+it("lets a step that is done run again", async () => {
+  saved = [message({}), question, unwritten];
+  show();
+  await replay(
+    step("s1", "running", "Sucht im Internet"),
+    step("s1", "done", "Sucht im Internet"),
+  );
+  expect(steps()).toEqual(["Sucht im Internet: erledigt"]);
+  await replay(step("s1", "running", "Sucht im Internet"));
+  expect(steps()).toEqual(["Sucht im Internet: läuft"]);
+});
+
+it("shows a step that is faster than the saved conversation", async () => {
+  load = () => new Promise(() => {});
+  show();
+  await askAndWait();
+  await replay(step("s1", "running", "Sucht im Internet"));
+  expect(steps()).toEqual(["Sucht im Internet: läuft"]);
+});
+
+it("starts without steps when the answer is created again, and keeps them if that fails", async () => {
+  saved = [message({}), question, unwritten];
+  show();
+  await replay(step("s1", "done", "Denkt nach"), answered);
+  saved = [message({}), question, answered];
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  respond = () => status(402);
+  fireEvent.click(button("Antwort neu erzeugen"));
+  expect(summary()).toBeNull();
+  await screen.findByText(/keine weiteren Fragen/);
+  expect(summary()).toBeTruthy();
+
+  respond = () => Response.json({ status: "ok" });
+  fireEvent.click(button("Antwort neu erzeugen"));
+  await replay(step("s2", "running", "Sucht im Internet"));
+  expect(steps()).toEqual(["Sucht im Internet: läuft"]);
 });

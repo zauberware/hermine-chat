@@ -72,6 +72,10 @@ const de = {
   shareHint:
     "Das Team hinter diesem Chat und der Support von hermine.ai können dann alle Nachrichten über einen Link lesen, auch spätere, bis Sie den Chat löschen. Ihr Kommentar wird auch ohne Häkchen gesendet.",
   showNotice: "Datenschutzhinweis anzeigen",
+  stepDone: "erledigt",
+  stepEnded: "beendet",
+  stepRunning: "läuft",
+  steps: "Arbeitsschritte",
   stop: "Antwort anhalten",
   stopFailed: "Die Antwort konnte nicht angehalten werden.",
   teaserSubText: "Klicken Sie hier, um zu chatten",
@@ -149,6 +153,10 @@ const en: typeof de = {
   shareHint:
     "The team behind this chat and the support of hermine.ai can then read all messages through a link, also later ones, until you delete the chat. Your comment is sent without the tick too.",
   showNotice: "Show privacy notice",
+  stepDone: "done",
+  stepEnded: "ended",
+  stepRunning: "in progress",
+  steps: "What the assistant did",
   stop: "Stop the answer",
   stopFailed: "The answer could not be stopped.",
   teaserSubText: "Click here to chat",

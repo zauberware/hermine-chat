@@ -10,6 +10,7 @@ import {
   type IConversation,
   type IFeedback,
   type IMessage,
+  type IStep,
 } from "./api";
 import type { WidgetSettings } from "./settings";
 import { createFetchConfig } from "./utils";
@@ -34,25 +35,57 @@ const newer = (known: IMessage | undefined, next: IMessage) =>
     : next;
 
 const adopt = (loaded: IMessage[], shown: IMessage[]) => [
-  ...loaded.map((message) =>
-    newer(
-      shown.find(({ id }) => id === message.id),
-      message.message_type === "ai" ? withoutPlaceholder(message) : message,
-    ),
-  ),
+  ...loaded.map((message) => {
+    const known = shown.find(({ id }) => id === message.id);
+    const next =
+      message.message_type === "ai" ? withoutPlaceholder(message) : message;
+    return newer(known, { ...known, ...next });
+  }),
   // The server had not saved them yet when it answered.
   ...shown.filter(({ id }) => !loaded.some((message) => message.id === id)),
 ];
 
+const lastQuestion = (messages: IMessage[]) =>
+  messages.filter(({ message_type }) => message_type === "user").at(-1);
+
+const withSteps = (shown: IMessage[], steps: IMessage["steps"]) => {
+  const question = lastQuestion(shown);
+  return shown.map((message) =>
+    message === question ? { ...message, steps } : message,
+  );
+};
+
+const withStep = (shown: IMessage[], step: IStep) =>
+  // A step can be overtaken by the end of the answer.
+  shown.at(-1)?.is_finished
+    ? shown
+    : withSteps(
+        shown,
+        new Map(lastQuestion(shown)?.steps).set(step.id, step),
+      );
+
 const withEvent = (shown: IMessage[], event: AnswerEvent): IMessage[] => {
   const next = withoutPlaceholder(event);
-  if (shown.some(({ id }) => id === next.id)) {
-    return shown.map((message) => {
-      if (message.id !== next.id) return message;
-      // After an error, the server starts the answer again.
-      const again = !message.is_finished && !next.result;
-      return newer(again ? undefined : message, { ...message, ...next });
-    });
+  const known = shown.find(({ id }) => id === next.id);
+  if (known) {
+    // After an error, the server starts the answer again.
+    const again = !known.is_finished && !next.result;
+    const changed = shown.map((message) =>
+      message === known
+        ? newer(again ? undefined : known, { ...known, ...next })
+        : message,
+    );
+    if (again && known.result) return withSteps(changed, undefined);
+    // The text only goes on when the steps are over. Their end can be missing.
+    const steps = Array.from(lastQuestion(shown)?.steps?.values() ?? []);
+    const goesOn =
+      !next.is_finished && next.result.length > known.result.length;
+    return goesOn && steps.some(({ state }) => state === "running")
+      ? withSteps(
+          changed,
+          new Map(steps.map((step) => [step.id, { ...step, state: "done" }])),
+        )
+      : changed;
   }
   // Faster than the request for the saved conversation.
   const last = shown.at(-1);
@@ -118,6 +151,7 @@ export function useMessages(
         // For what was sent while nobody listened.
         connected: reload,
         received: (event) => setMessages((shown) => withEvent(shown, event)),
+        stepped: (step) => setMessages((shown) => withStep(shown, step)),
       }),
     [conversationId, target, reload],
   );
@@ -199,7 +233,11 @@ export function useMessages(
     );
 
   const regenerate = async (answer: IMessage) => {
+    const question = lastQuestion(messages);
+    const setSteps = (steps: IMessage["steps"]) =>
+      question && change(question.id, (shown) => ({ ...shown, steps }));
     rewrites.current++;
+    setSteps(undefined);
     change(answer.id, () => ({
       ...answer,
       result: "",
@@ -209,7 +247,7 @@ export function useMessages(
       feedback_sentiment: null,
       feedback: null,
     }));
-    await ask(
+    const asked = await ask(
       regenerateAnswer(answer.id, ...server).finally(() => rewrites.current++),
       "regenerateFailed",
       async () => {
@@ -218,6 +256,7 @@ export function useMessages(
         return saved?.is_finished === false;
       },
     );
+    if (!asked) setSteps(question?.steps);
   };
 
   /** Resolves to false if the feedback could not be saved. */
