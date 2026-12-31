@@ -1,7 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { failureOf, transcribe } from "./api/voice";
 import type { Server } from "./useMessages";
-import { microphoneFailure, type MicrophoneFailure } from "./utils/microphone";
+import {
+  microphoneFailure,
+  pageAllowsMicrophone,
+  type MicrophoneFailure,
+} from "./utils/microphone";
 
 const MAX_RECORDING_MS = 5 * 60_000;
 /** The server does not always say that it has failed. */
@@ -9,13 +13,15 @@ const GIVE_UP_MS = 2 * 60_000;
 /** Enough for a voice. By default the file is almost three times as large. */
 const BITS_PER_SECOND = 48_000;
 
-/** The first format that the browser and the server know. Undefined where the browser cannot record, also on a page without HTTPS. */
+/** The first format that the browser and the server know. Undefined where the browser cannot record. */
 const recordingType = () =>
-  navigator.mediaDevices && typeof MediaRecorder !== "undefined"
+  typeof MediaRecorder !== "undefined"
     ? ["audio/webm;codecs=opus", "audio/mp4"].find((type) =>
         MediaRecorder.isTypeSupported(type),
       )
     : undefined;
+
+export const canDictate = () => recordingType() !== undefined && pageAllowsMicrophone();
 
 type Result =
   | MicrophoneFailure
@@ -118,7 +124,6 @@ export function useDictation(server: Server, onText: (text: string) => void) {
   };
 
   return {
-    possible: recordingType() !== undefined,
     waiting,
     stream: recorder?.stream,
     transcribing,

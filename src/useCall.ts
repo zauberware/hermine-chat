@@ -3,16 +3,19 @@ import { Busy } from "./api";
 import { connectCall, failureOf, prepareCall } from "./api/voice";
 import type { Server } from "./useMessages";
 import { reported } from "./utils/errorReporting";
-import { microphoneFailure, type MicrophoneFailure } from "./utils/microphone";
+import {
+  microphoneFailure,
+  pageAllowsMicrophone,
+  type MicrophoneFailure,
+} from "./utils/microphone";
 
 /** From the microphone until the visitor can speak. Browsers can take very long to give up. */
 const GIVE_UP_MS = 45_000;
 /** For the ways through the network. The most useful ones are found at once. */
 const GATHERING_MS = 2000;
 
-/** What the browser needs for a call. It has no microphone on a page without HTTPS. */
 export const canCall = () =>
-  typeof RTCPeerConnection !== "undefined" && navigator.mediaDevices !== undefined;
+  typeof RTCPeerConnection !== "undefined" && pageAllowsMicrophone();
 
 type State =
   | "microphoneWaiting"

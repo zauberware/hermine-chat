@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import type { IAgent, IConversation } from "../api";
 import type { WidgetSettings } from "../settings";
 import { language, t } from "../translations";
-import { useDictation } from "../useDictation";
+import { canDictate, useDictation } from "../useDictation";
 import { useMessages } from "../useMessages";
 import { useReadAloud } from "../useReadAloud";
 import { Button } from "./Button";
@@ -195,7 +195,7 @@ export function Chat({
         running={running}
         stopping={stopping}
         dictation={
-          conversation.voice?.dictation && dictation.possible
+          conversation.voice?.dictation && canDictate()
             ? {
                 ...dictation,
                 toggle: () => {
