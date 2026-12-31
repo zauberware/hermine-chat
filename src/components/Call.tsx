@@ -1,5 +1,5 @@
 import { Mic, MicOff, Phone, PhoneOff } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { Fragment, useLayoutEffect, useRef } from "react";
 import { language, t } from "../translations";
 import { useCall } from "../useCall";
 import type { Server } from "../useMessages";
@@ -59,8 +59,9 @@ export function Call({
       {connected && microphone && <RecordingWave stream={microphone} />}
       {!active && <p className="text-sm text-muted-foreground">{t("callNotice")}</p>}
       <div className="mb-auto flex flex-wrap justify-center gap-3">
+        {/* The keys keep a button from turning into another one under the finger. */}
         {active ? (
-          <>
+          <Fragment key="call">
             {connected && (
               <Button look="outline" onClick={toggleMute}>
                 {muted ? <MicOff /> : <Mic />}
@@ -77,9 +78,9 @@ export function Call({
               <PhoneOff />
               {t("callHangUp")}
             </Button>
-          </>
+          </Fragment>
         ) : (
-          <>
+          <Fragment key="start">
             <Button look="primary" onClick={start}>
               <Phone />
               {t("callStart")}
@@ -88,7 +89,7 @@ export function Call({
             <Button look="outline" onClick={onClose}>
               {t("callBack")}
             </Button>
-          </>
+          </Fragment>
         )}
       </div>
     </div>
