@@ -27,7 +27,7 @@ export function Consent({
           lang={language()}
           className="flex items-center gap-2 font-medium text-foreground"
         >
-          <ShieldCheck className="size-4 shrink-0 text-primary" />
+          <ShieldCheck className="size-4 shrink-0 text-primary-text" />
           {t("consentTitle")}
         </p>
         <MarkdownText>{text}</MarkdownText>

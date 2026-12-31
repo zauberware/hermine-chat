@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import type { ISettings } from "../src/settings";
 
@@ -167,6 +168,34 @@ export async function openCustomerPage(page: Page, options: Options = {}) {
 export const launcher = (page: Page) =>
   page.locator(".widget-root button[aria-expanded]").last();
 export const chat = (page: Page) => page.locator(".widget-root").getByRole("dialog");
+/** The messages. */
+export const log = (page: Page) => chat(page).getByRole("log");
+
+/** Waits for the end of the transitions. An animation such as the spinner has none. */
+export const settle = (page: Page) =>
+  page.locator(".widget-root").evaluate((root) =>
+    Promise.all(
+      root
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation instanceof CSSTransition)
+        // One that is cancelled is over too.
+        .map(({ finished }) => finished.catch(() => {})),
+    ),
+  );
+
+/** Runs axe over the widget as it is, with the rules of WCAG 2.1 A and AA. */
+export const expectNoViolations = async (page: Page, state: string) => {
+  // In between, a colour is neither the one nor the other.
+  await settle(page);
+  const { violations } = await new AxeBuilder({ page })
+    .include("#hermine-chat-container")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  const found = violations.flatMap(({ id, nodes }) =>
+    nodes.map(({ html, failureSummary }) => `${id}: ${html} ${failureSummary}`),
+  );
+  expect.soft(found, state).toEqual([]);
+};
 
 /** Opens the chat and agrees to the privacy notice. */
 export const openAndAccept = async (page: Page) => {

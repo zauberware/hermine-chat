@@ -68,7 +68,7 @@ export function Composer({
       }}
       className="shrink-0 border-t border-border p-3 outline-none"
     >
-      <div className="flex items-end gap-2 rounded-panel border border-border-strong bg-card py-1.5 pr-1.5 pl-4 focus-within:border-foreground">
+      <div className="flex items-end gap-2 rounded-panel border border-input bg-card py-1.5 pr-1.5 pl-4 focus-within:border-foreground">
         {stream && (
           <>
             <IconButton

@@ -4,7 +4,7 @@ const LOOKS = {
   primary: "bg-primary text-primary-foreground hover:bg-primary-hover",
   outline: "border border-border-strong text-foreground hover:bg-accent",
   destructive:
-    "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+    "bg-destructive text-destructive-foreground hover:bg-destructive-hover",
 };
 
 /** A button with a text, and an icon in front of it if there is one. For one with only an icon there is `IconButton`. */

@@ -24,6 +24,7 @@
     "test:browser": "npm run build && playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@fontsource-variable/onest": "6.0.2",
     "@fontsource-variable/plus-jakarta-sans": "6.0.2",
     "@playwright/test": "1.66.1",

@@ -1,97 +1,16 @@
-import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import {
   chat,
-  conversation,
   cors,
   customerPolicy,
+  expectNoViolations,
   HERMINE,
   launcher,
+  log,
   openAndAccept,
   openCustomerPage,
 } from "./customerPage";
-
-const QUESTION = "Wann hat das Rathaus geöffnet?";
-
-/** Stands in for hermine.ai with one conversation, which outlives the page. */
-async function startHermine(page: Page, voice = {}) {
-  const messages: Record<string, unknown>[] = [...conversation.messages];
-  let asked = () => {};
-  const question = new Promise<void>((resolve) => (asked = resolve));
-  let cable: WebSocketRoute;
-  let identifier: string;
-  let listens = () => {};
-
-  /** `result` is the whole text so far. */
-  const write = async (
-    result: string,
-    is_finished = false,
-    has_errors = false,
-  ) => {
-    await question;
-    const answer = Object.assign(messages.at(-1)!, {
-      result,
-      is_finished,
-      has_errors,
-    });
-    cable.send(JSON.stringify({ identifier, message: answer }));
-  };
-  const step = async (label: string, state = "running") => {
-    await question;
-    const message = { type: "step", id: label, state, label };
-    cable.send(JSON.stringify({ identifier, message }));
-  };
-  /** Two lines of a call. */
-  const say = (question: string, answer: string) =>
-    [
-      { message_type: "voice_call", result: "Voice call" },
-      { message_type: "user", result: question },
-      { message_type: "ai", result: answer },
-    ].forEach((line, index) =>
-      messages.push({ id: `c${index}`, is_finished: true, voice_session_id: "7", ...line }),
-    );
-  const finish = (result: string) => write(result, true);
-  const fail = () => write("Timeout", true, true);
-
-  await page.route(`${HERMINE}/chat/conversations/1`, (route) =>
-    route.fulfill({ json: { ...conversation, messages, voice }, headers: cors }),
-  );
-  await page.route(`${HERMINE}/conversations/1/messages`, (route) => {
-    // The question of the browser whether the page may send this.
-    if (route.request().method() === "OPTIONS") return route.fallback();
-    const { result } = route.request().postDataJSON().message;
-    messages.push(
-      { id: "q1", message_type: "user", result, is_finished: true },
-      { id: "a1", message_type: "ai", result: "...", is_finished: false },
-    );
-    asked();
-    return route.fulfill({ status: 201, json: { id: "q1" }, headers: cors });
-  });
-  await page.route(`${HERMINE}/chat/conversations/1/stop?locale=*`, async (route) => {
-    await finish("Das Rathaus hat\n\n---\n*Abgebrochen*");
-    return route.fulfill({ json: { status: "ok" }, headers: cors });
-  });
-  await page.route(`${HERMINE}/chat/conversations/a1/rerun`, (route) => {
-    if (route.request().method() === "OPTIONS") return route.fallback();
-    Object.assign(messages.at(-1)!, {
-      result: "...",
-      is_finished: false,
-      has_errors: false,
-    });
-    return route.fulfill({ json: { status: "ok" }, headers: cors });
-  });
-  await page.routeWebSocket(`${HERMINE.replace("http", "ws")}/cable`, (ws) => {
-    cable = ws;
-    ws.onMessage((data) => {
-      ({ identifier } = JSON.parse(String(data)));
-      ws.send(JSON.stringify({ type: "confirm_subscription", identifier }));
-      listens();
-    });
-    ws.send(JSON.stringify({ type: "welcome" }));
-  });
-  /** What is written before is lost. */
-  const listener = () => new Promise<void>((resolve) => (listens = resolve));
-  return { write, step, say, finish, fail, listener };
-}
+import { QUESTION, startHermine } from "./hermine";
 
 test.use({ locale: "de-DE" });
 
@@ -107,14 +26,14 @@ for (const width of [1280, 375]) {
 
     await chat(page).getByRole("textbox").fill(QUESTION);
     await page.keyboard.press("Enter");
-    await expect(chat(page).getByText("Antwort wird erstellt …")).toBeVisible();
+    await expect(log(page).getByText("Antwort wird erstellt …")).toBeVisible();
     await hermine.step("Denkt nach", "done");
     await hermine.step("Sucht im Internet");
-    const search = chat(page).getByText("Sucht im Internet");
+    const search = log(page).getByText("Sucht im Internet");
     await expect(search).toBeVisible();
     await hermine.step("Sucht im Internet", "done");
     await hermine.write("Das Rathaus hat");
-    await expect(chat(page).getByText("Das Rathaus hat")).toBeVisible();
+    await expect(log(page).getByText("Das Rathaus hat")).toBeVisible();
     await expect(search).toBeHidden();
     await chat(page).getByRole("button", { name: "Arbeitsschritte" }).press("Enter");
     await expect(search).toBeVisible();
@@ -123,8 +42,8 @@ for (const width of [1280, 375]) {
     await page.reload();
     await launcher(page).click();
     await listener;
-    await expect(chat(page).getByText(QUESTION)).toBeVisible();
-    await expect(chat(page).getByText("Das Rathaus hat")).toBeVisible();
+    await expect(log(page).getByText(QUESTION)).toBeVisible();
+    await expect(log(page).getByText("Das Rathaus hat")).toBeVisible();
     await expect(
       chat(page).getByRole("button", { name: "Antwort anhalten" }),
     ).toBeVisible();
@@ -132,8 +51,8 @@ for (const width of [1280, 375]) {
     const long = Array.from({ length: 40 }, (_, day) => `- Tag ${day}`);
     await hermine.write(long.join("\n"));
     // Follows the answer.
-    await expect(chat(page).getByText("Tag 39")).toBeInViewport();
-    await chat(page).getByRole("log").evaluate((log) => (log.scrollTop = 0));
+    await expect(log(page).getByText("Tag 39")).toBeInViewport();
+    await log(page).evaluate((log) => (log.scrollTop = 0));
     await expect(
       chat(page).getByRole("button", { name: "Zum Ende springen" }),
     ).toBeVisible();
@@ -142,11 +61,11 @@ for (const width of [1280, 375]) {
       chat(page).getByRole("button", { name: "Senden" }),
     ).toBeVisible();
     // Whoever reads further up stays there.
-    await expect(chat(page).getByText("Schluss")).not.toBeInViewport();
+    await expect(log(page).getByText("Schluss")).not.toBeInViewport();
 
     await page.reload();
     await launcher(page).click();
-    await expect(chat(page).getByText("Schluss")).toBeInViewport();
+    await expect(log(page).getByText("Schluss")).toBeInViewport();
   });
 }
 
@@ -156,11 +75,11 @@ test("stops an answer and keeps what is written", async ({ page }) => {
   await openAndAccept(page);
   await chat(page).getByRole("button", { name: QUESTION }).click();
   await hermine.write("Das Rathaus hat");
-  await expect(chat(page).getByText("Das Rathaus hat")).toBeVisible();
+  await expect(log(page).getByText("Das Rathaus hat")).toBeVisible();
   await chat(page).getByRole("button", { name: "Antwort anhalten" }).click();
 
-  await expect(chat(page).getByText("Abgebrochen")).toBeVisible();
-  await expect(chat(page).getByText("Das Rathaus hat")).toBeVisible();
+  await expect(log(page).getByText("Abgebrochen")).toBeVisible();
+  await expect(log(page).getByText("Das Rathaus hat")).toBeVisible();
   await expect(chat(page).getByRole("button", { name: "Senden" })).toBeVisible();
 });
 
@@ -172,21 +91,22 @@ test("tries a failed answer again and creates a new one, with the keyboard", asy
   await openAndAccept(page);
   await chat(page).getByRole("button", { name: QUESTION }).click();
   await hermine.fail();
-  await expect(chat(page).getByText(/nicht erstellt werden/)).toBeVisible();
+  await expect(log(page).getByText(/nicht erstellt werden/)).toBeVisible();
+  await expectNoViolations(page, "failed answer");
   const again = async (name: string) => {
     const started = page.waitForResponse("**/rerun");
     await chat(page).getByRole("button", { name }).press("Enter");
     await started;
   };
   await again("Erneut versuchen");
-  await expect(chat(page).getByText("Antwort wird erstellt …")).toBeVisible();
+  await expect(log(page).getByText("Antwort wird erstellt …")).toBeVisible();
   await hermine.finish("Ab 8 Uhr.");
-  await expect(chat(page).getByText("Ab 8 Uhr.")).toBeVisible();
+  await expect(log(page).getByText("Ab 8 Uhr.")).toBeVisible();
 
   await again("Antwort neu erzeugen");
-  await expect(chat(page).getByText("Ab 8 Uhr.")).toBeHidden();
+  await expect(log(page).getByText("Ab 8 Uhr.")).toBeHidden();
   await hermine.finish("Um 8.");
-  await expect(chat(page).getByText("Um 8.")).toBeVisible();
+  await expect(log(page).getByText("Um 8.")).toBeVisible();
 });
 
 test("shows the source of an answer, rates it and comments on it, on a phone", async ({ page }) => {
@@ -208,8 +128,7 @@ test("shows the source of an answer, rates it and comments on it, on a phone", a
   const source = chat(page).getByRole("list", { name: "Quellen" }).getByRole("link");
   await expect(source).toHaveText(`rathaus.example/service/zeiten/${name}`);
   await expect(source).toHaveAttribute("href", href);
-  const log = chat(page).getByRole("log");
-  expect(await log.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect(await log(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 
   const bad = chat(page).getByRole("button", { name: "Antwort war nicht hilfreich" });
   await bad.click();
@@ -220,6 +139,7 @@ test("shows the source of an answer, rates it and comments on it, on a phone", a
   const dialog = page.getByRole("dialog", { name: "Kommentar zur Antwort" });
   await dialog.getByRole("textbox").fill("Montag fehlt.");
   await dialog.getByRole("checkbox").check();
+  await expectNoViolations(page, "comment");
   await dialog.getByRole("button", { name: "Senden" }).click();
   await expect(dialog).toBeHidden();
   await expect(chat(page).getByText(/Kommentar ist angekommen/)).toBeInViewport();
@@ -309,7 +229,7 @@ test("dictates a question into the field, on a phone", async ({
   expect(recording!.toString("latin1")).toMatch(/filename="recording\.(webm|mp4)"/);
   await page.keyboard.press("Enter");
   await hermine.finish("Ab 8 Uhr.");
-  await expect(chat(page).getByText("Ab 8 Uhr.")).toBeVisible();
+  await expect(log(page).getByText("Ab 8 Uhr.")).toBeVisible();
 });
 
 /** Half a second of silence as a WAV file. */
@@ -416,7 +336,7 @@ test("calls the assistant and shows afterwards what was said, on a phone", async
 
   hermine.say("Wann ist offen?", "Um acht Uhr.");
   await call.getByRole("button", { name: "Auflegen" }).click();
-  await expect(chat(page).getByText("Um acht Uhr.")).toBeInViewport();
+  await expect(log(page).getByText("Um acht Uhr.")).toBeInViewport();
   await expect(chat(page).getByText("Sprachanruf")).toBeVisible();
   await page.waitForFunction(() => (window as any).assistant.said.includes('{"type":"bye"}'));
 });
