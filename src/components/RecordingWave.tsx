@@ -11,7 +11,11 @@ export function RecordingWave({ stream }: { stream: MediaStream }) {
     const context = new AudioContext();
     const analyser = context.createAnalyser();
     analyser.fftSize = 128;
-    context.createMediaStreamSource(stream).connect(analyser);
+    try {
+      context.createMediaStreamSource(stream).connect(analyser);
+    } catch {
+      // Firefox refuses some devices. The bars stay flat then, the recording works.
+    }
     const levels = new Uint8Array(analyser.frequencyBinCount);
     let frame = 0;
     const draw = () => {
@@ -19,7 +23,7 @@ export function RecordingWave({ stream }: { stream: MediaStream }) {
       for (const [index, bar] of [...wave.current!.children].entries()) {
         // The lowest ones, up to about 3 kHz, are where a voice is.
         const level = levels[index + 1] / 255;
-        (bar as HTMLElement).style.transform = `scaleY(${Math.max(0.2, level)})`;
+        (bar as HTMLElement).style.scale = `1 ${Math.max(0.2, level)}`;
       }
       frame = requestAnimationFrame(draw);
     };
@@ -35,7 +39,7 @@ export function RecordingWave({ stream }: { stream: MediaStream }) {
       {Array.from({ length: BARS }, (_, index) => (
         <span
           key={index}
-          className="h-full w-[3px] scale-y-20 rounded-pill bg-primary-text"
+          className="h-full w-[3px] scale-y-20 rounded-pill motion-reduce:scale-y-60 bg-primary-text"
         />
       ))}
     </span>

@@ -16,7 +16,8 @@ const recordingType = () =>
       )
     : undefined;
 
-type Failure =
+type Result =
+  | "dictated"
   | "dictationEmpty"
   | "dictationFailed"
   | "dictationRefused"
@@ -24,7 +25,7 @@ type Failure =
   | "microphoneFailed"
   | "tooManyRequests";
 
-const microphoneFailure = (error: unknown): Failure =>
+const microphoneFailure = (error: unknown): Result =>
   (error as Error | undefined)?.name === "NotAllowedError"
     ? "microphoneDenied"
     : "microphoneFailed";
@@ -33,18 +34,22 @@ const microphoneFailure = (error: unknown): Failure =>
 export function useDictation(server: Server, onText: (text: string) => void) {
   /** Set while it records. */
   const [recorder, setRecorder] = useState<MediaRecorder>();
+  /** The browser may ask the visitor first, who can overlook that. */
+  const [waiting, setWaiting] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
-  const [failure, setFailure] = useState<Failure>();
+  /** What came of the last attempt. */
+  const [result, setResult] = useState<Result>();
   /** From the click on the microphone until there is a text. */
   const attempt = useRef<AbortController>(undefined);
 
   /** Ends the attempt, whatever it is at. The microphone must not stay on. */
-  const reset = (reason?: Failure) => {
+  const reset = (next?: Result) => {
     attempt.current?.abort();
     attempt.current = undefined;
+    setWaiting(false);
     setRecorder(undefined);
     setTranscribing(false);
-    setFailure(reason);
+    setResult(next);
   };
   // When the chat is closed, too.
   useLayoutEffect(() => () => reset(), []);
@@ -70,6 +75,7 @@ export function useDictation(server: Server, onText: (text: string) => void) {
       signal.addEventListener("abort", reject);
     });
     media.start();
+    setWaiting(false);
     setRecorder(media);
     const limit = setTimeout(() => media.stop(), MAX_RECORDING_MS);
     await ended.finally(() => clearTimeout(limit));
@@ -77,10 +83,11 @@ export function useDictation(server: Server, onText: (text: string) => void) {
   };
 
   const start = async () => {
+    reset();
     const controller = new AbortController();
     const { signal } = controller;
     attempt.current = controller;
-    setFailure(undefined);
+    setWaiting(true);
     let microphone: MediaStream | undefined;
     let timer;
     try {
@@ -92,7 +99,7 @@ export function useDictation(server: Server, onText: (text: string) => void) {
       timer = setTimeout(() => controller.abort(), GIVE_UP_MS);
       const text = await transcribe(recording, ...server, signal);
       if (attempt.current !== controller) return;
-      reset(text ? undefined : "dictationEmpty");
+      reset(text ? "dictated" : "dictationEmpty");
       if (text) onText(text);
     } catch (error) {
       if (attempt.current === controller) {
@@ -109,16 +116,19 @@ export function useDictation(server: Server, onText: (text: string) => void) {
 
   return {
     possible: recordingType() !== undefined,
+    waiting,
     stream: recorder?.stream,
     transcribing,
-    failure,
-    dismissFailure: () => setFailure(undefined),
-    /** Starts a recording or finishes it. */
+    result,
+    dismissResult: () => setResult(undefined),
+    /** Discards what is recorded. */
+    cancel: () => reset(),
+    /** Starts a recording or finishes it. While the browser waits, it asks again. */
     toggle: () => {
       if (recorder) {
         recorder.stop();
         finish();
-      } else if (!attempt.current) start();
+      } else if (!transcribing) start();
     },
   };
 }

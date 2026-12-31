@@ -1,4 +1,4 @@
-import { Mic, SendHorizontal, Square } from "lucide-react";
+import { Check, Mic, SendHorizontal, Square } from "lucide-react";
 import { useLayoutEffect, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { language, t } from "../translations";
@@ -30,7 +30,9 @@ export function Composer({
   onStop: () => void;
 }) {
   const text = value.trim();
-  const { stream, transcribing, failure } = dictation ?? {};
+  const { waiting, stream, transcribing, result } = dictation ?? {};
+  // Until the dictated text is there, the message is not complete.
+  const canSend = text !== "" && !stream && !transcribing;
 
   /** For the next step. On a phone, the keyboard would cover the answer. */
   const focusField = () => {
@@ -47,13 +49,20 @@ export function Composer({
   }, [value, stream]);
 
   const submit = () => {
-    // While it records, the text in the field is not complete yet.
-    if (text && !stream) onSend(text);
+    if (canSend) onSend(text);
     else field.current?.focus();
   };
 
   return (
-    <div className="shrink-0 border-t border-border p-3">
+    <div
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !(waiting || stream || transcribing)) return;
+        // The next one closes the chat.
+        event.stopPropagation();
+        dictation?.cancel();
+      }}
+      className="shrink-0 border-t border-border p-3"
+    >
       <div className="flex items-end gap-2 rounded-panel border border-border-strong bg-card py-1.5 pr-1.5 pl-4 focus-within:border-foreground">
         {stream && (
           <span
@@ -71,7 +80,10 @@ export function Composer({
           value={value}
           placeholder={placeholder}
           aria-label={t("message")}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => {
+            dictation?.dismissResult();
+            onChange(event.target.value);
+          }}
           onKeyDown={(event) => {
             // While composing, for example Japanese, Enter belongs to the input method.
             if (
@@ -90,41 +102,43 @@ export function Composer({
         />
         {dictation && (
           <IconButton
-            icon={Mic}
+            icon={stream ? Check : Mic}
             label={t(stream ? "dictateStop" : "dictate")}
             disabled={transcribing}
             onClick={() => {
               flushSync(dictation.toggle);
               if (stream) focusField();
             }}
-            look={`rounded-pill ${stream ? "bg-primary-soft text-primary-text" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
+            look={`rounded-pill ${stream ? "bg-primary text-primary-foreground hover:bg-primary-hover" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
           />
         )}
-        <IconButton
-          icon={running ? Square : SendHorizontal}
-          label={t(running ? "stop" : "send")}
-          disabled={running ? stopping : !text || stream !== undefined}
-          onClick={() => {
-            if (!running) submit();
-            else if (!stopping) {
-              onStop();
-              focusField();
-            }
-          }}
-          look="rounded-pill bg-primary text-primary-foreground hover:bg-primary-hover"
-        />
+        {/* Next to the check, it would look as if it ends the recording. */}
+        {!stream && (
+          <IconButton
+            icon={running ? Square : SendHorizontal}
+            label={t(running ? "stop" : "send")}
+            disabled={running ? stopping : !canSend}
+            onClick={() => {
+              if (!running) submit();
+              else if (!stopping) {
+                onStop();
+                focusField();
+              }
+            }}
+            look="rounded-pill bg-primary text-primary-foreground hover:bg-primary-hover"
+          />
+        )}
       </div>
       {dictation && (
         <p
           role="status"
           lang={language()}
-          className={`px-1 pt-2 text-xs empty:hidden ${failure ? "text-destructive" : "text-muted-foreground"}`}
+          className={`px-1 text-xs not-empty:pt-2 ${result && result !== "dictated" ? "text-destructive" : "text-muted-foreground"}`}
         >
-          {stream
-            ? t("dictateHint")
-            : transcribing
-              ? t("transcribing")
-              : failure && t(failure)}
+          {waiting && t("microphoneWaiting")}
+          {stream && t("dictateHint")}
+          {transcribing && t("transcribing")}
+          {result && t(result)}
         </p>
       )}
     </div>
