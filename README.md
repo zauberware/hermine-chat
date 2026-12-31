@@ -91,7 +91,7 @@ Call `HermineChat()` once per page. While the widget is there, every further cal
 | `floatingButtonHeight` | Height of the chat button, by default 56px, in version 1 it was 70px. | `number \| string` | `70 \| '70px' \| '5rem'` |
 | `floatingButtonTooltipText` | Tooltip of the chat button. | `string` | `Chat with us` |
 | `floatingButtonTooltipShowOnMobile` | `false` hides the tooltip on touch devices. | `boolean` | `false` |
-| `withConversationManagement` | Makes the title a link to the conversation on hermine.ai. | `boolean` | `true` |
+| `withConversationManagement` | Makes the title a link to the chat on hermine.ai. | `boolean` | `true` |
 | `fullScreenEnabled` | `false` removes the button for the full screen. On screens below 768px the chat always fills it. | `boolean` | `false` |
 | `theme` | New in version 2. `dark` for dark pages, `auto` follows the system of the visitor. By default `light`. | `'light' \| 'dark' \| 'auto'` | `auto` |
 | `shadow` | Shadow of the chat button and window, by default `large`. | `'none' \| 'small' \| 'large'` | `small` |

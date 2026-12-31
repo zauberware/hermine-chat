@@ -47,14 +47,24 @@ const CONVERSATION_KEY = "hermine_conversation_ids";
 // (Art. 17) of the visitor's own conversation.
 const TOKEN_KEY = "hermine_conversation_tokens";
 
-export const resetLocalConversation = () => {
-  localStorage.removeItem(CONVERSATION_KEY);
-  localStorage.removeItem(TOKEN_KEY);
+const memory = new Map<string, string>();
+/** Without cookies, browsers refuse the storage. Then the chat lasts as long as the page. */
+const storage = (): Pick<Storage, "getItem" | "setItem" | "removeItem"> => {
+  try {
+    if (window.localStorage) return window.localStorage;
+  } catch (e) {
+    // Refused, as above.
+  }
+  return {
+    getItem: (key) => memory.get(key) ?? null,
+    setItem: (key, value) => memory.set(key, value),
+    removeItem: (key) => memory.delete(key),
+  };
 };
 
 const readConversationIds = (): string[] => {
   try {
-    const ids = JSON.parse(localStorage.getItem(CONVERSATION_KEY) || "[]");
+    const ids = JSON.parse(storage().getItem(CONVERSATION_KEY) || "[]");
     return Array.isArray(ids) ? ids : [];
   } catch (e) {
     return [];
@@ -63,7 +73,7 @@ const readConversationIds = (): string[] => {
 
 const readTokenMap = (): Record<string, string> => {
   try {
-    return JSON.parse(localStorage.getItem(TOKEN_KEY) || "{}");
+    return JSON.parse(storage().getItem(TOKEN_KEY) || "{}");
   } catch (e) {
     return {};
   }
@@ -73,7 +83,7 @@ export const storeOwnershipToken = (conversationId: string, token?: string) => {
   if (!conversationId || !token) return;
   const tokens = readTokenMap();
   tokens[conversationId] = token;
-  localStorage.setItem(TOKEN_KEY, JSON.stringify(tokens));
+  storage().setItem(TOKEN_KEY, JSON.stringify(tokens));
 };
 
 export const getOwnershipToken = (conversationId?: string): string | undefined =>
@@ -83,10 +93,10 @@ export const getOwnershipToken = (conversationId?: string): string | undefined =
 // visitor permanently deleted it on the server.
 export const removeLocalConversation = (conversationId: string) => {
   const ids = readConversationIds().filter((id) => id !== conversationId);
-  localStorage.setItem(CONVERSATION_KEY, JSON.stringify(ids));
+  storage().setItem(CONVERSATION_KEY, JSON.stringify(ids));
   const tokens = readTokenMap();
   delete tokens[conversationId];
-  localStorage.setItem(TOKEN_KEY, JSON.stringify(tokens));
+  storage().setItem(TOKEN_KEY, JSON.stringify(tokens));
 };
 
 export const createConversation: (
@@ -117,7 +127,7 @@ export const createConversation: (
 
   const jsonText = await readJson(response);
   storeOwnershipToken(jsonText.conversation_id, jsonText.ownership_token);
-  localStorage.setItem(
+  storage().setItem(
     CONVERSATION_KEY,
     JSON.stringify([jsonText.conversation_id, ...readConversationIds()])
   );
@@ -250,13 +260,15 @@ export const loadOrCreateConversation = async (
   baseUrl: string,
   fresh: boolean
 ): Promise<IConversation | undefined> => {
-  if (fresh) resetLocalConversation();
   const fetchConfig = createFetchConfig(agentSlug, accountId);
-  const [lastId] = readConversationIds();
+  const lastIds = readConversationIds();
   const id =
-    lastId ??
+    (!fresh && lastIds[0]) ||
     (await createConversation(accountId, agentSlug, baseUrl, fetchConfig));
-  return id ? getConversation(id, baseUrl, fetchConfig) : undefined;
+  if (!id) return undefined;
+  // Not before there is a new one. As in version 1, it takes the place of all others.
+  if (fresh) lastIds.forEach(removeLocalConversation);
+  return getConversation(id, baseUrl, fetchConfig);
 };
 
 export const getTheme = async (

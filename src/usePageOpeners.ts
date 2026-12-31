@@ -2,10 +2,8 @@ import { useEffect } from "react";
 
 const PARAMETER = "hermine_chat_open=";
 
-/** Lets the page open the chat, with a link to itself or with classes on its elements. */
+/** Lets a page open the chat, with a link to it or with classes on its elements. */
 export function usePageOpeners(open: () => void, toggle: () => void) {
-  // After every render, as in version 1: a single page app can have changed the
-  // address since the last one. The first run removes the parameter.
   useEffect(() => {
     const { search, href } = window.location;
     const parameters = search.slice(1).split("&");
@@ -19,7 +17,8 @@ export function usePageOpeners(open: () => void, toggle: () => void) {
       href.replace(search, () => rest),
     );
     open();
-  });
+    // Once, with the page. Later, the render that closes the chat would open it again.
+  }, []);
 
   // On the document, because the page can add its elements later.
   useEffect(() => {

@@ -78,6 +78,16 @@ it("shows the picture of the agent as soon as it is loaded", async () => {
   expect(container.querySelector("svg")).toBeNull();
 });
 
+it("shows the picture where the browser refuses the storage", async () => {
+  vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+    throw new DOMException("Denied", "SecurityError");
+  });
+  const { container } = show({ floatingButtonIcon: "image" });
+  await vi.waitFor(() =>
+    expect(container.querySelector("img")?.src).toBe(IMAGE),
+  );
+});
+
 it("describes the button with the tooltip", () => {
   show({ floatingButtonTooltipText: "Fragen Sie uns" });
   const button = screen.getByRole("button", { name: "Chat" });
@@ -181,6 +191,24 @@ it("starts a new conversation and stays open", async () => {
   expect(localStorage.getItem("hermine_conversation_ids")).toBe('["2"]');
 });
 
+it("keeps the last conversation until there is a new one", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  localStorage.setItem("hermine_conversation_ids", '["7"]');
+  await openLoaded();
+  await vi.waitFor(() => expect(screen.queryByText(/geladen/)).toBeNull());
+  // As a wrapper of the page around fetch can do.
+  fetchMock.mockImplementation(() => Promise.reject());
+  click("Neue Unterhaltung");
+  await screen.findByText("Der Chat konnte nicht geladen werden.");
+  expect(localStorage.getItem("hermine_conversation_ids")).toBe('["7"]');
+
+  // The next try is for a new one again, not for the last one.
+  fetchMock.mockImplementation(answer("8"));
+  click("Erneut versuchen");
+  await vi.waitFor(() => expect(screen.queryByText(/geladen/)).toBeNull());
+  expect(localStorage.getItem("hermine_conversation_ids")).toBe('["8"]');
+});
+
 it("goes on with the last conversation of the visitor", async () => {
   localStorage.setItem("hermine_conversation_ids", '["7"]');
   await openLoaded();
@@ -208,7 +236,7 @@ it("links the title to the conversation on hermine.ai on request", async () => {
 
   await openLoaded({ withConversationManagement: true });
   const link = await screen.findByRole<HTMLAnchorElement>("link", {
-    name: "Bürgerservice, Unterhaltung in neuem Tab öffnen",
+    name: "Bürgerservice, Chat in neuem Tab öffnen",
   });
   expect(link.href).toBe(
     "https://hermine.example/c/account/agent?conversation_id=1",
@@ -286,6 +314,30 @@ it("gives the focus back to the element of the page that opened the chat", () =>
   fireEvent.click(opener);
   click("Chat schließen");
   expect(document.activeElement).toBe(opener);
+});
+
+it("leaves the focus where the visitor has gone on in the page", () => {
+  show();
+  document.body.insertAdjacentHTML(
+    "beforeend",
+    `<button class="hermine-chat-opener">Fragen</button>
+     <button class="hermine-chat-toggler">Chat an, Chat aus</button>`,
+  );
+  screen.getByText("Fragen").focus();
+  fireEvent.click(screen.getByText("Fragen"));
+  const toggler = screen.getByText("Chat an, Chat aus");
+  toggler.focus();
+  fireEvent.click(toggler);
+  expect(chat()).toBeNull();
+  expect(document.activeElement).toBe(toggler);
+});
+
+it("stays closed when the address has got the parameter in the meantime", () => {
+  show();
+  click("Chat");
+  window.history.replaceState(null, "", "/agents?hermine_chat_open=true");
+  click("Chat schließen");
+  expect(chat()).toBeNull();
 });
 
 it.each([

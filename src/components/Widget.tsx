@@ -75,12 +75,15 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
 
   useEffect(() => {
     if (!isOpen) return;
-    // For the page, everything in the widget is its host. That one takes no focus.
+    // Seen from the page, everything in the widget is its host. That one takes no focus.
     const before = document.activeElement as HTMLElement | null;
     chatWindow.current?.focus();
     return () => {
+      const now = document.activeElement;
+      // The visitor has gone on in the page.
+      if (now && now !== document.body && !now.shadowRoot) return;
       launcher.current?.focus();
-      if (before !== document.body) before?.focus();
+      if (before !== document.body) before?.focus({ preventScroll: true });
     };
   }, [isOpen]);
 
