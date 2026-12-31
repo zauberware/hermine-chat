@@ -179,8 +179,8 @@ const hermineWith = (conversations: Record<string, string>) => {
   });
   return requests;
 };
-const load = async (settings = AGENT, left: string[] = [], mayCreate = () => true) =>
-  (await loadOrCreateConversation(settings, left, mayCreate))?.conversationId;
+const load = async (settings = AGENT, left: string[] = [], isAccepted = () => true) =>
+  (await loadOrCreateConversation(settings, left, isAccepted))?.conversationId;
 const storeAsVersion1 = (...ids: string[]) => {
   localStorage.setItem("hermine_conversation_ids", JSON.stringify(ids));
   localStorage.setItem(
@@ -289,11 +289,15 @@ it("goes on with what another tab has started, instead of creating one more", as
   expect(requests.filter((request) => request.includes("/new"))).toEqual([]);
 });
 
-it("creates none if the consent is over when the last one turns out to be gone", async () => {
-  const requests = hermineWith({});
-  localStorage.setItem(OWN, '{"id":"7","token":"token of 7"}');
-  expect(await load(AGENT, [], () => false)).toBeUndefined();
-  expect(requests).toEqual(["GET /chat/conversations/7 token of 7"]);
+it.each([
+  ["the last one turns out to be gone", ["7"], "/chat/conversations/7"],
+  ["one of version 1 turns out to be gone", ["7", "8"], "/chat/conversations/7"],
+  ["there is a new one", [], "/new"],
+])("asks for nothing more if the consent is over when %s", async (_, ids, path) => {
+  storeAsVersion1(...ids);
+  const requests = hermineWith({ 8: "agent" });
+  expect(await load(AGENT, [], () => requests.length === 0)).toBeUndefined();
+  expect(requests).toEqual([expect.stringContaining(path)]);
 });
 
 it.each([[{}], [{ privacyDisclaimer: null }], [null]])(

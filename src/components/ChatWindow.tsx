@@ -64,8 +64,11 @@ export function ChatWindow({
   onClose: () => void;
 }) {
   const { value: conversation } = chat;
+  /** Finds out whether there is anything to ask about before a new conversation. */
+  const [checking, setChecking] = useState(false);
   /** What the visitor waits for, if anything. */
-  const { status, tryAgain } = accepted ? chat : agentLoading;
+  const { status: loading, tryAgain } = accepted ? chat : agentLoading;
+  const status = checking ? "loading" : loading;
   const ready = accepted && status === "ready" && conversation;
   /** The visitor has just agreed. The notice stays until there is the chat. */
   const [starting, setStarting] = useState(false);
@@ -91,14 +94,10 @@ export function ChatWindow({
   }>();
   const ask = (about: "delete" | "new") =>
     setQuestion({ about, endsCall: atStake.current.call });
-  /** Finds out whether there is anything to ask about. */
-  const [checking, setChecking] = useState(false);
   const isShown = useRef(false);
   const [exporting, setExporting] = useState(false);
   /** Whoever does not agree again can still download and delete the last chat. */
-  const conversationId =
-    (chat.status === "ready" && conversation?.conversationId) ||
-    ownConversationId(settings);
+  const conversationId = conversation?.conversationId ?? ownConversationId(settings);
   const withActions = settings.privacyActionsEnabled !== false;
 
   const download = async (id: string) => {
@@ -117,10 +116,7 @@ export function ChatWindow({
   /** Resolves to false if it is still there. */
   const deleteChat = async (id: string) => {
     // Hangs up first, or the voice server would go on writing into the chat.
-    flushSync(() => {
-      setCallIn(undefined);
-      setQuestion((asked) => asked && { ...asked, endsCall: false });
-    });
+    flushSync(() => setCallIn(undefined));
     const outcome = await deleteConversationRemote(id, settings).catch(
       () => undefined,
     );
@@ -139,9 +135,7 @@ export function ChatWindow({
     setCallIn(undefined);
     // Another one can be stored by now, from another tab. Then the visitor gets that.
     chat.startNew(
-      chat.status === "ready" && conversation
-        ? [conversation.conversationId]
-        : storedConversations(settings),
+      conversation ? [conversation.conversationId] : storedConversations(settings),
     );
   };
   /** Whether the visitor has anything stored in the chat. */
@@ -169,8 +163,7 @@ export function ChatWindow({
       const used = await isUsedElsewhere();
       setChecking(false);
       if (!isShown.current || !consent.isAccepted()) return;
-      // The visitor can have written something in the meantime.
-      if (!used && !hasContent()) return startNew();
+      if (!used) return startNew();
     }
     ask("new");
   };
@@ -220,9 +213,7 @@ export function ChatWindow({
         onFullScreen={onFullScreen}
         onNewConversation={
           // Not before the visitor has the copy.
-          accepted && status !== "loading" && !exporting && !checking
-            ? askForNew
-            : undefined
+          accepted && status !== "loading" && !exporting ? askForNew : undefined
         }
         onCall={
           ready && conversation.voice?.call && !calling && canCall()
@@ -276,7 +267,7 @@ export function ChatWindow({
       )}
       {agent && conversation && chat.status === "ready" && (
         // Without the consent, it keeps what is in the field but has no connection.
-        <Activity mode={accepted ? "visible" : "hidden"}>
+        <Activity mode={accepted && !checking ? "visible" : "hidden"}>
           <Chat
             key={conversation.conversationId}
             settings={settings}
@@ -339,14 +330,14 @@ export function ChatWindow({
       </div>
       {question?.about === "delete" && (
         <DeleteDialog
-          endsCall={question.endsCall}
+          endsCall={question.endsCall && calling}
           onDelete={() => deleteChat(conversationId!)}
           onClose={() => setQuestion(undefined)}
         />
       )}
       {question?.about === "new" && (
         <NewConversationDialog
-          endsCall={question.endsCall}
+          endsCall={question.endsCall && calling}
           onDelete={
             withActions && conversationId
               ? () => deleteChat(conversationId)

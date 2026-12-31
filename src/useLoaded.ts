@@ -40,16 +40,16 @@ export function useLoaded<T>(
     setStatus("loading");
     setRequest(newest.current);
   };
-  const start = (left: string[]) => {
+  /** Loads another one, in place of the one there is. */
+  const startNew = (left: string[]) => {
     if (status !== "loading") next(left);
   };
 
   return {
     value,
     status,
-    tryAgain: () => start(request.left),
-    /** Loads another one, in place of the one there is. */
-    startNew: start,
+    tryAgain: () => startNew(request.left),
+    startNew,
     /** Loads the next one when it is needed. That can be at once. */
     forget: () => {
       setValue(undefined);

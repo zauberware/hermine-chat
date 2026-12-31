@@ -16,6 +16,7 @@ import {
 import { adoptSettings, type ISettings } from "../settings";
 import { subscribeChannel } from "../utils/channels/conversation_channel";
 import { storage } from "../utils/storage";
+import { message } from "./chatTestKit";
 import { Widget } from "./Widget";
 
 // Nothing leaves the test.
@@ -68,6 +69,8 @@ const show = (settings: Partial<ISettings> = {}) =>
 
 const click = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
+const withdrawElsewhere = () =>
+  fireEvent(window, new StorageEvent("storage", { key: CONSENT, newValue: null }));
 const chat = () => screen.queryByRole("dialog");
 const openLoaded = async (settings?: Partial<ISettings>) => {
   show(settings);
@@ -307,7 +310,7 @@ it("asks again when another tab withdraws the consent while the chat is loading"
   );
   await openLoaded();
   click("Akzeptieren und loslegen");
-  fireEvent(window, new StorageEvent("storage", { key: CONSENT, newValue: null }));
+  withdrawElsewhere();
   const accept = screen.getByRole("button", { name: "Akzeptieren und loslegen" });
   expect(accept.getAttribute("aria-disabled")).not.toBe("true");
 });
@@ -328,7 +331,7 @@ it("asks again after the consent was withdrawn, here or in another tab", async (
   expect(screen.getByDisplayValue("Wann haben Sie")).toBeTruthy();
   expect(screen.queryByText(/widerrufen/)).toBeNull();
   localStorage.removeItem(CONSENT);
-  fireEvent(window, new StorageEvent("storage", { key: CONSENT, newValue: null }));
+  withdrawElsewhere();
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(screen.getByRole("button", { name: "Akzeptieren und loslegen" })).toBeTruthy();
 });
@@ -492,8 +495,9 @@ const openAsked = async (
     if (init.method === "DELETE") return respond();
     if (url.endsWith("/new")) id++;
     if (!url.endsWith("/conversations/7")) return answer(String(id))(url);
-    const asked = { id: "q", message_type: "user", result: "Wo?", is_finished: true };
-    return Response.json({ messages: [asked] });
+    return Response.json({
+      messages: [message({ id: "q", message_type: "user", result: "Wo?" })],
+    });
   });
   await openLoaded(settings);
   await screen.findByText("Wo?");
@@ -608,7 +612,7 @@ const openTwoTabs = async (saved: Record<string, unknown[]>) => {
   return works;
 };
 const usedBy = (result: string) => [
-  { id: "q", message_type: "user", result, is_finished: true },
+  message({ id: "q", message_type: "user", result }),
 ];
 const created = () => requested().filter((path) => path.endsWith("/new"));
 
@@ -651,6 +655,9 @@ it("neither asks nor starts anything when the chat is closed in the meantime", a
       }),
   );
   click("Neue Unterhaltung");
+  // Nothing to write into or to delete that will be another chat in a moment.
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Datenschutz" })).toBeNull();
   click("Chat schließen");
   await act(async () => used());
   click("Chat");
@@ -666,6 +673,35 @@ it("leaves this conversation for the newer one of another tab, not both", async 
   expect(await screen.findByText("Aus Tab 2")).toBeTruthy();
   expect(storedId()).toBe("8");
   expect(created()).toEqual([]);
+});
+
+it("does not lose the newer one of another tab when the consent is given again in between", async () => {
+  await openTwoTabs({ 7: usedBy("Aus Tab 1"), 8: usedBy("Aus Tab 2") });
+  click("Neue Unterhaltung");
+  localStorage.setItem(CONVERSATION, '{"id":"8","token":"token"}');
+  withdrawElsewhere();
+  click("Ohne Löschen neu beginnen");
+  click("Akzeptieren und loslegen");
+  expect(await screen.findByText("Aus Tab 2")).toBeTruthy();
+  expect(storedId()).toBe("8");
+  expect(created()).toEqual([]);
+});
+
+it("does not delete the one of another tab that could not be loaded here", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const works = await openTwoTabs({ 7: usedBy("Aus Tab 1"), 8: usedBy("Aus Tab 2") });
+  localStorage.setItem(CONVERSATION, '{"id":"8","token":"token"}');
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/8") ? new Response(null, { status: 500 }) : works(url),
+  );
+  click("Neue Unterhaltung");
+  click("Ohne Löschen neu beginnen");
+  await screen.findByText(/konnte nicht geladen werden/);
+  fetchMock.mockImplementation(works);
+  click("Neue Unterhaltung");
+  await act(async () => click("Löschen und neu beginnen"));
+  expect(deletions().map(([url]) => url.split("/").at(-1))).toEqual(["7"]);
+  expect(await screen.findByText("Aus Tab 2")).toBeTruthy();
 });
 
 it("creates only one conversation when its first loading fails", async () => {
@@ -687,7 +723,7 @@ it.each([
   [
     "withdrawn in another tab",
     undefined,
-    () => fireEvent(window, new StorageEvent("storage", { key: CONSENT, newValue: null })),
+    () => withdrawElsewhere(),
   ],
   [
     "over with the next opening",
@@ -743,7 +779,7 @@ it("does not send a question again when the consent is withdrawn before", async 
       }),
   );
   fireEvent.click(again);
-  fireEvent(window, new StorageEvent("storage", { key: CONSENT, newValue: null }));
+  withdrawElsewhere();
   fetchMock.mockClear();
   await act(async () => loaded());
   expect(requested()).toEqual([]);
@@ -977,7 +1013,7 @@ it("shows the privacy notice again on request", async () => {
 it("does not open the notice again by itself after another consent", async () => {
   await openMenu();
   click("Datenschutzhinweis anzeigen");
-  fireEvent(window, new StorageEvent("storage", { key: CONSENT, newValue: null }));
+  withdrawElsewhere();
   await act(async () => click("Akzeptieren und loslegen"));
   expect(screen.queryByRole("dialog", { name: "Datenschutzhinweis" })).toBeNull();
 });

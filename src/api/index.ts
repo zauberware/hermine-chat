@@ -238,7 +238,8 @@ export const loadOrCreateConversation = async (
   settings: WidgetSettings,
   /** The ids of those the visitor does not want any more. */
   left: string[],
-  mayCreate: () => boolean
+  /** Whether the visitor still agrees to the privacy notice. */
+  isAccepted: () => boolean
 ): Promise<IConversation | undefined> => {
   const { accountId, agentSlug, target } = settings;
   const fetchConfig = createFetchConfig(agentSlug, accountId);
@@ -247,7 +248,7 @@ export const loadOrCreateConversation = async (
   const done = new Set(left);
   // Reads the storage again each time: another tab can have started the next one.
   const nextId = () => storedConversations(settings).find((id) => !done.has(id));
-  for (let id = nextId(); id; id = nextId()) {
+  for (let id = nextId(); id && isAccepted(); id = nextId()) {
     done.add(id);
     const conversation = await loadConversation(id, target, fetchConfig);
     if (!conversation) continue;
@@ -255,8 +256,9 @@ export const loadOrCreateConversation = async (
     return conversation;
   }
 
-  if (!mayCreate()) return undefined;
+  if (!isAccepted()) return undefined;
   const id = await createConversation(settings);
+  if (!isAccepted()) return undefined;
   const conversation = id && (await loadConversation(id, target, fetchConfig));
   if (conversation) return conversation;
   // For example because the agent is no longer public. Without the id: it points
