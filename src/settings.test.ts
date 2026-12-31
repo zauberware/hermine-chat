@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import readme from "../README.md?raw";
+import { adoptSettings } from "./settings";
+
+const REQUIRED = { accountId: "account", agentSlug: "agent" };
+
+// Every key of `ISettings` in v1.0.23, with a value a customer's page can hold.
+const ADOPTED = {
+  accountId: "account",
+  agentSlug: "agent",
+  target: "https://hermine.example",
+  chatTitle: "Title",
+  chatSubTitle: "Subtitle",
+  chatDescription: "Description",
+  textInputPlaceholder: "Placeholder",
+  location: "center",
+  spacingTop: "1px",
+  spacingBottom: "2px",
+  spacingRight: "3px",
+  floatingButtonIcon: "logo",
+  floatingButtonWidth: 80,
+  floatingButtonHeight: "5rem",
+  floatingButtonTooltipText: "Tooltip",
+  floatingButtonTooltipShowOnMobile: false,
+  withConversationManagement: true,
+  fullScreenEnabled: false,
+  shadow: "none",
+  privacyDisclaimerTtlHours: 0,
+  privacyActionsEnabled: false,
+  teaserEnabled: true,
+  teaserText: "Teaser",
+  teaserSubText: "Teaser subtitle",
+} as const;
+
+const ACTION_COLOURS = {
+  buttonBackgroundColor: "red",
+  floatingButtonBackgroundColor: "green",
+  messageBackgroundColor: "blue",
+  chatTitleColor: "navy",
+};
+
+const IGNORED = {
+  aiMessageBackgroundColor: "red",
+  aiMessageTextColor: "red",
+  buttonColor: "red",
+  chatBackgroundColor: "red",
+  chatDescriptionColor: "red",
+  chatSubTitleColor: "red",
+  floatingButtonBorderColor: "red",
+  floatingButtonIconColor: "red",
+  fontFamily: "serif",
+  messageColor: "red",
+  messageTextColor: "red",
+  teaserBackgroundColor: "red",
+  teaserBorderColor: "red",
+  teaserTextColor: "red",
+  useCustomLogo: true,
+};
+
+const documented = (key: string) =>
+  readme.split("\n").find((line) => line.startsWith(`| \`${key}\` `));
+
+describe("settings of version 1", () => {
+  it("knows all of them", () => {
+    expect(
+      Object.keys({ ...ADOPTED, ...ACTION_COLOURS, ...IGNORED })
+    ).toHaveLength(43);
+  });
+
+  it.each(Object.entries(ADOPTED))("adopts %s", (key, value) => {
+    const { settings, unused } = adoptSettings({ ...REQUIRED, [key]: value });
+
+    expect(settings).toHaveProperty(key, value);
+    expect(unused).toEqual([]);
+    expect(documented(key)).toBeDefined();
+  });
+
+  it.each(Object.entries(ACTION_COLOURS))(
+    "takes %s for the action colour",
+    (key, value) => {
+      const { actionColours, unused } = adoptSettings({
+        ...REQUIRED,
+        [key]: value,
+      });
+
+      expect(actionColours).toEqual([value]);
+      expect(unused).toEqual([]);
+      expect(documented(key)).toContain("action color");
+    }
+  );
+
+  it.each(Object.entries(IGNORED))("ignores %s, documented", (key, value) => {
+    const { settings, unused } = adoptSettings({ ...REQUIRED, [key]: value });
+
+    expect(settings).toEqual(adoptSettings(REQUIRED).settings);
+    expect(unused).toEqual([key]);
+    expect(documented(key)).toContain("No effect");
+  });
+});
+
+it("prefers the colour of the send button, then button, message and title", () => {
+  const { actionColours } = adoptSettings({
+    ...REQUIRED,
+    chatTitleColor: "navy",
+    messageBackgroundColor: "blue",
+    floatingButtonBackgroundColor: "green",
+    buttonBackgroundColor: "red",
+  });
+
+  expect(actionColours).toEqual(["red", "green", "blue", "navy"]);
+});
+
+it("names an unknown key and goes on without it", () => {
+  const { settings, unused } = adoptSettings({
+    ...REQUIRED,
+    ["constructor" as string]: "x",
+    ["chattitle" as string]: "Title",
+  });
+
+  expect(settings).toEqual(adoptSettings(REQUIRED).settings);
+  expect(unused).toEqual(["constructor", "chattitle"]);
+});
+
+it("falls back to the default for an empty or undefined value", () => {
+  const { settings, actionColours } = adoptSettings({
+    ...REQUIRED,
+    target: undefined,
+    location: "" as never,
+    buttonBackgroundColor: "",
+  });
+
+  expect(settings.target).toBe("https://app.hermine.ai");
+  expect(settings.location).toBe("bottom");
+  expect(actionColours).toEqual([]);
+});

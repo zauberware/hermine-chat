@@ -1,5 +1,5 @@
 import { createFetchConfig } from "../utils";
-import { reported } from "../utils/errorReporting";
+import { captureMessage, reported } from "../utils/errorReporting";
 
 export interface ITheme {
   ai_icon?: string;
@@ -242,9 +242,15 @@ export const getConversation: (
     baseUrl,
     fetchConfig
   );
-  if (!newConversationId) return undefined;
+  const replacement =
+    newConversationId &&
+    (await loadConversation(newConversationId, baseUrl, fetchConfig));
+  if (replacement) return replacement;
 
-  return loadConversation(newConversationId, baseUrl, fetchConfig);
+  // Neither the stored conversation nor a new one, for example because the agent
+  // is no longer public. Without the id: it points to the chat of one visitor.
+  captureMessage("Could not load or recreate conversation");
+  return undefined;
 };
 
 export const getTheme = async (
@@ -255,7 +261,6 @@ export const getTheme = async (
   const fetchConfig = createFetchConfig(agentSlug, accountId);
   const response = await request(`${baseUrl}/chat/account_theme`, fetchConfig);
   const json = await readJson(response);
-  console.debug("response json: ", json);
   return json || {};
 };
 
@@ -268,12 +273,6 @@ export const submitMessageFeedback = async (
   baseUrl: string = DEFAULT_BASE_URL
 ): Promise<any> => {
   const fetchConfig = createFetchConfig(agentSlug, accountId);
-  
-  console.log("Sending feedback request:", {
-    url: `${baseUrl}/chat/conversations/${conversationId}/messages/${messageId}/feedback`,
-    headers: fetchConfig.headers,
-    body: { message: { feedback } }
-  });
 
   const response = await request(
     `${baseUrl}/chat/conversations/${conversationId}/messages/${messageId}/feedback`,
@@ -288,22 +287,11 @@ export const submitMessageFeedback = async (
     }
   );
 
-  console.log("Feedback response status:", response.status, response.statusText);
-
   if (!response.ok) {
-    const errorBody = await response.text();
-    console.error("Feedback request failed:", {
-      status: response.status,
-      statusText: response.statusText,
-      body: errorBody
-    });
     throw new Error(`Failed to submit feedback: ${response.statusText}`);
   }
 
-  const responseData = await readJson(response);
-  console.log("Feedback response data:", responseData);
-
-  return responseData;
+  return readJson(response);
 };
 
 // fetchConfig.headers is a Headers instance (see createFetchConfig), so a

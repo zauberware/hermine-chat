@@ -1,0 +1,127 @@
+import { expect, test, type Page } from "@playwright/test";
+import { hostileCss, openCustomerPage, PAGE, WIDGET } from "./customerPage";
+
+const launcher = (page: Page) => page.getByRole("button", { name: "Chat" });
+
+/** Every resolved style of every element of the widget, variables left out. */
+const readStyles = (page: Page) =>
+  page.locator(".widget-root").evaluate((root) =>
+    [root, ...root.querySelectorAll("*")].flatMap((element) =>
+      ["", "::before"].flatMap((pseudo) => {
+        const styles = getComputedStyle(element, pseudo || null);
+        return Array.from(styles)
+          .filter((name) => !name.startsWith("--"))
+          .map((name) => `${element.tagName}${pseudo} ${name}: ${styles.getPropertyValue(name)}`);
+      })
+    )
+  );
+
+const settle = async (page: Page) => {
+  await launcher(page).focus();
+  await page.locator(".widget-root").evaluate((root) =>
+    Promise.all(root.getAnimations({ subtree: true }).map(({ finished }) => finished))
+  );
+};
+
+test("looks the same on a hostile page as without a shadow root", async ({ page }) => {
+  // In the centre it is moved, with the focus it has a ring: both need Tailwind's initial values.
+  await openCustomerPage(page, { css: hostileCss, settings: { location: "center" } });
+  await expect(launcher(page)).toBeVisible();
+  await settle(page);
+  const actual = await readStyles(page);
+
+  const { html, css } = await page.locator("#hermine-chat-container").evaluate(({ shadowRoot }) => ({
+    html: shadowRoot!.innerHTML,
+    // Without the last rule, which replaces @property: here the browser reads @property itself.
+    css: Array.from(shadowRoot!.adoptedStyleSheets[0].cssRules, ({ cssText }) => cssText).slice(0, -1),
+  }));
+  await page.unrouteAll();
+  await page.goto("about:blank");
+  await page.setContent(`<!doctype html><style>${css.join("\n")}</style>${html}`);
+  await settle(page);
+
+  expect(actual).toEqual(await readStyles(page));
+});
+
+test("is one file and runs under a strict content security policy", async ({ page }) => {
+  const violations: string[] = [];
+  await page.exposeFunction("reportViolation", (directive: string) => violations.push(directive));
+  await page.addInitScript(() => {
+    const { reportViolation } = window as never as { reportViolation(directive: string): void };
+    document.addEventListener("securitypolicyviolation", (event) =>
+      reportViolation(event.effectiveDirective)
+    );
+  });
+
+  const requests = await openCustomerPage(page, {
+    policy: `default-src 'none'; style-src 'self'; img-src data:; script-src 'nonce-embed' ${WIDGET}`,
+  });
+
+  await expect(launcher(page)).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => [...document.fonts].map(({ status }) => status)))
+    .toEqual(["loaded", "loaded"]);
+  expect(violations).toEqual([]);
+  expect(requests).toEqual([PAGE, `${PAGE}page.css`, WIDGET]);
+});
+
+test("has no measures that depend on the font size of the page", async ({ page }) => {
+  await openCustomerPage(page);
+  await expect(launcher(page)).toBeVisible();
+  const css = await page.locator("#hermine-chat-container").evaluate(({ shadowRoot }) =>
+    Array.from(shadowRoot!.adoptedStyleSheets[0].cssRules, ({ cssText }) => cssText).join("\n")
+  );
+  expect(css).toContain("px");
+  expect(css.match(/.*\drem.*/g)).toBeNull();
+});
+
+test("puts the button where the settings of version 1 say", async ({ page }) => {
+  const { width, height } = page.viewportSize()!;
+  await openCustomerPage(page, {
+    settings: {
+      spacingBottom: "30px",
+      spacingRight: "10%",
+      floatingButtonWidth: 80,
+      floatingButtonHeight: "5rem",
+      chatTitle: "Chat der Stadt",
+    },
+  });
+  const box = await launcher(page).boundingBox();
+  expect(box!.width).toBeCloseTo(80);
+  expect(box!.height).toBeCloseTo(80);
+  expect(height - box!.y - box!.height).toBeCloseTo(30);
+  expect(width - box!.x - box!.width).toBeCloseTo(width / 10);
+});
+
+const wine = "rgb(160, 31, 83)";
+const white = "rgb(255, 255, 255)";
+const ink = "rgb(28, 28, 28)";
+for (const [name, settings, background, colour] of [
+  ["none", {}, wine, white],
+  ["a short hex value", { buttonBackgroundColor: "#e20" }, "rgb(238, 34, 0)", white],
+  ["a name, too light for white", { buttonBackgroundColor: "gold" }, "rgb(255, 215, 0)", ink],
+  ["a variable of the page", { buttonBackgroundColor: "var(--primary)" }, "rgb(0, 128, 0)", white],
+  ["an unknown variable", { buttonBackgroundColor: "var(--missing)" }, wine, white],
+  ["a mistake, then a colour", { buttonBackgroundColor: "#12", messageBackgroundColor: "navy" }, "rgb(0, 0, 128)", white],
+  ["a transparent one", { chatTitleColor: "transparent" }, wine, white],
+] as const) {
+  test(`takes over the action colour: ${name}`, async ({ page }) => {
+    await openCustomerPage(page, { css: ":root { --primary: green }", settings });
+    await expect(launcher(page)).toHaveCSS("background-color", background);
+    await expect(launcher(page)).toHaveCSS("color", colour);
+  });
+}
+
+test("leaves the page alone in a browser that is too old", async ({ page }) => {
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
+  await page.addInitScript(() => {
+    CSSStyleSheet.prototype.replaceSync = undefined as never;
+  });
+  const message = page.waitForEvent("console");
+  await openCustomerPage(page);
+
+  expect((await message).text()).toContain("HermineChat: the widget could not start.");
+  await expect(page.locator("#hermine-chat-container")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

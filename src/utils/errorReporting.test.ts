@@ -1,3 +1,4 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Sentry from "@sentry/browser";
 import { getTheme } from "../api";
 import { captureMessage, startErrorReporting } from "./errorReporting";
@@ -24,7 +25,7 @@ const rejectOnPage = (reason: unknown) =>
   );
 
 describe("error reporting", () => {
-  const fetchMock = jest.fn((..._args: any[]) =>
+  const fetchMock = vi.fn((..._args: any[]) =>
     Promise.resolve({ status: 200, headers: { get: () => null } })
   );
 
@@ -39,7 +40,7 @@ describe("error reporting", () => {
   beforeAll(() => {
     (window as any).fetch = fetchMock;
     // Half of the errors are sampled out, keep all of them here.
-    jest.spyOn(Math, "random").mockReturnValue(0);
+    vi.spyOn(Math, "random").mockReturnValue(0);
     startErrorReporting();
     // A page may mount the widget more than once.
     startErrorReporting();
@@ -176,7 +177,7 @@ describe("error reporting", () => {
   });
 
   it("adds no error of its own to the page", async () => {
-    const onError = jest.fn();
+    const onError = vi.fn();
     window.addEventListener("error", onError);
     // Sentry's parser throws on a stack that only has a frame of its wrapper.
     const error = errorFrom("wrapped host error");
@@ -189,7 +190,7 @@ describe("error reporting", () => {
   });
 
   describe("on a page with a Sentry of its own", () => {
-    const hostEvents = jest.fn((_event: Sentry.Event) => null);
+    const hostEvents = vi.fn((_event: Sentry.Event) => null);
 
     beforeAll(() => {
       Sentry.init({ dsn: "https://key@host.example/1", beforeSend: hostEvents });
