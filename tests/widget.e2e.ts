@@ -1,7 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
-import { hostileCss, openCustomerPage, PAGE, WIDGET } from "./customerPage";
+import {
+  customerPolicy,
+  fontFaces,
+  hostileCss,
+  IMAGE,
+  openCustomerPage,
+  openRealPage,
+  PAGE,
+  WIDGET,
+} from "./customerPage";
 
-const launcher = (page: Page) => page.getByRole("button", { name: "Chat" });
+// By its place, because a real page gives the button a name of its own.
+const launcher = (page: Page) =>
+  page.locator(".widget-root").getByRole("button");
 
 /** Every resolved style of every element of the widget, variables left out. */
 const readStyles = (page: Page) =>
@@ -19,26 +30,66 @@ const readStyles = (page: Page) =>
     ),
   );
 
-const settle = async (page: Page) => {
-  await launcher(page).focus();
-  await page
+const settle = (page: Page) =>
+  page
     .locator(".widget-root")
     .evaluate((root) =>
       Promise.all(
         root.getAnimations({ subtree: true }).map(({ finished }) => finished),
       ),
     );
+
+/** Stands in for the message field and the agent's picture until the widget has them. */
+const addFieldAndImage = async (page: Page) => {
+  await expect(launcher(page)).toBeVisible();
+  await page.locator(".widget-root").evaluate(async (root, src) => {
+    const image = new Image();
+    root.append(document.createElement("textarea"), image);
+    image.src = src;
+    // A refused image fails in expectFontsAndImage.
+    await image.decode().catch(() => {});
+  }, IMAGE);
 };
 
-test("looks the same on a hostile page as without a shadow root", async ({
-  page,
-}) => {
-  // In the centre it is moved, with the focus it has a ring: both need Tailwind's initial values.
-  await openCustomerPage(page, {
-    css: hostileCss,
-    settings: { location: "center" },
+/** Collects what the content security policy refuses, call it before the page opens. */
+const watchViolations = async (page: Page) => {
+  const violations: string[] = [];
+  await page.exposeFunction("reportViolation", (violation: string) =>
+    violations.push(violation),
+  );
+  await page.addInitScript(() => {
+    const { reportViolation } = window as never as {
+      reportViolation(violation: string): void;
+    };
+    document.addEventListener("securitypolicyviolation", (event) =>
+      reportViolation(
+        `${event.effectiveDirective} ${event.blockedURI.split("?")[0]} by ${event.sourceFile}`,
+      ),
+    );
   });
-  await expect(launcher(page)).toBeVisible();
+  return violations;
+};
+
+/** Before the check for violations: a refused image fails first, its report comes later. */
+const expectFontsAndImage = async (page: Page) => {
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.fonts]
+          .filter(({ family }) => family.includes("Hermine "))
+          .map(({ status }) => status),
+      ),
+    )
+    .toEqual(["loaded", "loaded"]);
+  const image = page.locator(".widget-root img");
+  // Soft, so that the report of the policy is shown as well.
+  await expect.soft(image).toBeVisible();
+  await expect.soft(image).toHaveJSProperty("naturalWidth", 40);
+};
+
+/** Compares with the same widget on an empty page, without a shadow root. */
+const expectUntouchedLooks = async (page: Page, { focus = false } = {}) => {
+  if (focus) await launcher(page).focus();
   await settle(page);
   const actual = await readStyles(page);
 
@@ -52,44 +103,84 @@ test("looks the same on a hostile page as without a shadow root", async ({
         ({ cssText }) => cssText,
       ).slice(0, -1),
     }));
-  await page.unrouteAll();
-  await page.goto("about:blank");
-  await page.setContent(
-    `<!doctype html><style>${css.join("\n")}</style>${html}`,
+  // In a page of its own, WebKit keeps the policy of the one before.
+  const reference = await page.context().newPage();
+  await reference.setContent(
+    `<!doctype html><style>${fontFaces}${css.join("\n")}</style>${html}`,
   );
-  await settle(page);
+  await reference.evaluate(() =>
+    Promise.all(Array.from(document.fonts, (font) => font.load())),
+  );
+  if (focus) await launcher(reference).focus();
+  await settle(reference);
 
-  expect(actual).toEqual(await readStyles(page));
-});
+  expect(actual).toEqual(await readStyles(reference));
+};
 
-test("is one file and runs under a strict content security policy", async ({
+test("looks the same on a hostile page as without a shadow root", async ({
   page,
 }) => {
-  const violations: string[] = [];
-  await page.exposeFunction("reportViolation", (directive: string) =>
-    violations.push(directive),
-  );
-  await page.addInitScript(() => {
-    const { reportViolation } = window as never as {
-      reportViolation(directive: string): void;
-    };
-    document.addEventListener("securitypolicyviolation", (event) =>
-      reportViolation(event.effectiveDirective),
-    );
+  // In the centre it is moved, with the focus it has a ring: both need Tailwind's initial values.
+  await openCustomerPage(page, {
+    css: hostileCss,
+    policy: customerPolicy,
+    settings: { location: "center" },
   });
+  await addFieldAndImage(page);
+  await expectUntouchedLooks(page, { focus: true });
+});
 
-  const requests = await openCustomerPage(page, {
-    policy: `default-src 'none'; style-src 'self'; img-src data:; script-src 'nonce-embed' ${WIDGET}`,
+for (const [name, policy] of [
+  ["the policy of a customer", customerPolicy],
+  [
+    "a strict policy",
+    // Without any 'unsafe-inline', data: only for the icon of the page.
+    `default-src 'none'; style-src 'self'; img-src data: https://app.hermine.ai; script-src 'nonce-embed' ${WIDGET}`,
+  ],
+]) {
+  test(`is one file and runs under ${name}`, async ({ page }) => {
+    const violations = await watchViolations(page);
+    const requests = await openCustomerPage(page, { policy });
+    await expect(launcher(page)).toHaveAccessibleName("Chat");
+    await addFieldAndImage(page);
+
+    await expectFontsAndImage(page);
+    expect(violations).toEqual([]);
+    expect(requests).toEqual([PAGE, `${PAGE}page.css`, WIDGET, IMAGE]);
   });
+}
 
-  await expect(launcher(page)).toBeVisible();
-  await expect
-    .poll(() =>
-      page.evaluate(() => [...document.fonts].map(({ status }) => status)),
-    )
-    .toEqual(["loaded", "loaded"]);
-  expect(violations).toEqual([]);
-  expect(requests).toEqual([PAGE, `${PAGE}page.css`, WIDGET]);
+test.describe("on a real page", () => {
+  const address = process.env.REAL_PAGE;
+  test.skip(!address, "needs REAL_PAGE, see README.md");
+  // Requests of a service worker would get past the test.
+  test.use({ serviceWorkers: "block" });
+
+  test("runs under its policy and keeps its looks", async ({
+    context,
+    page,
+  }, testInfo) => {
+    // Pages can violate their own policy. By the source alone they cannot be told
+    // apart: Chromium names none for an image, so the page is loaded without the widget too.
+    const pageAlone = await context.newPage();
+    const ownViolations = await watchViolations(pageAlone);
+    await pageAlone.route(WIDGET, (route) => route.abort());
+    await openRealPage(pageAlone, address!);
+    await pageAlone.waitForLoadState("networkidle");
+    if (ownViolations.length > 0) {
+      console.log("Refused without the widget too:", ownViolations);
+    }
+
+    const violations = await watchViolations(page);
+    await openRealPage(page, address!);
+    await addFieldAndImage(page);
+
+    await expectFontsAndImage(page);
+    expect(violations.filter((it) => !ownViolations.includes(it))).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath("page.png") });
+    // Without the focus, a cookie banner may keep it to itself.
+    await expectUntouchedLooks(page);
+  });
 });
 
 test("has no measures and variables that the page can change", async ({

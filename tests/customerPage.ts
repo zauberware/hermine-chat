@@ -1,19 +1,77 @@
 import { readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import type { ISettings } from "../src/settings";
 
 export const PAGE = "https://www.customer.example/";
 export const WIDGET =
   "https://cdn.zauberware.com/hermine-chat/current/esm/index.js";
+export const IMAGE = "https://app.hermine.ai/agent.svg";
+
+/** The policy of a customer's page, read on 2026-12-31, without the hosts of other services. */
+export const customerPolicy = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "child-src 'self' blob:",
+  `connect-src 'self' https://app.hermine.ai ${WIDGET} https://sentry.zauberware.com wss:`,
+  "font-src 'self' data:",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+  "frame-src 'self'",
+  "img-src 'self' data: https://app.hermine.ai",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  `script-src-elem 'self' 'unsafe-inline' ${WIDGET}`,
+  "script-src-attr 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "worker-src 'self' blob:",
+].join("; ");
 
 const file = (path: string) => readFileSync(new URL(path, import.meta.url));
 
 type Options = {
   settings?: Partial<ISettings>;
   css?: string;
-  /** Without any `'unsafe-inline'`, data: or blob:, stricter than most pages. */
   policy?: string;
 };
+
+/** Answers for our hosts, the built widget and an image. Refuses what the page has no route for. */
+async function answerForHermine(context: BrowserContext) {
+  await context.route("**/*", (route) => route.abort());
+  await context.route(WIDGET, (route) =>
+    route.fulfill({
+      body: file("../dist/esm/index.js"),
+      contentType: "text/javascript",
+      headers: { "Access-Control-Allow-Origin": "*" },
+    }),
+  );
+  await context.route(IMAGE, (route) =>
+    route.fulfill({
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="20"/></svg>',
+      contentType: "image/svg+xml",
+    }),
+  );
+}
+
+/**
+ * Opens a real page that embeds the widget, with the built file in place of the one
+ * on the CDN. Only reads: nothing but GET requests to the page's own host leave the test,
+ * and what that host redirects to.
+ */
+export async function openRealPage(page: Page, address: string) {
+  await page.routeWebSocket(/.*/, (socket) => socket.close());
+  await answerForHermine(page.context());
+  const { origin } = new URL(address);
+  await page.route("**/*", (route) => {
+    const request = route.request();
+    return new URL(request.url()).origin === origin && request.method() === "GET"
+      ? route.continue()
+      : route.fallback();
+  });
+  await page.goto(address);
+  // The page would be there, but without its styles and scripts.
+  if (new URL(page.url()).origin !== origin) {
+    throw new Error(`Redirected, use the address ${page.url()}`);
+  }
+}
 
 /**
  * Opens a page that embeds the built widget the way the embed code does.
@@ -27,23 +85,17 @@ export async function openCustomerPage(page: Page, options: Options = {}) {
     ...options.settings,
   };
 
+  await answerForHermine(page.context());
   await page.route("**/*", (route) => {
     const url = route.request().url();
     requests.push(url);
-    if (url === WIDGET) {
-      return route.fulfill({
-        body: file("../dist/esm/index.js"),
-        contentType: "text/javascript",
-        headers: { "Access-Control-Allow-Origin": "*" },
-      });
-    }
     if (url === `${PAGE}page.css`) {
       return route.fulfill({
         body: options.css ?? "",
         contentType: "text/css",
       });
     }
-    if (url !== PAGE) return route.abort();
+    if (url !== PAGE) return route.fallback();
     return route.fulfill({
       contentType: "text/html",
       headers: options.policy
@@ -76,3 +128,16 @@ export async function openCustomerPage(page: Page, options: Options = {}) {
 }
 
 export const hostileCss = file("./hostile.css").toString();
+
+/** The fonts of src/styles/fonts.ts for a page without the widget. Without them the field has another width. */
+export const fontFaces = [
+  ["Hermine Onest", "onest"],
+  ["Hermine Plus Jakarta Sans", "plus-jakarta-sans"],
+]
+  .map(([family, name]) => {
+    const font = file(
+      `../node_modules/@fontsource-variable/${name}/files/${name}-latin-wght-normal.woff2`,
+    ).toString("base64");
+    return `@font-face { font-family: "${family}"; font-weight: 300 700; src: url(data:font/woff2;base64,${font}) }`;
+  })
+  .join("\n");

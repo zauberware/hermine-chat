@@ -12,15 +12,14 @@ body {
   text-transform: uppercase;
 }
 
-button,
-svg {
+body * {
   margin: 20px !important;
   height: 90px !important;
   border: 6px solid red !important;
   box-shadow: inset 0 0 12px red !important;
 }
 
-/* Both hit the element the widget hangs in. */
+/* These hide and move the element the widget hangs in. */
 div:empty {
   display: none !important;
 }
