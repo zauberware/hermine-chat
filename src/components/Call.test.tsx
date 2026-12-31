@@ -188,6 +188,9 @@ it("calls the assistant, mutes, hangs up and shows what was said", async () => {
   expect(peer.configuration.iceServers).toEqual(ICE_SERVERS);
   expect(peer.setRemoteDescription).toHaveBeenCalledWith({ type: "answer", sdp: "answer" });
   expect(screen.getByText("Verbindung wird aufgebaut …")).toBeTruthy();
+  // It has its place already, or it would come up under a finger that is about to hang up.
+  await click("Stummschalten");
+  expect(track.enabled).toBe(true);
 
   const sound = {};
   peer.ontrack!({ track: sound });
@@ -197,6 +200,8 @@ it("calls the assistant, mutes, hangs up and shows what was said", async () => {
   expect(screen.getByText("Ich höre zu …")).toBeTruthy();
   await peer.says({ type: "state", state: "speaking" });
   expect(screen.getByText("Der Assistent spricht …")).toBeTruthy();
+  await peer.says({ type: "state", state: "thinking" });
+  expect(screen.getByText("Einen Moment bitte …")).toBeTruthy();
   await peer.says({ type: "state", state: "idle" });
 
   await click("Stummschalten");
@@ -307,8 +312,24 @@ it("ends the call when the microphone is gone", async () => {
   await dial();
   await Peer.last.becomes("connected");
   await act(async () => track.onended!());
-  expect(screen.getByText(/kein Mikrofon gefunden/)).toBeTruthy();
+  expect(screen.getByText(/Mikrofon ist nicht mehr verfügbar/)).toBeTruthy();
   expect(Peer.last.close).toHaveBeenCalled();
+});
+
+it("takes no line when the microphone is gone before the server answers", async () => {
+  let answer = (_: Response) => {};
+  answers[CALL] = () => new Promise((resolve) => (answer = resolve));
+  await dial();
+  await act(async () => track.onended?.());
+  await act(async () => answer(Response.json({ id: "7", ice_servers: [] })));
+  expect(screen.getByText(/Mikrofon ist nicht mehr verfügbar/)).toBeTruthy();
+  expect(calls(`${CALL}/7/connect`)).toHaveLength(0);
+});
+
+it("does not speak of a lost connection when there never was one", async () => {
+  await dial();
+  await Peer.last.becomes("failed");
+  expect(screen.getByText(/nicht aufgebaut werden/)).toBeTruthy();
 });
 
 it("does not call before the answer that is being written is complete", async () => {
@@ -317,7 +338,7 @@ it("does not call before the answer that is being written is complete", async ()
   vi.useFakeTimers({ shouldAdvanceTime: true });
   await dial();
   expect(getUserMedia).not.toHaveBeenCalled();
-  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(screen.getByText(/schreibt noch eine Antwort. Danach können Sie anrufen/)).toBeTruthy();
   messages = [question, message({ id: "a1", result: "Ein Moment." })];
   await seconds(11);
   await click("Anruf starten");
@@ -349,10 +370,13 @@ it("hangs up when the chat is closed, but not with Escape", async () => {
   expect(await screen.findByText("Um acht Uhr.", {}, { timeout: 3000 })).toBeTruthy();
 });
 
-it("goes back to the chat with Escape while there is no call", async () => {
+it.each([
+  "Anruf starten",
+  "Neue Unterhaltung",
+])("goes back to the chat with Escape on %s while there is no call", async (name) => {
   await open();
   await click("Anrufen");
-  fireEvent.keyDown(button("Anruf starten"), { key: "Escape" });
+  fireEvent.keyDown(button(name), { key: "Escape" });
   expect(screen.getByRole("textbox")).toBeTruthy();
 });
 

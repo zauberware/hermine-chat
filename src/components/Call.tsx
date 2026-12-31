@@ -1,5 +1,5 @@
 import { Mic, MicOff, Phone, PhoneOff } from "lucide-react";
-import { Fragment, useId, useLayoutEffect, useRef } from "react";
+import { Fragment, useId, useLayoutEffect, useRef, type RefObject } from "react";
 import { language, t } from "../translations";
 import { useCall } from "../useCall";
 import type { Server } from "../useMessages";
@@ -8,7 +8,7 @@ import { Button } from "./Button";
 import { RecordingWave } from "./RecordingWave";
 
 /** What takes turns while the visitor talks. A screen reader would talk over it. */
-const TURNS = ["listening", "answering", "callSpeaking"];
+const TURNS = ["listening", "callThinking", "callSpeaking"];
 
 /** A call with the assistant, in place of the messages. */
 export function Call({
@@ -16,6 +16,7 @@ export function Call({
   name,
   image,
   answering,
+  escape,
   onOver,
   onClose,
 }: {
@@ -24,6 +25,8 @@ export function Call({
   image?: string | null;
   /** The assistant still writes. In the chat, its answer would end up before the call. */
   answering: boolean;
+  /** What the Escape key does, wherever the focus is in the chat. */
+  escape: RefObject<(() => void) | undefined>;
   /** There was a call, and it is over. */
   onOver: () => void;
   /** Ends the call too. */
@@ -35,9 +38,15 @@ export function Call({
   const hint = useId();
   const active = state !== undefined;
   const connected = active && TURNS.includes(state);
-  const notice = state ?? (answering ? "answering" : result);
+  /** Also during an interruption: the button can have the focus. */
+  const canMute = connected || state === "callInterrupted";
+  const notice = state ?? (answering ? "callLater" : result);
   const refused = result === "callRefused";
 
+  useLayoutEffect(() => {
+    // During a call it would hang up by accident.
+    escape.current = active ? undefined : onClose;
+  });
   // The button that was clicked is gone.
   useLayoutEffect(() => view.current?.focus({ preventScroll: true }), []);
   useLayoutEffect(() => {
@@ -53,10 +62,6 @@ export function Call({
       aria-labelledby={title}
       tabIndex={-1}
       lang={language()}
-      onKeyDown={(event) => {
-        // During a call it would hang up by accident.
-        if (event.key === "Escape" && !active) onClose();
-      }}
       className="relative mx-auto flex min-h-0 w-full max-w-sm flex-1 flex-col items-center justify-center-safe gap-4 overflow-y-auto p-6 text-center outline-none *:shrink-0"
     >
       <AgentAvatar
@@ -67,14 +72,14 @@ export function Call({
       <p id={title} className="font-display text-lg font-medium">
         {t("call")}
       </p>
-      {/* Two lines during a call, or the buttons would jump. */}
+      {/* The height of two lines during a call, or the buttons would jump. */}
       {connected && (
         <p className="h-5">{!(muted && state === "listening") && t(state)}</p>
       )}
       <div
         role="status"
         className={
-          !connected ? "empty:-mt-4" : muted ? "h-5" : "sr-only"
+          !active ? "empty:-mt-4" : !connected ? "min-h-14" : muted ? "h-5" : "sr-only"
         }
       >
         {connected ? t(muted ? "callMuted" : "callConnected") : notice && t(notice)}
@@ -94,13 +99,15 @@ export function Call({
         {/* The keys keep a button from turning into another one under the finger. */}
         {active ? (
           <Fragment key="call">
-            {/* Stays during an interruption, it can have the focus. */}
-            {(connected || state === "callInterrupted") && (
-              <Button look="outline" onClick={toggleMute}>
-                {muted ? <MicOff /> : <Mic />}
-                {t(muted ? "callUnmute" : "callMute")}
-              </Button>
-            )}
+            {/* From the start, or it would come up where the visitor is about to hang up. */}
+            <Button
+              look="outline"
+              aria-disabled={!canMute}
+              onClick={canMute ? toggleMute : undefined}
+            >
+              {muted ? <MicOff /> : <Mic />}
+              {t(muted ? "callUnmute" : "callMute")}
+            </Button>
             <Button look="destructive" onClick={onClose}>
               <PhoneOff />
               {t(state === "microphoneWaiting" ? "cancel" : "callHangUp")}
@@ -110,7 +117,7 @@ export function Call({
           <Fragment key="start">
             <Button
               look={refused ? "outline" : "primary"}
-              aria-describedby={hint}
+              aria-describedby={result ? undefined : hint}
               aria-disabled={answering}
               onClick={answering ? undefined : start}
             >

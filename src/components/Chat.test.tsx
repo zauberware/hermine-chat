@@ -75,6 +75,7 @@ const show = (
       onSend={() => {}}
       title="Bürgerservice"
       calling={calling}
+      escape={{ current: undefined }}
       onCallEnd={() => {}}
     />
   );

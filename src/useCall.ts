@@ -18,7 +18,7 @@ type State =
   | "callConnecting"
   | "callInterrupted"
   | "listening"
-  | "answering"
+  | "callThinking"
   | "callSpeaking";
 
 type Result =
@@ -30,11 +30,12 @@ type Result =
   | "callFailed"
   | "callLost"
   | "callRefused"
+  | "microphoneLost"
   | "tooManyRequests";
 
 /** The server also knows `idle` and `listening`. */
 const TURNS: Record<string, State> = {
-  thinking: "answering",
+  thinking: "callThinking",
   speaking: "callSpeaking",
 };
 const ENDS: Record<string, Result> = {
@@ -112,6 +113,10 @@ export function useCall(
     // The chat can be closed while the browser asks the visitor.
     if (signal.aborted) return release();
     signal.addEventListener("abort", release);
+    // Unplugged, or not allowed any more. A stop of our own does not count.
+    stream.getTracks().forEach((track) => {
+      track.onended = () => finish("microphoneLost");
+    });
     setMicrophone(stream);
     setState("callConnecting");
 
@@ -144,11 +149,7 @@ export function useCall(
         peer.close();
       });
 
-      stream.getTracks().forEach((track) => {
-        peer.addTrack(track, stream);
-        // Unplugged, or not allowed any more. Not after a stop of our own.
-        track.onended = () => finish("microphoneFailed");
-      });
+      stream.getTracks().forEach((track) => peer.addTrack(track, stream));
       peer.ontrack = ({ track }) => {
         audio.srcObject = new MediaStream([track]);
         reported(audio.play()).catch(() => finish("callFailed"));
@@ -157,7 +158,7 @@ export function useCall(
       peer.onconnectionstatechange = () => {
         if (peer.connectionState === "connected") {
           clearTimeout(timer);
-          if (!wasConnected) signal.addEventListener("abort", onOver);
+          signal.addEventListener("abort", onOver);
           wasConnected = true;
           become(turn);
         } else if (peer.connectionState === "disconnected") {

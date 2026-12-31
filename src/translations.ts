@@ -21,6 +21,7 @@ const de = {
     "Der Anruf konnte nicht aufgebaut werden. Bitte versuchen Sie es erneut oder schreiben Sie Ihre Nachricht.",
   callHangUp: "Auflegen",
   callInterrupted: "Die Verbindung ist unterbrochen. Einen Moment bitte …",
+  callLater: "Der Assistent schreibt noch eine Antwort. Danach können Sie anrufen.",
   callLost:
     "Die Verbindung ist abgebrochen. Bitte versuchen Sie es erneut oder schreiben Sie Ihre Nachricht.",
   callMute: "Stummschalten",
@@ -30,6 +31,7 @@ const de = {
   callRefused: "Anrufe sind zurzeit nicht möglich. Bitte schreiben Sie Ihre Nachricht.",
   callSpeaking: "Der Assistent spricht …",
   callStart: "Anruf starten",
+  callThinking: "Einen Moment bitte …",
   callUnmute: "Mikrofon einschalten",
   cancel: "Abbrechen",
   close: "Schließen",
@@ -88,6 +90,8 @@ const de = {
   messagePlaceholder: "Nachricht eingeben …",
   microphoneDenied:
     "Das Mikrofon ist für diese Website nicht freigegeben. Bitte erlauben Sie es in den Einstellungen Ihres Browsers oder schreiben Sie Ihre Nachricht.",
+  microphoneLost:
+    "Das Mikrofon ist nicht mehr verfügbar, der Anruf ist beendet. Sie können Ihre Nachricht auch schreiben.",
   microphoneFailed:
     "Es wurde kein Mikrofon gefunden, oder ein anderes Programm verwendet es gerade. Sie können Ihre Nachricht auch schreiben.",
   messages: "Unterhaltung",
@@ -159,6 +163,7 @@ const en: typeof de = {
   callFailed: "The call could not be connected. Please try again or type your message.",
   callHangUp: "Hang up",
   callInterrupted: "The connection is interrupted. One moment please …",
+  callLater: "The assistant is still writing an answer. You can call when it is done.",
   callLost: "The connection was lost. Please try again or type your message.",
   callMute: "Mute",
   callMuted: "Your microphone is muted.",
@@ -167,7 +172,8 @@ const en: typeof de = {
   callRefused: "Calls are not possible at the moment. Please type your message.",
   callSpeaking: "The assistant is speaking …",
   callStart: "Start call",
-  callUnmute: "Turn on microphone",
+  callThinking: "One moment please …",
+  callUnmute: "Unmute",
   cancel: "Cancel",
   close: "Close",
   closeChat: "Close chat",
@@ -219,6 +225,8 @@ const en: typeof de = {
   messagePlaceholder: "Type a message …",
   microphoneDenied:
     "The microphone is not allowed for this website. Please allow it in the settings of your browser or type your message.",
+  microphoneLost:
+    "The microphone is no longer available, the call has ended. You can also type your message.",
   microphoneFailed:
     "No microphone was found, or another program is using it right now. You can also type your message.",
   messages: "Conversation",

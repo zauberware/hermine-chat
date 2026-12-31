@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { IConversation } from "../api";
 import type { WidgetSettings } from "../settings";
@@ -23,6 +23,7 @@ export function Chat({
   onSend,
   title,
   calling,
+  escape,
   onCallEnd,
 }: {
   settings: WidgetSettings;
@@ -34,6 +35,8 @@ export function Chat({
   title: string;
   /** The visitor talks to the assistant, or is about to. */
   calling: boolean;
+  /** What the Escape key does while calling. */
+  escape: RefObject<(() => void) | undefined>;
   onCallEnd: () => void;
 }) {
   const {
@@ -85,6 +88,7 @@ export function Chat({
         name={title}
         image={conversation.imageUrl}
         answering={running}
+        escape={escape}
         onOver={() => {
           reload();
           setTimeout(reload, LAST_WORDS_MS);

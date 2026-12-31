@@ -1,5 +1,6 @@
 import {
   useLayoutEffect,
+  useRef,
   useState,
   type ReactNode,
   type RefObject,
@@ -50,6 +51,8 @@ export function ChatWindow({
   const [callIn, setCallIn] = useState<string>();
   const calling =
     status === "ready" && callIn !== undefined && callIn === conversation?.conversationId;
+  /** Set by the view of a call. */
+  const escape = useRef<() => void>(undefined);
   // Old news when the chat is opened again.
   useLayoutEffect(
     () => () => {
@@ -66,8 +69,10 @@ export function ChatWindow({
       aria-label={title}
       tabIndex={-1}
       onKeyDown={(event) => {
+        if (!calling || event.key !== "Escape") return;
         // It would close the chat, and hang up by accident.
-        if (calling && event.key === "Escape") event.stopPropagation();
+        event.stopPropagation();
+        escape.current?.();
       }}
       className={`fixed inset-0 z-10 flex flex-col overflow-hidden bg-background outline-none ${
         fullScreen
@@ -108,6 +113,7 @@ export function ChatWindow({
           onSend={clearResult}
           title={title}
           calling={calling}
+          escape={escape}
           onCallEnd={() => {
             keepFocus();
             setCallIn(undefined);
