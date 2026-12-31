@@ -76,17 +76,13 @@
   --color-primary-hover: var(--hermine-primary-hover);
   --color-primary-soft: var(--hermine-primary-soft);
   --color-primary-text: var(--hermine-primary-text);
-  --color-ring: var(--hermine-ring);
-  --color-ring-soft: var(--hermine-ring-soft);
   --color-accent: var(--hermine-accent);
-  --color-accent-foreground: var(--hermine-accent-foreground);
   --color-destructive: var(--hermine-destructive);
   --color-destructive-foreground: var(--hermine-destructive-foreground);
   --color-destructive-hover: var(--hermine-destructive-hover);
   --color-success-soft: var(--hermine-success-soft);
   --color-success-soft-foreground: var(--hermine-success-soft-foreground);
   --color-brand: var(--hermine-brand);
-  --color-placeholder: var(--hermine-placeholder);
 }
 
 /* A shadow at the lower edge while there is more to read, on a surface of the
@@ -149,16 +145,12 @@
   /* The action colour as a text, for example of a link. */
   --hermine-primary-on-light: var(--hermine-primary);
   --hermine-primary-text: var(--hermine-primary-on-light);
-  --hermine-ring: rgb(160 31 83 / 35%);
-  --hermine-ring-soft: rgb(160 31 83 / 10%);
   --hermine-accent: #f7f4ef;
-  --hermine-accent-foreground: #1c1c1c;
   --hermine-destructive: #b3261e;
   --hermine-destructive-foreground: #ffffff;
   --hermine-destructive-hover: #a2211a;
   --hermine-success-soft: #e8f2e4;
   --hermine-success-soft-foreground: #4c8a3f;
-  --hermine-placeholder: #a8a29b;
   /* The logo of hermine, whatever the action colour is. */
   --hermine-brand: #a01f53;
   --hermine-shadow-panel:
@@ -192,16 +184,12 @@
     var(--hermine-primary) 45%,
     white
   );
-  --hermine-ring: rgb(194 58 111 / 45%);
-  --hermine-ring-soft: rgb(194 58 111 / 18%);
   --hermine-accent: #2b2823;
-  --hermine-accent-foreground: #f2f0ec;
   --hermine-destructive: #e0574d;
   --hermine-destructive-foreground: #141413;
   --hermine-destructive-hover: #e56c63;
   --hermine-success-soft: #21301d;
   --hermine-success-soft-foreground: #7cc067;
-  --hermine-placeholder: #78736b;
   --hermine-brand: #ffffff;
   --hermine-shadow-panel:
     0 16px 44px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 30%);

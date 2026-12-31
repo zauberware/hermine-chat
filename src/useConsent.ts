@@ -51,6 +51,8 @@ export function useConsent(
     },
     withdraw: () => {
       storage.removeItem(key);
+      // Version 1 would go on with its own, if the page went back to it.
+      storage.removeItem("hermine_chat_privacy_accepted");
       setAgreedTo(undefined);
     },
   };

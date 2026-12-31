@@ -57,7 +57,7 @@ export async function startHermine(page: Page, voice = {}) {
     asked();
     return route.fulfill({ status: 201, json: { id: "q1" }, headers: cors });
   });
-  await page.route(`${HERMINE}/chat/conversations/1/stop?locale=*`, async (route) => {
+  await page.route(`${HERMINE}/chat/conversations/1/stop`, async (route) => {
     await finish("Das Rathaus hat\n\n---\n*Abgebrochen*");
     return route.fulfill({ json: { status: "ok" }, headers: cors });
   });

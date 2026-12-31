@@ -191,7 +191,7 @@ it("calls the assistant, mutes, hangs up and shows what was said", async () => {
   expect(method).toBe("POST");
   expect((headers as Headers).get("X-Conversation-Token")).toBe("token");
   // The assistant speaks the language of the widget.
-  expect(connect).toBe(`${HERMINE}${CALL}/7/connect?locale=de`);
+  expect(connect).toBe(`${HERMINE}${CALL}/7/connect`);
   expect(JSON.parse(String(body)).sdp).toBe("offer");
   const peer = Peer.last;
   expect(peer.configuration.iceServers).toEqual(ICE_SERVERS);

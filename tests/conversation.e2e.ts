@@ -241,7 +241,7 @@ const answerCalls = async (page: Page, busy = 0) => {
     route.fulfill({ json: { id: "7", ice_servers: [] }, headers: cors }),
   );
   await page.route(
-    `${HERMINE}/conversations/1/voice_session/7/connect?locale=de`,
+    `${HERMINE}/conversations/1/voice_session/7/connect`,
     async (route) => {
       if (route.request().method() === "OPTIONS") return route.fallback();
       if (busy-- > 0) {

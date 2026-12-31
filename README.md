@@ -97,7 +97,7 @@ The widget itself sets no cookies. It stores this in the browser of the visitor,
 | Entry | Content |
 | --- | --- |
 | `hermine_chat_conversation:<accountId>/<agentSlug>` in `localStorage` | The id of the last chat with this agent and the token that proves it belongs to the visitor. Without them, the visitor could not go on with the chat, download or delete it. |
-| `hermine_chat_consent:<accountId>/<agentSlug>` in `localStorage` | When the visitor has agreed to the privacy notice of this agent, and its text. Removed when the visitor withdraws the consent in the menu below the message field. |
+| `hermine_chat_consent:<accountId>/<agentSlug>` in `localStorage` | When the visitor has agreed to the privacy notice of this agent, and its text. Removed when the visitor withdraws the consent in the menu below the message field, together with the consent of version 1 (`hermine_chat_privacy_accepted`). |
 | `hermine_teaser_dismissed` in `sessionStorage` | That the visitor has closed the teaser or opened the chat while it was there, until the tab is closed. |
 
 Version 1 keeps its chats under `hermine_conversation_ids` and `hermine_conversation_tokens`, for all agents together. Version 2 goes on with them, and only changes these entries when a visitor deletes such a chat. Until then, the id and the token of a chat from version 1 stay there, also after a new conversation or a withdrawal.

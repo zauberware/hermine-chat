@@ -6,7 +6,6 @@ import {
   storeConversation,
   storedConversations,
 } from "../storedConversation";
-import { language } from "../translations";
 import { createFetchConfig } from "../utils";
 import { captureMessage, reported } from "../utils/errorReporting";
 
@@ -98,8 +97,7 @@ export const loadAgent = async ({
   target,
 }: WidgetSettings): Promise<IAgent | undefined> => {
   const response = await request(
-    // The visitor agrees to the default notice in the language of the button below it.
-    `${target}/chat/agent?locale=${language()}`,
+    `${target}/chat/agent`,
     createFetchConfig(agentSlug, accountId)
   );
   const agent: IAgent | undefined = response.ok ? await readJson(response) : undefined;
@@ -197,8 +195,7 @@ export const stopAnswer = (
   fetchConfig: RequestInit
 ) =>
   post(
-    // The language of the note that the server adds to the answer.
-    `${baseUrl}/chat/conversations/${conversationId}/stop?locale=${language()}`,
+    `${baseUrl}/chat/conversations/${conversationId}/stop`,
     "the answer was not stopped",
     conversationId,
     fetchConfig

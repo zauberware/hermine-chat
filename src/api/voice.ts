@@ -1,4 +1,3 @@
-import { language } from "../translations";
 import { reported } from "../utils/errorReporting";
 import {
   LimitReached,
@@ -129,8 +128,7 @@ export const connectCall = async (
   signal: AbortSignal
 ): Promise<string> => {
   const url = `${baseUrl}/conversations/${conversationId}/voice_session/${callId}/connect`;
-  // The language the assistant speaks.
-  const response = await request(`${url}?locale=${language()}`, {
+  const response = await request(url, {
     ...withConversationToken(fetchConfig, conversationId),
     method: "POST",
     body: JSON.stringify({ sdp }),

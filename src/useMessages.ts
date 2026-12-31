@@ -175,6 +175,8 @@ export function useMessages(
   const asked = useRef<UnsentQuestion>(undefined);
   /** Odd while the server is asked to write an answer again. */
   const rewrites = useRef(0);
+  /** An answer has ended meanwhile: the last one, told once more, or already the new one. */
+  const unclearEnd = useRef(false);
 
   const last = messages.at(-1);
   const running = last !== undefined && !last.is_finished;
@@ -211,7 +213,10 @@ export function useMessages(
       subscribeChannel(conversationId, target, {
         // For what was sent while nobody listened.
         connected: reload,
-        received: (event) => setMessages((shown) => withEvent(shown, event)),
+        received: (event) => {
+          if (event.is_finished && rewrites.current % 2) unclearEnd.current = true;
+          else setMessages((shown) => withEvent(shown, event));
+        },
         stepped: (step) => setMessages((shown) => withStep(shown, step)),
       }),
     [conversationId, target, reload],
@@ -324,6 +329,7 @@ export function useMessages(
   const regenerate = async (answer: IMessage) => {
     const steps = lastQuestion(messages)?.steps;
     rewrites.current++;
+    unclearEnd.current = false;
     setRenewed(answer.id);
     setSteps(undefined);
     change(answer.id, () => ({
@@ -346,6 +352,7 @@ export function useMessages(
       },
     );
     if (!asked) setSteps(steps);
+    else if (unclearEnd.current) reload();
   };
 
   /** Resolves to false if the feedback could not be saved. */

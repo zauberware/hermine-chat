@@ -142,7 +142,7 @@ for (const [name, policy] of [
       PAGE,
       `${PAGE}page.css`,
       WIDGET,
-      `${HERMINE}/chat/agent?locale=de`,
+      `${HERMINE}/chat/agent`,
       IMAGE,
       `${HERMINE}/c/account/agent/new`,
       `${HERMINE}/chat/conversations/1`,

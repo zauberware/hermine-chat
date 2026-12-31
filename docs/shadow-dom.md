@@ -10,8 +10,7 @@ Playwright 1.66.1.
   `src/styles/widget.css` are reset: a class such as `text-2xl` has no effect
   until its size is added there.
 - **Colours only from the tokens** in the same file. The action colour of the
-  customer replaces the `--hermine-primary` and `--hermine-ring` tokens, light
-  and dark. As a text or an icon on a surface it is `primary-text`, never `primary`, which can
+  customer replaces the `--hermine-primary` tokens, light and dark. As a text or an icon on a surface it is `primary-text`, never `primary`, which can
   be too light to read. The class `dark` on `.widget-root` changes the values of the tokens,
   so components need no `dark:`. It would follow the system of the visitor and
   not the setting `theme`.

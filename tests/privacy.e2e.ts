@@ -65,14 +65,14 @@ test("creates no chat and opens no connection before the consent, also with a te
   await launcher(page).click();
   await expect(chat(page)).toContainText("Willkommen im Rathaus.");
   await page.waitForTimeout(300);
-  expect(toHermine()).toEqual([`${HERMINE}/chat/agent?locale=de`]);
+  expect(toHermine()).toEqual([`${HERMINE}/chat/agent`]);
   expect(sockets).toEqual([]);
 
   await chat(page).getByRole("button", { name: "Akzeptieren" }).click();
   await expect(chat(page).getByRole("textbox")).toBeFocused();
   await expect.poll(() => sockets).toEqual([`${HERMINE.replace("http", "ws")}/cable`]);
   expect(toHermine()).toEqual([
-    `${HERMINE}/chat/agent?locale=de`,
+    `${HERMINE}/chat/agent`,
     `${HERMINE}/c/account/agent/new`,
     `${HERMINE}/chat/conversations/1`,
   ]);
@@ -116,7 +116,7 @@ for (const width of [1280, 375]) {
     await open("first");
     await expect(field).toBeVisible();
     await openCustomerPage(page, { settings: { agentSlug: "first" } });
-    await page.route(`${HERMINE}/chat/agent?*`, (route) =>
+    await page.route(`${HERMINE}/chat/agent`, (route) =>
       route.fulfill({
         json: { ...agent, privacyDisclaimer: "Neuer Hinweis." },
         headers: cors,

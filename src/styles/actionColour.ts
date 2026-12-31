@@ -68,7 +68,5 @@ export function actionColourTokens(colours: string[], shadow: ShadowRoot) {
     ),
     "--hermine-primary-on-light": rgb(darkened(given, MUTED)),
     "--hermine-primary-soft": rgb(channels, 0.12),
-    "--hermine-ring": rgb(channels),
-    "--hermine-ring-soft": rgb(channels, 0.28),
   };
 }

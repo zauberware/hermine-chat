@@ -164,7 +164,7 @@ it("stops the answer on the server and keeps what is written", async () => {
   expect(document.activeElement).toBe(field());
   const [, ...stops] = requests("POST");
   expect(stops.map(([url]) => url)).toEqual([
-    "https://hermine.example/chat/conversations/1/stop?locale=de",
+    "https://hermine.example/chat/conversations/1/stop",
   ]);
   expect((stops[0][1].headers as Headers).get("X-Conversation-Token")).toBe(
     "token",
@@ -190,7 +190,7 @@ it("stops only when the server has the question", async () => {
 
   arrive();
   await vi.waitFor(() =>
-    expect(paths[1]).toBe("/chat/conversations/1/stop?locale=de"),
+    expect(paths[1]).toBe("/chat/conversations/1/stop"),
   );
 });
 
@@ -399,6 +399,21 @@ it("keeps a new answer that is faster than the reply to the request", async () =
   await receive({ ...failed });
   await act(async () => start(Response.json({ status: "ok" })));
   expect(button("Erneut versuchen")).toBeTruthy();
+});
+
+it("does not end a new answer with the late end of the last one", async () => {
+  const last = message({ id: "a1", result: "Ab 8 Uhr." });
+  server.saved = [message({}), question, last];
+  show();
+  let start = (_: Response) => {};
+  server.respond = () => new Promise<Response>((resolve) => (start = resolve));
+  fireEvent.click(button("Antwort neu erzeugen"));
+  await receive({ ...last });
+  server.saved = [message({}), question, unwritten];
+  await act(async () => start(Response.json({ status: "ok" })));
+  expect(screen.queryByText("Ab 8 Uhr.")).toBeNull();
+  await receive({ result: "Ab 9 Uhr.", is_finished: false });
+  expect(screen.getByText("Ab 9 Uhr.")).toBeTruthy();
 });
 
 it("stops a new answer only when the server has the request for it", async () => {
@@ -664,7 +679,9 @@ it("does not take over the rating of the last answer", async () => {
   show();
   server.respond = () => Response.json({ status: "ok" });
   fireEvent.click(button("Antwort neu erzeugen"));
+  server.saved = [message({}), question, { ...answered, result: "Um 8." }];
   await receive({ result: "Um 8.", is_finished: true, has_errors: false });
+  expect(screen.getByText("Um 8.")).toBeTruthy();
   expect(pressed("Antwort war nicht hilfreich")).toBe(false);
 
   // The server could take one that is still on its way for the next answer.

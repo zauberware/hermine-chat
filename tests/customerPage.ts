@@ -76,7 +76,7 @@ async function answerForHermine(context: BrowserContext) {
     }),
   );
   for (const [path, body] of [
-    ["/chat/agent?*", agent],
+    ["/chat/agent", agent],
     ["/c/*/*/new", { conversation_id: "1", ownership_token: "token" }],
     ["/chat/conversations/*", conversation],
   ] as const) {

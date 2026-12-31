@@ -46,7 +46,7 @@ const answer = (id: string) => async (url: string) =>
   Response.json(
     url.endsWith("/new")
       ? { conversation_id: id, ownership_token: "token" }
-      : url.includes("/chat/agent")
+      : url.endsWith("/chat/agent")
         ? AGENT
         : { messages: [] },
   );
@@ -113,14 +113,14 @@ it("starts no conversation as long as nothing shows the agent", () => {
 it("starts no conversation and no connection before the consent", async () => {
   localStorage.removeItem(CONSENT);
   show({ teaserEnabled: true, floatingButtonIcon: "image" });
-  await vi.waitFor(() => expect(requested()).toEqual(["/chat/agent?locale=de"]));
+  await vi.waitFor(() => expect(requested()).toEqual(["/chat/agent"]));
   click("Chat");
   await screen.findByRole("dialog", { name: "Bürgerservice" });
   expect(screen.getByText("Rathaus")).toBeTruthy();
   // Nothing to export or to delete.
   expect(screen.queryByRole("button", { name: "Datenschutz" })).toBeNull();
   await act(async () => {});
-  expect(requested()).toEqual(["/chat/agent?locale=de"]);
+  expect(requested()).toEqual(["/chat/agent"]);
   expect(subscribeChannel).not.toHaveBeenCalled();
 
   click("Akzeptieren und loslegen");
@@ -128,7 +128,7 @@ it("starts no conversation and no connection before the consent", async () => {
   click("Chat wird geladen …");
   await screen.findByRole("textbox");
   expect(requested()).toEqual([
-    "/chat/agent?locale=de",
+    "/chat/agent",
     "/c/account/agent/new",
     "/chat/conversations/1",
   ]);
@@ -138,14 +138,14 @@ it("starts no conversation and no connection before the consent", async () => {
 it("starts the conversation when the chat is opened if there is no notice", async () => {
   localStorage.removeItem(CONSENT);
   fetchMock.mockImplementation(async (url: string) =>
-    url.includes("/chat/agent")
+    url.endsWith("/chat/agent")
       ? Response.json({ ...AGENT, privacyDisclaimer: " " })
       : answer("1")(url),
   );
   show({ floatingButtonIcon: "image" });
   await screen.findByRole("button", { name: "Chat" });
   await act(async () => {});
-  expect(requested()).toEqual(["/chat/agent?locale=de"]);
+  expect(requested()).toEqual(["/chat/agent"]);
   click("Chat");
   await screen.findByRole("textbox");
   expect(requested()).toContain("/c/account/agent/new");
@@ -159,7 +159,7 @@ it("lets visitors delete the last conversation without agreeing again, and loads
   click("Chat endgültig löschen");
   await act(async () => click("Endgültig löschen"));
   expect(screen.getByText("Ihr Chat wurde endgültig gelöscht.")).toBeTruthy();
-  expect(requested()).toEqual(["/chat/agent?locale=de", "/chat/conversations/7"]);
+  expect(requested()).toEqual(["/chat/agent", "/chat/conversations/7"]);
   expect(deletions()).toHaveLength(1);
   expect(localStorage.getItem(CONVERSATION)).toBe("{}");
   expect(screen.queryByRole("button", { name: "Datenschutz" })).toBeNull();
@@ -357,6 +357,7 @@ it("asks again when another tab withdraws the consent while the chat is loading"
 });
 
 it("asks again after the consent was withdrawn, here or in another tab", async () => {
+  localStorage.setItem("hermine_chat_privacy_accepted", String(Date.now()));
   await openMenu();
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Wann haben Sie" } });
   click("Zustimmung widerrufen");
@@ -365,6 +366,8 @@ it("asks again after the consent was withdrawn, here or in another tab", async (
   expect(document.activeElement).toBe(chat());
   expect(disconnect).toHaveBeenCalledOnce();
   expect(localStorage.getItem(CONSENT)).toBeNull();
+  // Version 1 does not go on with its consent either.
+  expect(localStorage.getItem("hermine_chat_privacy_accepted")).toBeNull();
   // It can still be deleted.
   expect(screen.getByRole("button", { name: "Datenschutz" })).toBeTruthy();
 
@@ -857,7 +860,7 @@ it("goes on with the last conversation of the visitor", async () => {
   localStorage.setItem(CONVERSATION, '{"id":"7","token":"token"}');
   await openLoaded();
   await screen.findByRole("textbox");
-  expect(requested()).toEqual(["/chat/agent?locale=de", "/chat/conversations/7"]);
+  expect(requested()).toEqual(["/chat/agent", "/chat/conversations/7"]);
 });
 
 it("offers no new conversation as long as one is loading", async () => {

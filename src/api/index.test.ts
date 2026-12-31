@@ -107,6 +107,15 @@ it.each([200, 404])(
   },
 );
 
+it("tells the server the language of the widget, not as a parameter that it would save", async () => {
+  const fetch = vi.fn(async (_url: string, _init: RequestInit) => answer(200, { privacyDisclaimer: "" }));
+  vi.stubGlobal("fetch", fetch);
+  await loadAgent(AGENT);
+  const [url, { headers }] = fetch.mock.calls[0];
+  expect(url).toBe(`${TARGET}/chat/agent`);
+  expect((headers as Headers).get("Accept-Language")).toBe("en");
+});
+
 it("hands on what the server sends without writing it to the console", () => {
   const debug = vi.spyOn(console, "debug").mockImplementation(() => {});
   let socket: any;
