@@ -570,19 +570,21 @@ it("does not take over the rating of the last answer", async () => {
   await receive({ result: "Um 8.", is_finished: true, has_errors: false });
   expect(pressed("Antwort war nicht hilfreich")).toBe(false);
 
-  // Not even one that is still on its way.
+  // The server could take one that is still on its way for the next answer.
   let save = (_: Response) => {};
-  respond = (path) =>
-    path.endsWith("/feedback")
-      ? new Promise<Response>((resolve) => (save = resolve))
-      : Response.json({ status: "ok" });
+  const paths: string[] = [];
+  respond = (path) => {
+    paths.push(path);
+    return new Promise<Response>((resolve) => (save = resolve));
+  };
   fireEvent.click(button("Antwort war nicht hilfreich"));
   fireEvent.click(button("Antwort neu erzeugen"));
+  expect(paths).toEqual([expect.stringMatching(/feedback$/)]);
   await act(async () =>
     save(Response.json({ feedback: { sentiment: "negative" } })),
   );
-  await receive({ result: "Um 9.", is_finished: true, has_errors: false });
-  expect(pressed("Antwort war nicht hilfreich")).toBe(false);
+  fireEvent.click(button("Antwort neu erzeugen"));
+  expect(paths[1]).toMatch(/rerun$/);
 });
 
 it("keeps the answer when it cannot be created again", async () => {

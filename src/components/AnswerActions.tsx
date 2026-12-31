@@ -80,7 +80,10 @@ export function AnswerActions({
           <IconButton
             icon={RotateCcw}
             label={t("regenerate")}
-            onClick={onRegenerate}
+            onClick={() => {
+              // The rating would end up on the next answer.
+              if (next === undefined) onRegenerate();
+            }}
           />
         )}
         {feedback_sentiment && (

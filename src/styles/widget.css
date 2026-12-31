@@ -181,7 +181,7 @@
   /* A dark action colour could not be read here. */
   --hermine-primary-text: color-mix(
     in srgb,
-    var(--hermine-primary) 55%,
+    var(--hermine-primary) 45%,
     white
   );
   --hermine-ring: rgb(194 58 111 / 45%);
