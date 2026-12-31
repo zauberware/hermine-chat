@@ -69,7 +69,9 @@ If you installed the widget via npm, only failed requests to hermine.ai and conv
 
 ## Configuration Options
 
-`accountId` and `agentSlug` are required. All settings of version 1 are still allowed, you do not have to change your page. An empty value counts as not set.
+`accountId` and `agentSlug` are required. All settings of version 1 are still allowed, you do not have to change your page. An empty value counts as not set, and so does a text that is blank or no string.
+
+Call `HermineChat()` once per page. While the widget is there, every further call is ignored, with a warning in the browser console.
 
 | Option | Description | Type | Example |
 | --- | --- | --- | --- |
@@ -84,14 +86,15 @@ If you installed the widget via npm, only failed requests to hermine.ai and conv
 | `spacingTop` | Space to the top of the screen (with location `top`), or below the middle (with location `center`). By default 24px, with `center` 0, in version 1 always 0. | `number \| css size` | `10 \| '10px' \| '10%'` |
 | `spacingBottom` | Space to the bottom of the screen (with location `bottom`). By default 24px, in version 1 it was 0. | `number \| css size` | `10 \| '10px' \| '10%'` |
 | `spacingRight` | Space to the right of the screen, by default 24px, in version 1 it was 0. On phones all three are 10px. | `number \| css size` | `10 \| '10px' \| '10%'` |
-| `floatingButtonIcon` | Icon of the chat button. `image` shows the picture of the agent. | `'robot' \| 'chat' \| 'logo' \| 'image'` | `image` |
+| `floatingButtonIcon` | Icon of the chat button, by default `chat`, in version 1 it was `robot`. `image` shows the picture of the agent, or the `chat` icon if there is none. | `'robot' \| 'chat' \| 'logo' \| 'image'` | `image` |
 | `floatingButtonWidth` | Width of the chat button, by default 56px, in version 1 it was 70px. | `number \| string` | `70 \| '70px' \| '5rem'` |
 | `floatingButtonHeight` | Height of the chat button, by default 56px, in version 1 it was 70px. | `number \| string` | `70 \| '70px' \| '5rem'` |
 | `floatingButtonTooltipText` | Tooltip of the chat button. | `string` | `Chat with us` |
 | `floatingButtonTooltipShowOnMobile` | `false` hides the tooltip on touch devices. | `boolean` | `false` |
 | `withConversationManagement` | Link to the conversation on hermine.ai. | `boolean` | `true` |
 | `fullScreenEnabled` | `false` removes the button for the full screen. | `boolean` | `false` |
-| `shadow` | Shadow of the chat window, by default `large`. | `'none' \| 'small' \| 'large'` | `small` |
+| `theme` | New in version 2. `dark` for dark pages, `auto` follows the system of the visitor. By default `light`. | `'light' \| 'dark' \| 'auto'` | `auto` |
+| `shadow` | Shadow of the chat button and window, by default `large`. | `'none' \| 'small' \| 'large'` | `small` |
 | `privacyDisclaimerTtlHours` | Hours until visitors are asked for their consent again. `0` asks every time, without a value once is enough. | `number` | `24` |
 | `privacyActionsEnabled` | `false` hides copying the chat id, the data export and the deletion. | `boolean` | `false` |
 | `teaserEnabled` | Shows a teaser above the chat button. | `boolean` | `true` |

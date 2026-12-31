@@ -10,10 +10,10 @@ Playwright 1.66.1.
   `src/styles/widget.css` are reset: a class such as `text-2xl` has no effect
   until its size is added there.
 - **Colours only from the tokens** in the same file. The action colour of the
-  customer replaces the `--hermine-primary` and `--hermine-ring` tokens. The dark
-  colours of the design system are not in yet. With them, `dark:` needs a
-  `@custom-variant`, otherwise it follows the system of the visitor and not the
-  setting.
+  customer replaces the `--hermine-primary` and `--hermine-ring` tokens, light
+  and dark. The class `dark` on `.widget-root` changes the values of the tokens,
+  so components need no `dark:`. It would follow the system of the visitor and
+  not the setting `theme`.
 - **Variables of our own start with `--hermine-`.** A page that registers a
   variable with `@property` does so for the whole document, shadow roots
   included. With a name such as `--primary`, our value would not reach the

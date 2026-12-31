@@ -70,6 +70,13 @@
   --color-placeholder: var(--hermine-placeholder);
 }
 
+@layer base {
+  /* One ring for everything, also where a customer has a light action colour. */
+  :focus-visible {
+    outline: 2px solid var(--hermine-foreground);
+  }
+}
+
 /* A wrapper instead of :host, because rules of the page win over :host.
    Fixed, so that it takes no room in the page. */
 .widget-root {
@@ -81,7 +88,7 @@
   font: 400 14px/1.5 --theme(--font-sans);
   color: var(--hermine-foreground);
 
-  /* Set by the button. A variable of the same name on the page must not get here. */
+  /* Set by the widget. A variable of the same name on the page must not get here. */
   --hermine-spacing-top: initial;
   --hermine-spacing-right: initial;
   --hermine-spacing-bottom: initial;
@@ -116,4 +123,35 @@
   --hermine-shadow-bubble: 0 10px 30px rgb(76 64 50 / 8%);
   --hermine-shadow-float: 0 12px 28px rgb(76 64 50 / 14%);
   --hermine-shadow-menu: 0 22px 60px rgb(76 64 50 / 16%);
+}
+
+/* Dark colours of the hermine design system. The action colour of the customer stays. */
+.widget-root.dark {
+  --hermine-background: #141413;
+  --hermine-foreground: #f2f0ec;
+  --hermine-card: #1e1d1b;
+  --hermine-card-foreground: #f2f0ec;
+  --hermine-popover: #1e1d1b;
+  --hermine-popover-foreground: #f2f0ec;
+  --hermine-muted: #26241f;
+  --hermine-muted-foreground: #a5a19a;
+  --hermine-border: #2e2b26;
+  --hermine-border-strong: #3a362f;
+  --hermine-input: #35312b;
+  --hermine-primary: #c23a6f;
+  --hermine-primary-hover: #d24d80;
+  --hermine-primary-soft: rgb(194 58 111 / 16%);
+  --hermine-ring: rgb(194 58 111 / 45%);
+  --hermine-ring-soft: rgb(194 58 111 / 18%);
+  --hermine-accent: #2b2823;
+  --hermine-accent-foreground: #f2f0ec;
+  --hermine-destructive: #e0574d;
+  --hermine-placeholder: #78736b;
+  --hermine-shadow-panel:
+    0 16px 44px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 30%);
+  --hermine-shadow-pop:
+    0 18px 50px rgb(0 0 0 / 55%), 0 2px 8px rgb(0 0 0 / 35%);
+  --hermine-shadow-bubble: 0 10px 30px rgb(0 0 0 / 35%);
+  --hermine-shadow-float: 0 12px 28px rgb(0 0 0 / 45%);
+  --hermine-shadow-menu: 0 22px 60px rgb(0 0 0 / 55%);
 }

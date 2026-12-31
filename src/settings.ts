@@ -12,7 +12,7 @@ export type WidgetSettings = {
   spacingTop?: number | string;
   spacingBottom?: number | string;
   spacingRight?: number | string;
-  floatingButtonIcon?: "chat" | "logo" | "robot" | "image";
+  floatingButtonIcon: "chat" | "logo" | "robot" | "image";
   floatingButtonWidth?: number | string;
   floatingButtonHeight?: number | string;
   floatingButtonTooltipText?: string;
@@ -28,33 +28,46 @@ export type WidgetSettings = {
   teaserEnabled?: boolean;
   teaserText?: string;
   teaserSubText?: string;
+  /** auto follows the system of the visitor. */
+  theme: "light" | "dark" | "auto";
 };
 
-const ADOPTED: Record<keyof WidgetSettings, true> = {
-  accountId: true,
-  agentSlug: true,
-  target: true,
-  chatTitle: true,
-  chatSubTitle: true,
-  chatDescription: true,
-  textInputPlaceholder: true,
-  location: true,
-  spacingTop: true,
-  spacingBottom: true,
-  spacingRight: true,
-  floatingButtonIcon: true,
-  floatingButtonWidth: true,
-  floatingButtonHeight: true,
-  floatingButtonTooltipText: true,
-  floatingButtonTooltipShowOnMobile: true,
-  withConversationManagement: true,
-  fullScreenEnabled: true,
-  shadow: true,
-  privacyDisclaimerTtlHours: true,
-  privacyActionsEnabled: true,
-  teaserEnabled: true,
-  teaserText: true,
-  teaserSubText: true,
+const any = () => true;
+/** Shown to visitors, so a blank one or what is no text counts as not set. */
+const text = (value: unknown) =>
+  typeof value === "string" && value.trim() !== "";
+const oneOf =
+  (...values: string[]) =>
+  (value: unknown) =>
+    values.includes(value as string);
+
+/** What a value has to be. Without a fitting one, the default applies. */
+const ADOPTED: Record<keyof WidgetSettings, (value: unknown) => boolean> = {
+  accountId: any,
+  agentSlug: any,
+  target: any,
+  chatTitle: text,
+  chatSubTitle: text,
+  chatDescription: text,
+  textInputPlaceholder: text,
+  location: oneOf("top", "center", "bottom"),
+  spacingTop: any,
+  spacingBottom: any,
+  spacingRight: any,
+  floatingButtonIcon: oneOf("chat", "logo", "robot", "image"),
+  floatingButtonWidth: any,
+  floatingButtonHeight: any,
+  floatingButtonTooltipText: text,
+  floatingButtonTooltipShowOnMobile: any,
+  withConversationManagement: any,
+  fullScreenEnabled: any,
+  shadow: oneOf("none", "small", "large"),
+  privacyDisclaimerTtlHours: any,
+  privacyActionsEnabled: any,
+  teaserEnabled: any,
+  teaserText: text,
+  teaserSubText: text,
+  theme: oneOf("light", "dark", "auto"),
 };
 
 /** Colours of version 1 that stand for the one of version 2, the first one wins. */
@@ -93,8 +106,10 @@ export type ISettings = Partial<WidgetSettings> &
 const DEFAULTS: Partial<WidgetSettings> = {
   target: "https://app.hermine.ai",
   location: "bottom",
+  floatingButtonIcon: "chat",
   fullScreenEnabled: true,
   shadow: "large",
+  theme: "light",
 };
 
 /** `unused` names the keys without effect, of version 1 or misspelt. */
@@ -103,8 +118,9 @@ export function adoptSettings(given: ISettings) {
   const unused: string[] = [];
   for (const [key, value] of Object.entries(given)) {
     if (value === undefined || value === null || value === "") continue;
-    if (Object.hasOwn(ADOPTED, key)) adopted[key] = value;
-    else if (!ACTION_COLOURS.some((colour) => colour === key)) unused.push(key);
+    if (Object.hasOwn(ADOPTED, key)) {
+      if (ADOPTED[key as keyof WidgetSettings](value)) adopted[key] = value;
+    } else if (!ACTION_COLOURS.some((colour) => colour === key)) unused.push(key);
   }
   return {
     settings: adopted as WidgetSettings,

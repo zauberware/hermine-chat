@@ -39,16 +39,12 @@ const settle = (page: Page) =>
       ),
     );
 
-/** Stands in for the message field and the agent's picture until the widget has them. */
-const addFieldAndImage = async (page: Page) => {
+/** Stands in for the message field until the widget has one. */
+const addField = async (page: Page) => {
   await expect(launcher(page)).toBeVisible();
-  await page.locator(".widget-root").evaluate(async (root, src) => {
-    const image = new Image();
-    root.append(document.createElement("textarea"), image);
-    image.src = src;
-    // A refused image fails in expectFontsAndImage.
-    await image.decode().catch(() => {});
-  }, IMAGE);
+  await page
+    .locator(".widget-root")
+    .evaluate((root) => root.append(document.createElement("textarea")));
 };
 
 /** Collects what the content security policy refuses, call it before the page opens. */
@@ -87,6 +83,17 @@ const expectFontsAndImage = async (page: Page) => {
   await expect.soft(image).toHaveJSProperty("naturalWidth", 40);
 };
 
+/** The distance of the button to the edges of the screen. */
+const expectSpacing = async (
+  page: Page,
+  expected: { right: number; bottom: number },
+) => {
+  const { width, height } = page.viewportSize()!;
+  const box = (await launcher(page).boundingBox())!;
+  expect(width - box.x - box.width).toBeCloseTo(expected.right);
+  expect(height - box.y - box.height).toBeCloseTo(expected.bottom);
+};
+
 /** Compares with the same widget on an empty page, without a shadow root. */
 const expectUntouchedLooks = async (page: Page, { focus = false } = {}) => {
   if (focus) await launcher(page).focus();
@@ -120,13 +127,14 @@ const expectUntouchedLooks = async (page: Page, { focus = false } = {}) => {
 test("looks the same on a hostile page as without a shadow root", async ({
   page,
 }) => {
-  // In the centre it is moved, with the focus it has a ring: both need Tailwind's initial values.
+  // The ring of the focus needs Tailwind's initial values.
   await openCustomerPage(page, {
     css: hostileCss,
     policy: customerPolicy,
-    settings: { location: "center" },
+    settings: { floatingButtonIcon: "image", shadow: "small" },
   });
-  await addFieldAndImage(page);
+  await addField(page);
+  await expect(page.locator(".widget-root img")).toBeVisible();
   await expectUntouchedLooks(page, { focus: true });
 });
 
@@ -135,18 +143,28 @@ for (const [name, policy] of [
   [
     "a strict policy",
     // Without any 'unsafe-inline', data: only for the icon of the page.
-    `default-src 'none'; style-src 'self'; img-src data: https://app.hermine.ai; script-src 'nonce-embed' ${WIDGET}`,
+    `default-src 'none'; style-src 'self'; img-src data: https://app.hermine.ai; connect-src https://app.hermine.ai; script-src 'nonce-embed' ${WIDGET}`,
   ],
 ]) {
   test(`is one file and runs under ${name}`, async ({ page }) => {
     const violations = await watchViolations(page);
-    const requests = await openCustomerPage(page, { policy });
+    const requests = await openCustomerPage(page, {
+      policy,
+      settings: { floatingButtonIcon: "image" },
+    });
     await expect(launcher(page)).toHaveAccessibleName("Chat");
-    await addFieldAndImage(page);
+    await addField(page);
 
     await expectFontsAndImage(page);
     expect(violations).toEqual([]);
-    expect(requests).toEqual([PAGE, `${PAGE}page.css`, WIDGET, IMAGE]);
+    expect(requests).toEqual([
+      PAGE,
+      `${PAGE}page.css`,
+      WIDGET,
+      "https://app.hermine.ai/c/account/agent/new",
+      "https://app.hermine.ai/chat/conversations/1",
+      IMAGE,
+    ]);
   });
 }
 
@@ -173,7 +191,7 @@ test.describe("on a real page", () => {
 
     const violations = await watchViolations(page);
     await openRealPage(page, address!);
-    await addFieldAndImage(page);
+    await addField(page);
 
     await expectFontsAndImage(page);
     expect(violations.filter((it) => !ownViolations.includes(it))).toEqual([]);
@@ -205,7 +223,6 @@ test("has no measures and variables that the page can change", async ({
 test("puts the button where the settings of version 1 say", async ({
   page,
 }) => {
-  const { width, height } = page.viewportSize()!;
   await openCustomerPage(page, {
     settings: {
       spacingBottom: "30px",
@@ -218,8 +235,10 @@ test("puts the button where the settings of version 1 say", async ({
   const box = await launcher(page).boundingBox();
   expect(box!.width).toBeCloseTo(80);
   expect(box!.height).toBeCloseTo(80);
-  expect(height - box!.y - box!.height).toBeCloseTo(30);
-  expect(width - box!.x - box!.width).toBeCloseTo(width / 10);
+  await expectSpacing(page, {
+    right: page.viewportSize()!.width / 10,
+    bottom: 30,
+  });
 });
 
 test("takes a spacing without a unit for px, as version 1 did", async ({
@@ -228,8 +247,7 @@ test("takes a spacing without a unit for px, as version 1 did", async ({
   await openCustomerPage(page, {
     settings: { spacingBottom: 30, spacingRight: 40 },
   });
-  await expect(launcher(page)).toHaveCSS("margin-bottom", "30px");
-  await expect(launcher(page)).toHaveCSS("margin-right", "40px");
+  await expectSpacing(page, { right: 40, bottom: 30 });
 });
 
 test("does not take its place from a variable of the page", async ({
@@ -238,8 +256,7 @@ test("does not take its place from a variable of the page", async ({
   await openCustomerPage(page, {
     css: ":root { --hermine-spacing-right: 300px; --hermine-spacing-bottom: 200px }",
   });
-  await expect(launcher(page)).toHaveCSS("margin-right", "24px");
-  await expect(launcher(page)).toHaveCSS("margin-bottom", "24px");
+  await expectSpacing(page, { right: 24, bottom: 24 });
 });
 
 test("sits at the top with location top", async ({ page }) => {
@@ -261,13 +278,49 @@ test("shows the focus on light and on dark pages", async ({ page }) => {
   );
 });
 
-test("sits in the middle of the edge with location center", async ({
-  page,
-}) => {
-  await openCustomerPage(page, { settings: { location: "center" } });
-  const box = await launcher(page).boundingBox();
-  expect(box!.y + box!.height / 2).toBeCloseTo(page.viewportSize()!.height / 2);
+for (const spacingTop of [undefined, "50px"]) {
+  test(`sits in the middle of the edge with location center, spacingTop ${spacingTop}`, async ({
+    page,
+  }) => {
+    await openCustomerPage(page, {
+      settings: { location: "center", spacingTop },
+    });
+    const box = await launcher(page).boundingBox();
+    expect(box!.y + box!.height / 2).toBeCloseTo(
+      page.viewportSize()!.height / 2 + (spacingTop ? 50 : 0),
+    );
+  });
+}
+
+test("leaves the page usable next to the button", async ({ page }) => {
+  await openCustomerPage(page);
+  await expect(launcher(page)).toBeVisible();
+  const box = (await launcher(page).boundingBox())!;
+  const found = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x, y)?.id,
+    [box.x - 5, box.y + 20],
+  );
+  expect(found).not.toBe("hermine-chat-container");
 });
+
+for (const location of ["top", "bottom"] as const) {
+  test(`shows the tooltip on the screen while the pointer or the focus is on the button, ${location}`, async ({
+    page,
+  }) => {
+    await openCustomerPage(page, {
+      settings: { location, floatingButtonTooltipText: "Fragen Sie uns" },
+    });
+    const tooltip = page.getByText("Fragen Sie uns");
+    await expect(tooltip).toBeHidden();
+    await launcher(page).hover();
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toBeInViewport({ ratio: 1 });
+    await page.mouse.move(0, 0);
+    await expect(tooltip).toBeHidden();
+    await launcher(page).focus();
+    await expect(tooltip).toBeVisible();
+  });
+}
 
 for (const location of ["bottom", "center"] as const) {
   test(`stays in the corner of a phone as in version 1, ${location}`, async ({
@@ -277,9 +330,7 @@ for (const location of ["bottom", "center"] as const) {
     await openCustomerPage(page, {
       settings: { location, spacingBottom: "120px", spacingRight: "200px" },
     });
-    const box = await launcher(page).boundingBox();
-    expect(375 - box!.x - box!.width).toBeCloseTo(10);
-    expect(700 - box!.y - box!.height).toBeCloseTo(10);
+    await expectSpacing(page, { right: 10, bottom: 10 });
   });
 }
 
@@ -391,6 +442,19 @@ test("keeps the icon readable while the pointer is on the button", async ({
     "background-color",
     "rgb(255, 51, 51)",
   );
+});
+
+test("keeps the action colour on a dark widget", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openCustomerPage(page, { settings: { theme: "auto" } });
+  await expect(launcher(page)).toHaveCSS(
+    "background-color",
+    "rgb(194, 58, 111)",
+  );
+  await openCustomerPage(page, {
+    settings: { theme: "auto", buttonBackgroundColor: "navy" },
+  });
+  await expect(launcher(page)).toHaveCSS("background-color", "rgb(0, 0, 128)");
 });
 
 test("leaves the page alone in a browser that is too old", async ({ page }) => {

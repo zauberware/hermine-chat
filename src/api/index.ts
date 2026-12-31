@@ -26,7 +26,7 @@ export interface IConversation {
   conversationId: string;
   inputPlaceholderDe?: string;
   inputPlaceholderEn?: string;
-  imageUrl?: string;
+  imageUrl?: string | null;
   ownershipToken?: string;
 }
 
@@ -44,14 +44,51 @@ const CONVERSATION_KEY = "hermine_conversation_ids";
 // (Art. 17) of the visitor's own conversation.
 const TOKEN_KEY = "hermine_conversation_tokens";
 
+const memory = new Map<string, string>();
+/** Browsers can refuse the storage or a write. Then the chat lasts as long as the page. */
+const storage = {
+  getItem: (key: string) => {
+    try {
+      return memory.get(key) ?? localStorage.getItem(key);
+    } catch (e) {
+      return null;
+    }
+  },
+  setItem: (key: string, value: string) => {
+    try {
+      localStorage.setItem(key, value);
+      memory.delete(key);
+    } catch (e) {
+      memory.set(key, value);
+    }
+  },
+  removeItem: (key: string) => {
+    memory.delete(key);
+    try {
+      localStorage.removeItem(key);
+    } catch (e) {
+      // Nothing was stored.
+    }
+  },
+};
+
 export const resetLocalConversation = () => {
-  localStorage.removeItem(CONVERSATION_KEY);
-  localStorage.removeItem(TOKEN_KEY);
+  storage.removeItem(CONVERSATION_KEY);
+  storage.removeItem(TOKEN_KEY);
+};
+
+const readConversationIds = (): string[] => {
+  try {
+    const ids = JSON.parse(storage.getItem(CONVERSATION_KEY) || "[]");
+    return Array.isArray(ids) ? ids : [];
+  } catch (e) {
+    return [];
+  }
 };
 
 const readTokenMap = (): Record<string, string> => {
   try {
-    return JSON.parse(localStorage.getItem(TOKEN_KEY) || "{}");
+    return JSON.parse(storage.getItem(TOKEN_KEY) || "{}");
   } catch (e) {
     return {};
   }
@@ -61,7 +98,7 @@ export const storeOwnershipToken = (conversationId: string, token?: string) => {
   if (!conversationId || !token) return;
   const tokens = readTokenMap();
   tokens[conversationId] = token;
-  localStorage.setItem(TOKEN_KEY, JSON.stringify(tokens));
+  storage.setItem(TOKEN_KEY, JSON.stringify(tokens));
 };
 
 export const getOwnershipToken = (conversationId?: string): string | undefined =>
@@ -70,20 +107,11 @@ export const getOwnershipToken = (conversationId?: string): string | undefined =
 // Remove one conversation (and its token) from local storage, e.g. after the
 // visitor permanently deleted it on the server.
 export const removeLocalConversation = (conversationId: string) => {
-  const localConversationIdsString = localStorage.getItem(CONVERSATION_KEY);
-  if (localConversationIdsString) {
-    try {
-      const ids = JSON.parse(localConversationIdsString).filter(
-        (id: string) => id !== conversationId
-      );
-      localStorage.setItem(CONVERSATION_KEY, JSON.stringify(ids));
-    } catch (e) {
-      localStorage.removeItem(CONVERSATION_KEY);
-    }
-  }
+  const ids = readConversationIds().filter((id) => id !== conversationId);
+  storage.setItem(CONVERSATION_KEY, JSON.stringify(ids));
   const tokens = readTokenMap();
   delete tokens[conversationId];
-  localStorage.setItem(TOKEN_KEY, JSON.stringify(tokens));
+  storage.setItem(TOKEN_KEY, JSON.stringify(tokens));
 };
 
 export const createConversation: (
@@ -114,23 +142,10 @@ export const createConversation: (
 
   const jsonText = await readJson(response);
   storeOwnershipToken(jsonText.conversation_id, jsonText.ownership_token);
-  const localConversationIdsString = localStorage.getItem(CONVERSATION_KEY);
-  if (localConversationIdsString) {
-    const localConversationIds = JSON.parse(localConversationIdsString);
-    const newLocalConversationIds = [
-      jsonText.conversation_id,
-      ...localConversationIds,
-    ];
-    localStorage.setItem(
-      CONVERSATION_KEY,
-      JSON.stringify(newLocalConversationIds)
-    );
-  } else {
-    localStorage.setItem(
-      CONVERSATION_KEY,
-      JSON.stringify([jsonText.conversation_id])
-    );
-  }
+  storage.setItem(
+    CONVERSATION_KEY,
+    JSON.stringify([jsonText.conversation_id, ...readConversationIds()])
+  );
   return jsonText.conversation_id as string;
 };
 
@@ -251,6 +266,20 @@ export const getConversation: (
   // is no longer public. Without the id: it points to the chat of one visitor.
   captureMessage("Could not load or recreate conversation");
   return undefined;
+};
+
+/** The conversation the visitor had last on this page, or a new one. */
+export const loadOrCreateConversation = async (
+  accountId: string,
+  agentSlug: string,
+  baseUrl: string
+): Promise<IConversation | undefined> => {
+  const fetchConfig = createFetchConfig(agentSlug, accountId);
+  const [lastId] = readConversationIds();
+  const id =
+    lastId ??
+    (await createConversation(accountId, agentSlug, baseUrl, fetchConfig));
+  return id ? getConversation(id, baseUrl, fetchConfig) : undefined;
 };
 
 export const getTheme = async (
