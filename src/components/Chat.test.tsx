@@ -1038,6 +1038,10 @@ it("has one button while it records, and Escape only discards the recording", as
   expect(screen.queryByRole("button", { name: "Antwort anhalten" })).toBeNull();
   const onKeyDown = vi.fn();
   document.addEventListener("keydown", onKeyDown);
+  // Closes the suggestions of an input method.
+  fireEvent.keyDown(button("Aufnahme beenden"), { key: "Escape", isComposing: true });
+  expect(track.stop).not.toHaveBeenCalled();
+  onKeyDown.mockClear();
   fireEvent.keyDown(button("Aufnahme beenden"), { key: "Escape" });
   document.removeEventListener("keydown", onKeyDown);
   await act(async () => {});

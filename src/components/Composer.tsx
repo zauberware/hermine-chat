@@ -56,7 +56,8 @@ export function Composer({
   return (
     <div
       onKeyDown={(event) => {
-        if (event.key !== "Escape" || !(waiting || stream || transcribing)) return;
+        if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        if (!waiting && !stream && !transcribing) return;
         // The next one closes the chat.
         event.stopPropagation();
         dictation?.cancel();
