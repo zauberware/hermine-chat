@@ -82,16 +82,16 @@ If the agent allows public voice calls, visitors can talk to the assistant. The 
 | Your page opens | The browser loads the widget from `cdn.zauberware.com`. With `teaserEnabled` or `floatingButtonIcon: "image"` it also loads the name, the texts and the picture of the agent from hermine.ai. No chat is created for that. |
 | The visitor opens the chat | The name, the texts, the picture and the privacy notice of the agent are loaded, if they are not there yet. |
 | The visitor agrees to the privacy notice | Only now hermine.ai creates a chat, which holds the IP address of the visitor, and the widget opens a live connection (WebSocket) for the answers. A chat from an earlier visit is loaded instead of creating one. |
-| The visitor closes the chat | The live connection ends. |
+| The visitor closes the chat or withdraws the consent | The live connection ends. The chat stays on hermine.ai until the visitor deletes it or its storage time there is over. |
 
 If there is no privacy notice, there is nothing to agree to, and the chat is created when the visitor opens the chat window. hermine.ai sends a default notice for agents without one of their own.
 
-The widget sets no cookies. It stores this in the browser of the visitor, for your website only:
+The widget itself sets no cookies. It stores this in the browser of the visitor, for your website only:
 
 | Entry | Content |
 | --- | --- |
 | `hermine_chat_conversation:<accountId>/<agentSlug>` in `localStorage` | The id of the last chat with this agent and the token that proves it belongs to the visitor. Without them, the visitor could not go on with the chat, download or delete it. |
-| `hermine_chat_privacy_accepted` in `localStorage` | When the visitor has agreed to the privacy notice. |
+| `hermine_chat_consent:<accountId>/<agentSlug>` in `localStorage` | When the visitor has agreed to the privacy notice of this agent, and its text. Removed when the visitor withdraws the consent in the menu below the message field. |
 | `hermine_teaser_dismissed` in `sessionStorage` | That the visitor has closed the teaser, until the tab is closed. |
 
 Version 1 keeps its chats under `hermine_conversation_ids` and `hermine_conversation_tokens`, for all agents together. Version 2 goes on with them, and only changes these entries when a visitor deletes such a chat.
@@ -130,8 +130,8 @@ Call `HermineChat()` once per page. While the widget is there, every further cal
 | `fullScreenEnabled` | `false` removes the button for the full screen. On screens below 768px the chat always fills it. | `boolean` | `false` |
 | `theme` | New in version 2. `dark` for dark pages, `auto` follows the system of the visitor. By default `light`. | `'light' \| 'dark' \| 'auto'` | `auto` |
 | `shadow` | Shadow of the chat button and window, by default `large`. | `'none' \| 'small' \| 'large'` | `small` |
-| `privacyDisclaimerTtlHours` | Hours until visitors are asked for their consent again. `0` asks every time the chat is opened, without a value once is enough. The text is the privacy notice of the agent. A consent given in version 1 still holds. | `number` | `24` |
-| `privacyActionsEnabled` | `false` hides copying the chat id, the data export and the deletion in the menu below the message field. The privacy notice stays there. The default notice mentions these actions, so write one of your own for the agent then. | `boolean` | `false` |
+| `privacyDisclaimerTtlHours` | Hours until visitors are asked for their consent again. `0` asks every time the chat is opened, without a value once is enough. The text is the privacy notice of the agent. Visitors are also asked again when this text changes, and once after the switch from version 1, which did not store what the consent was for. | `number` | `24` |
+| `privacyActionsEnabled` | `false` hides copying the chat id, the data export and the deletion in the menu below the message field. The privacy notice and the withdrawal of the consent stay there. The default notice mentions these actions, so write one of your own for the agent then. | `boolean` | `false` |
 | `teaserEnabled` | Shows a teaser next to the chat button, until a visitor closes it or opens the chat. Not on phones. | `boolean` | `true` |
 | `teaserText` | First line of the teaser, by default the `chatTitle`. | `string` | `Do you have a question?` |
 | `teaserSubText` | Second line of the teaser. | `string` | `We answer right away` |

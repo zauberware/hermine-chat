@@ -11,6 +11,7 @@ import type { WidgetSettings } from "../settings";
 import { ownConversationId } from "../storedConversation";
 import { language, t } from "../translations";
 import { canCall } from "../useCall";
+import type { useConsent } from "../useConsent";
 import type { useLoaded } from "../useLoaded";
 import { Button } from "./Button";
 import { Chat } from "./Chat";
@@ -31,8 +32,7 @@ export function ChatWindow({
   settings,
   title,
   agent: { value: agent, ...agentLoading },
-  accepted,
-  onAccept,
+  consent: { accepted, ...consent },
   chat,
   fullScreen,
   covers,
@@ -43,9 +43,8 @@ export function ChatWindow({
   settings: WidgetSettings;
   title: string;
   agent: ReturnType<typeof useLoaded<IAgent>>;
-  /** The visitor may use the chat. Nothing of it is loaded before. */
-  accepted: boolean;
-  onAccept: () => void;
+  /** Nothing of the chat is loaded before. */
+  consent: ReturnType<typeof useConsent>;
   chat: ReturnType<typeof useLoaded<IConversation>>;
   fullScreen: boolean;
   /** The window hides the page, on request or because the screen is small. */
@@ -73,6 +72,12 @@ export function ChatWindow({
   const calling = !!ready && callIn === conversation.conversationId;
   /** Set by the view of a call. */
   const escape = useRef<() => void>(undefined);
+  // Also withdrawn in another tab.
+  useLayoutEffect(() => {
+    if (accepted) return;
+    setCallIn(undefined);
+    setStarting(false);
+  }, [accepted]);
   // Old news when the chat is opened again.
   useLayoutEffect(
     () => () => {
@@ -162,7 +167,8 @@ export function ChatWindow({
             keepFocus();
             clearResult();
             setStarting(true);
-            onAccept();
+            consent.accept();
+            if (chat.status === "failed") chat.tryAgain();
           }}
         />
       )}
@@ -202,7 +208,7 @@ export function ChatWindow({
           {result}
         </p>
         <div className="flex flex-wrap items-center">
-          {agent && (!accepted || ready) && (
+          {agent && (!accepted || status !== "loading") && (
             <PrivacyMenu
               settings={settings}
               // Whoever does not agree again can still delete the last chat.
@@ -211,6 +217,10 @@ export function ChatWindow({
               }
               notice={accepted ? agent.privacyDisclaimer?.trim() : undefined}
               onResult={setResult}
+              onWithdraw={() => {
+                keepFocus();
+                consent.withdraw();
+              }}
               onDeleted={() => {
                 keepFocus();
                 takeAlong.current = "";

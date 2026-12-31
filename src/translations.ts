@@ -141,6 +141,10 @@ const de = {
   unreachable:
     "Der Chat ist gerade nicht erreichbar. Bitte prüfen Sie Ihre Internetverbindung oder versuchen Sie es in ein paar Minuten erneut.",
   unsent: "Nicht gesendet",
+  withdraw: "Zustimmung widerrufen",
+  withdrawn: "Ihre Zustimmung ist widerrufen.",
+  withdrawnChatStays:
+    "Ihre Zustimmung ist widerrufen. Der bisherige Chat bleibt gespeichert, bis Sie ihn hier unter „Datenschutz“ löschen.",
   you: "Sie:",
 };
 
@@ -276,6 +280,10 @@ const en: typeof de = {
   unreachable:
     "The chat cannot be reached right now. Please check your internet connection or try again in a few minutes.",
   unsent: "Not sent",
+  withdraw: "Withdraw consent",
+  withdrawn: "Your consent has been withdrawn.",
+  withdrawnChatStays:
+    "Your consent has been withdrawn. The previous chat stays stored until you delete it here under “Data privacy”.",
   you: "You:",
 };
 

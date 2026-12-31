@@ -4,6 +4,7 @@ import {
   Download,
   FileText,
   Shield,
+  ShieldOff,
   Trash2,
   type LucideIcon,
 } from "lucide-react";
@@ -24,15 +25,18 @@ export function PrivacyMenu({
   conversationId,
   notice,
   onResult,
+  onWithdraw,
   onDeleted,
 }: {
   settings: WidgetSettings;
   /** Not set if there is no chat yet. */
   conversationId?: string;
-  /** The privacy notice, if it is not on the screen anyway. */
+  /** The privacy notice the visitor has agreed to. Otherwise it is on the screen anyway. */
   notice?: string;
   /** Something to tell the visitor. */
   onResult: (result: ReactNode) => void;
+  /** Takes the consent back. */
+  onWithdraw: () => void;
   onDeleted: () => void;
 }) {
   const [open, setOpen] = useState<"menu" | "notice" | "deletion">();
@@ -167,8 +171,15 @@ export function PrivacyMenu({
         </button>
         {isOpen && (
           <ul className="absolute bottom-full left-0 z-10 w-64 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-(--hermine-shadow-menu)">
-            {notice &&
-              item(FileText, t("showNotice"), () => setOpen("notice"))}
+            {notice && (
+              <>
+                {item(FileText, t("showNotice"), () => setOpen("notice"))}
+                {item(ShieldOff, t("withdraw"), () => {
+                  onResult(t(chat ? "withdrawnChatStays" : "withdrawn"));
+                  onWithdraw();
+                })}
+              </>
+            )}
             {chat && (
               <>
                 {item(Copy, t("copyId"), () => copyId(chat))}

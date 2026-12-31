@@ -23,6 +23,14 @@ export const storage = {
       memory.set(key, value);
     }
   },
+  removeItem: (key: string) => {
+    memory.delete(key);
+    try {
+      localStorage.removeItem(key);
+    } catch (e) {
+      // Then there is nothing in it either.
+    }
+  },
 };
 
 /** Null for nothing, and for what cannot be read. */

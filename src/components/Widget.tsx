@@ -94,13 +94,12 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
     isOpen || showsTeaser || settings.floatingButtonIcon === "image",
     () => loadAgent(settings),
   );
-  const consent = useConsent(settings.privacyDisclaimerTtlHours);
-  const accepted =
-    agent.value !== undefined &&
-    // Without a notice there is nothing to agree to.
-    (consent.accepted || !agent.value.privacyDisclaimer?.trim());
+  const consent = useConsent(
+    settings,
+    agent.value && (agent.value.privacyDisclaimer ?? ""),
+  );
   // Creating it stores data of the visitor on the server.
-  const chat = useLoaded(isOpen && accepted, (fresh) =>
+  const chat = useLoaded(isOpen && consent.accepted, (fresh) =>
     loadOrCreateConversation(settings, fresh),
   );
   const image = agent.value?.imageUrl;
@@ -176,8 +175,7 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
             settings={settings}
             title={title}
             agent={agent}
-            accepted={accepted}
-            onAccept={consent.accept}
+            consent={consent}
             chat={chat}
             fullScreen={view === "fullScreen"}
             covers={covers}
