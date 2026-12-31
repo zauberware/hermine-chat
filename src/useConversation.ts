@@ -15,9 +15,7 @@ export function useConversation(settings: WidgetSettings, needed: boolean) {
     "loading",
   );
   /** A new object starts the next try. */
-  const [request, setRequest] = useState<{ fresh: boolean } | undefined>(
-    needed ? { fresh: false } : undefined,
-  );
+  const [request, setRequest] = useState<{ fresh: boolean }>();
   if (needed && !request) setRequest({ fresh: false });
 
   useEffect(() => {

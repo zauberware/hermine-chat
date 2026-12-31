@@ -5,8 +5,8 @@ import type { ISettings } from "../src/settings";
 export const PAGE = "https://www.customer.example/";
 export const WIDGET =
   "https://cdn.zauberware.com/hermine-chat/current/esm/index.js";
-export const IMAGE = "https://app.hermine.ai/agent.svg";
 const HERMINE = "https://app.hermine.ai";
+export const IMAGE = `${HERMINE}/agent.svg`;
 
 /** The policy of a customer's page, read on 2026-12-31, without the hosts of other services. */
 export const customerPolicy = [
@@ -35,8 +35,7 @@ type Options = {
 };
 
 /** What the widget asks hermine.ai for. */
-export const conversation = {
-  id: "1",
+const conversation = {
   messages: [],
   prompts: [],
   imageUrl: IMAGE,

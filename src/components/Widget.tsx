@@ -44,11 +44,10 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
   const [view, setView] = useState<"closed" | "window" | "fullScreen">(
     "closed",
   );
-  const [teaserLeft, setTeaserLeft] = useState(() => wantsTeaser(settings));
+  const [showsTeaser, setShowsTeaser] = useState(() => wantsTeaser(settings));
   const launcher = useRef<HTMLButtonElement>(null);
   const chatWindow = useRef<HTMLDivElement>(null);
   const isOpen = view !== "closed";
-  const showsTeaser = teaserLeft && !isOpen;
   const chat = useConversation(
     settings,
     isOpen || showsTeaser || settings.floatingButtonIcon === "image",
@@ -57,7 +56,7 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
   const title = settings.chatTitle || chat.conversation?.agentName || "Chat";
 
   const dismissTeaser = () => {
-    setTeaserLeft(false);
+    setShowsTeaser(false);
     try {
       sessionStorage.setItem(TEASER_DISMISSED, "true");
     } catch {
@@ -65,7 +64,7 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
     }
   };
   const open = () => {
-    if (teaserLeft) dismissTeaser();
+    if (showsTeaser) dismissTeaser();
     if (!isOpen) setView("window");
   };
   const close = () => setView("closed");

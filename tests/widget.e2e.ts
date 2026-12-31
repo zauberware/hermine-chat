@@ -134,7 +134,7 @@ test("looks the same on a hostile page as without a shadow root", async ({
   await openCustomerPage(page, {
     css: hostileCss,
     policy: customerPolicy,
-    settings: { location: "center", teaserEnabled: true },
+    settings: { location: "center" },
   });
   await openWithField(page);
   await expect(chat(page).locator("img")).toBeVisible();

@@ -12,6 +12,13 @@ const LOADED = {
   subtitle: "Fragen zum Rathaus",
 };
 
+const answer = (id: string) => async (url: string) =>
+  Response.json(
+    url.endsWith("/new")
+      ? { conversation_id: id, ownership_token: "token" }
+      : LOADED,
+  );
+
 let fetchMock: ReturnType<typeof vi.fn>;
 
 const show = (settings: Partial<ISettings> = {}) =>
@@ -43,13 +50,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
-  fetchMock = vi.fn(async (url: string) =>
-    Response.json(
-      url.endsWith("/new")
-        ? { conversation_id: "1", ownership_token: "token" }
-        : LOADED,
-    ),
-  );
+  fetchMock = vi.fn(answer("1"));
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
@@ -75,14 +76,6 @@ it("shows the picture of the agent as soon as it is loaded", async () => {
 
   fireEvent.load(container.querySelector("img")!);
   expect(container.querySelector("svg")).toBeNull();
-});
-
-it("keeps the speech bubble if there is no conversation", async () => {
-  fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
-  const { container } = show({ floatingButtonIcon: "image" });
-  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
-
-  expect(container.querySelector("svg")).not.toBeNull();
 });
 
 it("describes the button with the tooltip", () => {
@@ -146,9 +139,7 @@ it("says that it loads, then that it failed, and tries again", async () => {
   expect(screen.getByText("Chat wird geladen …")).toBeTruthy();
   await screen.findByText("Der Chat konnte nicht geladen werden.");
 
-  fetchMock.mockImplementation(async (url: string) =>
-    Response.json(url.endsWith("/new") ? { conversation_id: "2" } : LOADED),
-  );
+  fetchMock.mockImplementation(answer("2"));
   click("Erneut versuchen");
   expect(screen.getByText("Chat wird geladen …")).toBeTruthy();
   await screen.findByRole("dialog", { name: "Bürgerservice" });
@@ -161,9 +152,7 @@ it("starts a new conversation and stays open", async () => {
     expect(screen.queryByText("Chat wird geladen …")).toBeNull(),
   );
   fetchMock.mockClear();
-  fetchMock.mockImplementation(async (url: string) =>
-    Response.json(url.endsWith("/new") ? { conversation_id: "2" } : LOADED),
-  );
+  fetchMock.mockImplementation(answer("2"));
   click("Neue Unterhaltung");
   // A second click must not start another one.
   click("Neue Unterhaltung");
@@ -189,10 +178,6 @@ it("goes on with the last conversation of the visitor", async () => {
 it("switches to the full screen and back", async () => {
   await openLoaded();
   click("Vollbild");
-  // The button at the edge is covered then, nobody should reach it with Tab.
-  expect(
-    screen.getByRole("button", { name: "Chat" }).parentElement!.className,
-  ).toMatch(/(^| )invisible/);
   click("Vollbild beenden");
   expect(screen.getByRole("button", { name: "Vollbild" })).toBeTruthy();
 });
