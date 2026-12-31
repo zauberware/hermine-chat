@@ -655,9 +655,12 @@ it("says when the chat is no longer there, and starts a new one", async () => {
   await openMenu({}, () => new Response(null, { status: 404 }));
   // Another tab has deleted the chat or started a new one. Both remove the token.
   localStorage.removeItem("hermine_conversation_tokens");
+  click("Meine Daten herunterladen");
+  expect(await screen.findByText(/^Der bisherige Chat ist/)).toBeTruthy();
+  click("Datenschutz");
   click("Chat endgültig löschen");
   click("Endgültig löschen");
-  expect(await screen.findByText(/^Diesen Chat gibt es/)).toBeTruthy();
+  expect(await screen.findByText(/^Der bisherige Chat ist/)).toBeTruthy();
   expect(deletions()[0][1].headers.get("X-Conversation-Token")).toBe("token");
   expect(screen.queryByRole("alertdialog")).toBeNull();
   await screen.findByRole("textbox");

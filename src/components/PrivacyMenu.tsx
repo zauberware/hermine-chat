@@ -81,13 +81,13 @@ export function PrivacyMenu({
   const download = async () => {
     onResult(t("exporting"));
     setExporting(true);
-    const done = await exportConversation(...request).catch(() => false);
+    const outcome = await exportConversation(...request).catch(() => undefined);
     setExporting(false);
     onResult(
-      done ? (
+      outcome === "exported" ? (
         t("exported")
       ) : (
-        <span className="text-destructive">{t("exportFailed")}</span>
+        <span className="text-destructive">{t(outcome ?? "exportFailed")}</span>
       ),
     );
   };
@@ -109,7 +109,7 @@ export function PrivacyMenu({
     Icon: LucideIcon,
     label: string,
     onSelect: false | (() => void),
-    look = "hover:bg-accent",
+    look = "not-aria-disabled:hover:bg-accent",
   ) => (
     <li>
       <button
@@ -122,7 +122,7 @@ export function PrivacyMenu({
           close();
           onSelect();
         }}
-        className={`flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-sm aria-disabled:opacity-40 pointer-coarse:min-h-11 ${look}`}
+        className={`flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-sm aria-disabled:cursor-default aria-disabled:opacity-40 pointer-coarse:min-h-11 ${look}`}
       >
         <Icon className="size-4 shrink-0" />
         {label}
@@ -181,7 +181,7 @@ export function PrivacyMenu({
                   t("deleteChat"),
                   // Not before the visitor has the copy.
                   !exporting && (() => setOpen("deletion")),
-                  "text-destructive hover:bg-destructive hover:text-destructive-foreground",
+                  "text-destructive not-aria-disabled:hover:bg-destructive not-aria-disabled:hover:text-destructive-foreground",
                 )}
               </>
             )}

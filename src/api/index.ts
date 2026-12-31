@@ -354,15 +354,16 @@ const withOwnershipToken = (
 
 // GDPR Art. 15: download the visitor's own conversation data as JSON.
 // Requires the ownership token stored for this conversation.
+// "gone": the server does not know it, or its agent is no longer public.
 export const exportConversation = async (
   conversationId: string,
   baseUrl: string = DEFAULT_BASE_URL,
   fetchConfig: RequestInit = {}
-): Promise<boolean> => {
+): Promise<"exported" | "gone" | undefined> => {
   const token = getOwnershipToken(conversationId);
   if (!token) {
     console.error("HermineChat: no ownership token stored for this conversation.");
-    return false;
+    return undefined;
   }
 
   const response = await request(
@@ -374,9 +375,11 @@ export const exportConversation = async (
     }
   );
 
+  if (response.status === 404) return "gone";
+
   if (!response.ok) {
     console.error(`HermineChat: data export failed (HTTP ${response.status}).`);
-    return false;
+    return undefined;
   }
 
   const blob = await reported(response.blob());
@@ -388,12 +391,11 @@ export const exportConversation = async (
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
-  return true;
+  return "exported";
 };
 
 // GDPR Art. 17: permanently delete the visitor's own conversation on the
 // server (messages, files, analysis data) and clean up local storage.
-// "gone": the server does not know it, or its agent is no longer public.
 export const deleteConversationRemote = async (
   conversationId: string,
   baseUrl: string = DEFAULT_BASE_URL,

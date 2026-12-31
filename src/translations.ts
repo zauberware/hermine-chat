@@ -29,7 +29,7 @@ const de = {
   exporting: "Ihre Daten werden zusammengestellt …",
   fullScreen: "Vollbild",
   gone:
-    "Diesen Chat gibt es auf dem Server nicht mehr, oder er ist nicht mehr erreichbar.",
+    "Der bisherige Chat ist auf dem Server nicht mehr vorhanden oder nicht mehr erreichbar.",
   idCopied:
     "Chat-Kennung kopiert. Geben Sie sie bei Fragen zum Datenschutz an.",
   idToCopy: "Ihre Chat-Kennung, bitte kopieren:",
@@ -82,7 +82,7 @@ const en: typeof de = {
   exportFailed: "Your data could not be downloaded. Please try again.",
   exporting: "Collecting your data …",
   fullScreen: "Full screen",
-  gone: "This chat no longer exists on the server, or it can no longer be reached.",
+  gone: "The previous chat no longer exists on the server or can no longer be reached.",
   idCopied: "Chat ID copied. Include it when you ask about data privacy.",
   idToCopy: "Your chat ID, please copy it:",
   loadFailed: "The chat could not be loaded.",
