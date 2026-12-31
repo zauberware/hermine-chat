@@ -49,7 +49,7 @@ export function FeedbackDialog({
               if (!(await onSend(text.trim(), share))) setState("failed");
             }}
           >
-            {t("commentSend")}
+            {t("send")}
           </Button>
         </>
       }

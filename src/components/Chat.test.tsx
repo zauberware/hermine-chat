@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IConversation, IMessage } from "../api";
@@ -467,7 +468,7 @@ it("sends a comment, and shares the chat only when the visitor wants it", async 
     screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Ihr Kommentar" });
   const send = () =>
     fireEvent.click(
-      screen.getByRole("button", { name: "Kommentar senden" }),
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Senden" }),
     );
   send();
   expect(feedbackSent()).toHaveLength(1);

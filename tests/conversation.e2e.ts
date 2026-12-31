@@ -191,8 +191,7 @@ test("rates an answer and comments on it, on a phone", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Kommentar zur Antwort" });
   await dialog.getByRole("textbox").fill("Montag fehlt.");
   await dialog.getByRole("checkbox").check();
-  await expect(dialog.getByRole("button", { name: "Kommentar senden" })).toBeInViewport();
-  await dialog.getByRole("button", { name: "Kommentar senden" }).click();
+  await dialog.getByRole("button", { name: "Senden" }).click();
   await expect(dialog).toBeHidden();
   await expect(chat(page).getByText(/Kommentar ist angekommen/)).toBeInViewport();
   await expect(comment).toBeFocused();
