@@ -20,12 +20,20 @@ export const subscribeChannel = (
   },
 ) => {
   const cable = consumer(baseUrl);
+  let left = false;
   cable.subscriptions.create(
     {
       channel: "ChatbotChannel",
       conversation_id: conversationId,
     },
-    callbacks,
+    {
+      ...callbacks,
+      connected: () => (left ? cable.disconnect() : callbacks.connected()),
+    },
   );
-  return () => cable.disconnect();
+  return () => {
+    // Only closes a connection that is there. One that is still on its way is closed above.
+    left = true;
+    cable.disconnect();
+  };
 };

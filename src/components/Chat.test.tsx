@@ -92,6 +92,8 @@ const askAndWait = async () => {
 beforeEach(() => {
   vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
   vi.stubGlobal("fetch", fetchMock);
+  // A mouse.
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
   localStorage.setItem("hermine_conversation_tokens", '{"1":"token"}');
   saved = [message({})];
   load = () => Response.json({ messages: saved, prompts: [] });
@@ -142,10 +144,7 @@ it("shows the answer while it is written, then as it was saved", async () => {
   await receive({ result: "Das Rathaus" });
   expect(screen.getByText("Das Rathaus")).toBeTruthy();
   expect(screen.queryByText("Antwort wird erstellt …")).toBeNull();
-  // The server also sends the unwritten answer, when it saves something else about it.
-  await receive({ result: "..." });
-  expect(screen.getByText("Das Rathaus")).toBeTruthy();
-  // The same with a saved conversation that is older than the last piece.
+  // A saved conversation that is older than the last piece.
   await act(async () => channel().connected());
   expect(screen.getByText("Das Rathaus")).toBeTruthy();
 
@@ -180,6 +179,16 @@ it("keeps a question that a slow request for the conversation does not know", as
   await act(async () => arrive());
   expect(screen.getAllByText("Wann ist offen?")).toHaveLength(1);
   expect(button("Antwort anhalten")).toBeTruthy();
+});
+
+it("starts again when the server does, after an error", async () => {
+  show();
+  await askAndWait();
+  await receive({ result: "Das Rathaus" });
+  await receive({ result: "..." });
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+  await receive({ result: "Das" });
+  expect(screen.getByText("Das")).toBeTruthy();
 });
 
 it("does not call a question lost when only the answer to it was", async () => {
@@ -240,6 +249,8 @@ it("stops the answer on the server and keeps what is written", async () => {
   await screen.findByText("Abgebrochen");
   expect(screen.getByText("Das Rathaus")).toBeTruthy();
   expect(button("Senden")).toBeTruthy();
+  // For the next question.
+  expect(document.activeElement).toBe(field());
   const [, ...stops] = requests("POST");
   expect(stops.map(([url]) => url)).toEqual([
     "https://hermine.example/chat/conversations/1/stop?locale=de",
@@ -334,13 +345,17 @@ it("opens links next to the page and loads and runs nothing from an answer", () 
   saved = [
     message({
       result:
-        "[Termin](https://rathaus.example) [Böse](javascript:alert(1)) <img src=x onerror=alert(1)> ![Karte](https://other.example/karte.png) Fußnote[^1]\n\n[^1]: Text",
+        "[Satzung](/rails/satzung.pdf) [Termin](https://rathaus.example) [Böse](javascript:alert(1)) <img src=x onerror=alert(1)> ![Karte](https://other.example/karte.png) Fußnote[^1]\n\n[^1]: Text",
     }),
   ];
   const { container } = show();
   const link = screen.getByRole<HTMLAnchorElement>("link", { name: "Termin" });
   expect(link.target).toBe("_blank");
   expect(link.rel).toContain("noopener");
+  // The server names its own files without itself.
+  expect(
+    screen.getByRole<HTMLAnchorElement>("link", { name: "Satzung" }).href,
+  ).toBe("https://hermine.example/rails/satzung.pdf");
   expect(container.innerHTML).not.toContain("javascript:");
   expect(container.querySelector("img")).toBeNull();
   expect(screen.getByRole("link", { name: "Karte" })).toBeTruthy();

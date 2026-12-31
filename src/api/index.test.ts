@@ -94,7 +94,7 @@ it("hands on what the server sends without writing it to the console", () => {
   vi.spyOn(adapters, "WebSocket", "get").mockReturnValue(
     class {
       static OPEN = 1;
-      readyState = 1;
+      readyState = 0;
       protocol = "actioncable-v1-json";
       sent: string[] = [];
       constructor() {
@@ -108,6 +108,7 @@ it("hands on what the server sends without writing it to the console", () => {
   const unsubscribe = subscribeChannel(CONVERSATION_ID, TARGET, callbacks);
   const say = (data: unknown) => socket.onmessage({ data: JSON.stringify(data) });
 
+  socket.readyState = 1;
   socket.onopen();
   say({ type: "welcome" });
   const { identifier } = JSON.parse(socket.sent[0]);
@@ -123,4 +124,14 @@ it("hands on what the server sends without writing it to the console", () => {
   expect(debug).not.toHaveBeenCalled();
   unsubscribe();
   expect(socket.close).toHaveBeenCalled();
+
+  // Before there is a connection, ActionCable leaves it open.
+  subscribeChannel(CONVERSATION_ID, TARGET, callbacks)();
+  expect(socket.close).not.toHaveBeenCalled();
+  socket.readyState = 1;
+  socket.onopen();
+  say({ type: "welcome" });
+  say({ type: "confirm_subscription", identifier });
+  expect(socket.close).toHaveBeenCalled();
+  expect(callbacks.connected).toHaveBeenCalledOnce();
 });

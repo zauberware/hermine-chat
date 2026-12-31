@@ -1,5 +1,5 @@
 import { memo } from "react";
-import Markdown, { type Components } from "react-markdown";
+import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { IMessage } from "../api";
 import { language, t } from "../translations";
@@ -39,8 +39,10 @@ const MARKDOWN = [
 /** A question in a bubble or an answer. What else the chat holds, for example a call, is not shown. */
 export const Message = memo(function Message({
   message: { message_type, result, is_finished, has_errors },
+  target,
 }: {
   message: IMessage;
+  target: string;
 }) {
   if (message_type === "user") {
     return (
@@ -62,7 +64,14 @@ export const Message = memo(function Message({
   if (isEmpty) return null;
   return (
     <div aria-busy={!is_finished} className={MARKDOWN}>
-      <Markdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        components={COMPONENTS}
+        // The server names its own files without itself.
+        urlTransform={(url) =>
+          defaultUrlTransform(url.startsWith("/") ? target + url : url)
+        }
+      >
         {result}
       </Markdown>
     </div>

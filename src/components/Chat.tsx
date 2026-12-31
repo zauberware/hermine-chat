@@ -30,6 +30,7 @@ export function Chat({
     <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
       <Thread
         messages={messages}
+        target={settings.target}
         prompts={conversation.prompts}
         onPrompt={submit}
       />

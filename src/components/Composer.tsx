@@ -70,7 +70,11 @@ export function Composer({
           disabled={running ? stopping : !text}
           onClick={() => {
             if (!running) submit();
-            else if (!stopping) onStop();
+            else if (!stopping) {
+              onStop();
+              // For the next question. On a phone, the keyboard would cover the answer.
+              if (matchMedia("(pointer: fine)").matches) field.current?.focus();
+            }
           }}
           look="rounded-pill bg-primary text-primary-foreground hover:bg-primary-hover"
         />

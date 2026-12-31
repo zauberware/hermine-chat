@@ -42,9 +42,12 @@ const adopt = (loaded: IMessage[], shown: IMessage[]) => [
 const withEvent = (shown: IMessage[], event: AnswerEvent): IMessage[] => {
   const next = withoutPlaceholder(event);
   if (shown.some(({ id }) => id === next.id)) {
-    return shown.map((message) =>
-      message.id === next.id ? newer(message, { ...message, ...next }) : message,
-    );
+    return shown.map((message) => {
+      if (message.id !== next.id) return message;
+      // After an error, the server starts the answer again.
+      const again = !message.is_finished && !next.result;
+      return newer(again ? undefined : message, { ...message, ...next });
+    });
   }
   // Faster than the request for the saved conversation.
   const last = shown.at(-1);

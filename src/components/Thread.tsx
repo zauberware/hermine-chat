@@ -11,10 +11,12 @@ const END_PX = 64;
 
 export function Thread({
   messages,
+  target,
   prompts,
   onPrompt,
 }: {
   messages: IMessage[];
+  target: string;
   prompts: IConversation["prompts"];
   onPrompt: (prompt: string) => void;
 }) {
@@ -63,7 +65,7 @@ export function Thread({
         >
           {started && notice}
           {messages.map((message) => (
-            <Message key={message.id} message={message} />
+            <Message key={message.id} message={message} target={target} />
           ))}
           {last && !last.is_finished && (asks || !last.result.trim()) && (
             <TypingIndicator />
