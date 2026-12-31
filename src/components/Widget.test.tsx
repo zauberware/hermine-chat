@@ -95,6 +95,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   document.body.replaceChildren();
   window.history.replaceState(null, "", "/");
   vi.restoreAllMocks();
@@ -238,6 +239,46 @@ it("keeps what the visitor has written while the chat is closed", async () => {
   click("Chat schließen");
   click("Chat");
   expect(screen.getByDisplayValue("Wann haben Sie")).toBeTruthy();
+});
+
+it("closes the chat when the page hides the widget, but not for a moment", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await openLoaded();
+  const hide = (visibility: string) => (document.body.style.visibility = visibility);
+  const seconds = (count: number) =>
+    act(() => vi.advanceTimersByTimeAsync(count * 1000));
+  hide("hidden");
+  await seconds(1);
+  hide("");
+  await seconds(3);
+  expect(chat()).toBeTruthy();
+  hide("hidden");
+  await seconds(3);
+  hide("");
+  expect(chat()).toBeNull();
+});
+
+it("stays open for a page that shows the widget only later", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  window.history.replaceState(null, "", "/?hermine_chat_open=true");
+  document.body.style.visibility = "hidden";
+  show();
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  document.body.style.visibility = "";
+  expect(chat()).toBeTruthy();
+});
+
+it("does not open when the page has taken it away", async () => {
+  show();
+  const opener = document.body.appendChild(document.createElement("a"));
+  opener.className = "hermine-chat-opener";
+  const place = screen.getByRole("button", { name: "Chat" }).closest("body > *")!;
+  place.remove();
+  await act(async () => fireEvent.click(opener));
+  expect(fetchMock).not.toHaveBeenCalled();
+  document.body.append(place);
+  await act(async () => fireEvent.click(opener));
+  expect(chat()).toBeTruthy();
 });
 
 it("asks for the consent before the first question, once", async () => {

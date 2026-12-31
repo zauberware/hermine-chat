@@ -35,6 +35,7 @@ type Options = {
   settings?: Partial<ISettings>;
   css?: string;
   policy?: string;
+  permissions?: string;
 };
 
 /** What the widget asks hermine.ai for before there is a chat. */
@@ -141,9 +142,10 @@ export async function openCustomerPage(page: Page, options: Options = {}) {
     if (url !== PAGE) return route.fallback();
     return route.fulfill({
       contentType: "text/html",
-      headers: options.policy
-        ? { "Content-Security-Policy": options.policy }
-        : {},
+      headers: {
+        ...(options.policy && { "Content-Security-Policy": options.policy }),
+        ...(options.permissions && { "Permissions-Policy": options.permissions }),
+      },
       body: `<!doctype html>
         <html lang="de">
           <head>

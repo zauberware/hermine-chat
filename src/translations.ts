@@ -6,7 +6,7 @@ const de = {
   answering: "Antwort wird erstellt …",
   answerLimit:
     "Der Chat kann zurzeit keine weiteren Fragen beantworten. Bitte nutzen Sie die Kontaktmöglichkeiten auf dieser Website oder versuchen Sie es an einem anderen Tag.",
-  assistant: "Assistent:",
+  assistant: "KI:",
   badAnswer: "Antwort war nicht hilfreich",
   call: "Sprachanruf",
   callAgent: "Anrufen",
@@ -22,7 +22,7 @@ const de = {
     "Der Anruf konnte nicht aufgebaut werden. Bitte versuchen Sie es erneut oder schreiben Sie Ihre Nachricht.",
   callHangUp: "Auflegen",
   callInterrupted: "Die Verbindung ist unterbrochen. Einen Moment bitte …",
-  callLater: "Der Assistent schreibt noch eine Antwort. Danach können Sie anrufen.",
+  callLater: "Die KI schreibt noch eine Antwort. Danach können Sie anrufen.",
   callLost:
     "Die Verbindung ist abgebrochen. Bitte versuchen Sie es erneut oder schreiben Sie Ihre Nachricht.",
   callMute: "Stummschalten",
@@ -30,7 +30,7 @@ const de = {
   callNotice:
     "Sie sprechen mit einer KI, sie kann Fehler machen. Ihre Stimme wird zur Verarbeitung übertragen. Danach finden Sie das Gespräch als Text im Chat.",
   callRefused: "Anrufe sind zurzeit nicht möglich. Bitte schreiben Sie Ihre Nachricht.",
-  callSpeaking: "Der Assistent spricht …",
+  callSpeaking: "Die KI spricht …",
   callStart: "Anruf starten",
   callThinking: "Einen Moment bitte …",
   callUnmute: "Mikrofon an",
@@ -92,7 +92,7 @@ const de = {
   message: "Nachricht",
   messagePlaceholder: "Nachricht eingeben …",
   microphoneDenied:
-    "Das Mikrofon ist für diese Website nicht freigegeben. Bitte erlauben Sie es in den Einstellungen Ihres Browsers oder schreiben Sie Ihre Nachricht.",
+    "Das Mikrofon ist auf dieser Website nicht freigegeben. Falls Sie es selbst gesperrt haben, können Sie das in den Einstellungen Ihres Browsers ändern. Sie können Ihre Nachricht auch schreiben.",
   microphoneLost:
     "Das Mikrofon ist nicht mehr verfügbar, der Anruf ist beendet. Sie können Ihre Nachricht auch schreiben.",
   microphoneFailed:
@@ -248,7 +248,7 @@ const en: typeof de = {
   message: "Message",
   messagePlaceholder: "Type a message …",
   microphoneDenied:
-    "The microphone is not allowed for this website. Please allow it in the settings of your browser or type your message.",
+    "The microphone is not allowed on this website. If you have blocked it yourself, you can change that in the settings of your browser. You can also type your message.",
   microphoneLost:
     "The microphone is no longer available, the call has ended. You can also type your message.",
   microphoneFailed:

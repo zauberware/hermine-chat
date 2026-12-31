@@ -206,7 +206,7 @@ test("tells a screen reader each step and the complete answer, once", async ({
   await expect(log(page).getByText("Das Rathaus ist")).toBeVisible();
   await expect(line).toHaveText("Sucht im Internet");
   await hermine.finish("Das **Rathaus** ist offen:\n\n- Mo\n- Di");
-  await expect(line).toHaveText("Assistent: Das Rathaus ist offen: Mo Di");
+  await expect(line).toHaveText("KI: Das Rathaus ist offen: Mo Di");
   // Then it is only in the messages.
   await expect(line).toHaveText("", { timeout: 7000 });
 

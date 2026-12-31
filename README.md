@@ -73,7 +73,9 @@ If the agent allows public voice input, visitors can dictate their message. The 
 
 If the agent allows read aloud in the widget, visitors can listen to an answer. This needs no `media-src` in your Content Security Policy, the audio is loaded from `https://app.hermine.ai` through `connect-src`.
 
-If the agent allows public voice calls, visitors can talk to the assistant. The button is at the top of the chat once they have agreed to the privacy notice. A call needs HTTPS and the microphone too, but no change of your Content Security Policy. It ends when the visitor closes the chat or leaves the page. What was said is in the chat afterwards.
+If the agent allows public voice calls, visitors can talk to the assistant. The button is at the top of the chat once they have agreed to the privacy notice. A call needs HTTPS and the microphone too, with the same `Permissions-Policy`, but no change of your Content Security Policy. It ends when the visitor closes the chat or leaves the page. What was said is in the chat afterwards.
+
+If your page is shown in an `<iframe>`, that element needs `allow="microphone"` for dictation and calls. If the page around it sends a `Permissions-Policy` too, that has to name the origin of your page, for example `microphone=(self "https://www.customer.example")`. Chrome and Edge tell the widget when a page forbids the microphone: the buttons are missing then, and a line in the browser console says why.
 
 ### What is loaded and stored, and when
 
@@ -109,6 +111,14 @@ If you installed the widget via npm, only failed requests to hermine.ai and conv
 `accountId` and `agentSlug` are required. All settings of version 1 are still allowed, you do not have to change your page. An empty value counts as not set, and so does a text that is blank or no string.
 
 Call `HermineChat()` once per page. While the widget is there, every further call is ignored, with a warning in the browser console.
+
+The first call returns a function that removes the widget and ends an open chat, a call and a recording. What an ignored call returns does nothing. After that you can call `HermineChat()` again, the chat is still there.
+
+```javascript
+const removeChat = HermineChat({ accountId: "<your-account-id>", agentSlug: "<your-agent-slug>" });
+// later
+removeChat();
+```
 
 | Option | Description | Type | Example |
 | --- | --- | --- | --- |
@@ -161,7 +171,7 @@ The widget names the ones you use in the browser console. You can remove them.
 
 ### Your page and the widget
 
-The widget lives in a shadow root. The CSS and the selectors of your page do not reach into it, and it does not change your page. You can still hide it with `display` or `visibility` on `#hermine-chat-container`. It lies on layer 9999, a `z-index` on that element has no effect.
+The widget lives in a shadow root. The CSS and the selectors of your page do not reach into it, and it does not change your page. You can still hide it with `display` or `visibility` on `#hermine-chat-container`. If your page does that or takes the element away while the chat is open, the chat closes after a moment, and a call or a recording ends. It lies on layer 9999, a `z-index` on that element has no effect.
 
 On small screens and in full screen the chat covers your page, and the Tab key stays in it until the visitor closes it, for example with Escape. What your page shows on a higher layer meanwhile, such as a cookie banner, can be reached with the pointer, and with the keyboard after closing the chat.
 

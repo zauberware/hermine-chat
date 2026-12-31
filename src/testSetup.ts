@@ -20,6 +20,7 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+Element.prototype.getClientRects = () => [new DOMRect()] as unknown as DOMRectList;
 /** A mouse, a wide screen, and a visitor who wants less motion: jsdom has no Web Audio. */
 globalThis.matchMedia = () =>
   Object.assign(new EventTarget(), { matches: true }) as unknown as MediaQueryList;
