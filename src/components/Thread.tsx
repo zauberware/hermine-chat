@@ -4,7 +4,8 @@ import type { IConversation, IFeedback, IMessage } from "../api";
 import { language, t } from "../translations";
 import { AnswerActions } from "./AnswerActions";
 import { IconButton } from "./IconButton";
-import { Message } from "./Message";
+import { hasFailed, Message } from "./Message";
+import { Sources } from "./Sources";
 import { Steps } from "./Steps";
 import { TypingIndicator } from "./TypingIndicator";
 
@@ -57,20 +58,27 @@ export function Thread({
   /** For a button that goes away: the focus has to stay in the chat. */
   const keepFocus = () => scroller.current?.focus();
 
-  const actions = (message: IMessage, index: number) => {
+  const belowAnswer = (message: IMessage, index: number) => {
     // The welcome is no answer.
     const isAnswer = started && index > start && message.message_type === "ai";
-    if (!accepted || !isAnswer || !message.is_finished) return null;
+    if (!isAnswer || !message.is_finished) return null;
     const regenerate = () => {
       keepFocus();
       onRegenerate(message);
     };
     return (
-      <AnswerActions
-        answer={message}
-        onRate={(feedback) => onRate(message, feedback)}
-        onRegenerate={message === last ? regenerate : undefined}
-      />
+      <>
+        {!hasFailed(message) && (
+          <Sources target={target}>{message.result}</Sources>
+        )}
+        {accepted && (
+          <AnswerActions
+            answer={message}
+            onRate={(feedback) => onRate(message, feedback)}
+            onRegenerate={message === last ? regenerate : undefined}
+          />
+        )}
+      </>
     );
   };
 
@@ -108,7 +116,7 @@ export function Thread({
               {message.steps && (
                 <Steps steps={message.steps} answer={messages[index + 1]} />
               )}
-              {actions(message, index)}
+              {belowAnswer(message, index)}
             </Fragment>
           ))}
           {last &&

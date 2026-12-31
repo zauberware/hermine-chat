@@ -180,7 +180,7 @@ test("tries a failed answer again and creates a new one, with the keyboard", asy
   await expect(chat(page).getByText("Um 8.")).toBeVisible();
 });
 
-test("rates an answer and comments on it, on a phone", async ({ page }) => {
+test("shows the source of an answer, rates it and comments on it, on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   const hermine = await startHermine(page);
   const feedback: unknown[] = [];
@@ -193,7 +193,13 @@ test("rates an answer and comments on it, on a phone", async ({ page }) => {
   await openCustomerPage(page, { policy: customerPolicy });
   await openAndAccept(page);
   await chat(page).getByRole("button", { name: QUESTION }).click();
-  await hermine.finish("Ab 8 Uhr.");
+  const path = "rathaus.example/buergerservice/oeffnungszeiten/uebersicht-aller-stellen";
+  await hermine.finish(`Ab 8 Uhr [1](https://www.${path}).`);
+  const source = chat(page).getByRole("list", { name: "Quellen" }).getByRole("link");
+  await expect(source).toHaveText(path);
+  await expect(source).toHaveAttribute("href", `https://www.${path}`);
+  const log = chat(page).getByRole("log");
+  expect(await log.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 
   const bad = chat(page).getByRole("button", { name: "Antwort war nicht hilfreich" });
   await bad.click();
