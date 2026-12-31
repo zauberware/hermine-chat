@@ -6,6 +6,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, expect, it, vi, type Mock } from "vitest";
 import type { IConversation, IMessage } from "../api";
 // Recorded from hermine.ai, two answers of an agent with tools.
@@ -51,8 +52,8 @@ const show = (
   conversation: Partial<IConversation> = {},
   settings: Partial<ISettings> = {},
   accepted = true,
-) =>
-  render(
+) => {
+  const chat = (
     <Chat
       settings={
         adoptSettings({
@@ -72,8 +73,16 @@ const show = (
       accepted={accepted}
       onAccept={() => {}}
       onSend={() => {}}
-    />,
+    />
   );
+  // As in the widget, which keeps the closed chat.
+  const { rerender, ...rest } = render(<Activity>{chat}</Activity>);
+  return {
+    ...rest,
+    close: () => rerender(<Activity mode="hidden">{chat}</Activity>),
+    reopen: () => rerender(<Activity>{chat}</Activity>),
+  };
+};
 
 const status = (code: number) => new Response(null, { status: code });
 const field = () => screen.getByRole<HTMLTextAreaElement>("textbox");
@@ -983,6 +992,10 @@ it("puts dictated text behind what is in the field and sends nothing", async () 
   await click("Aufnahme beenden");
   expect(track.stop).toHaveBeenCalled();
   expect(screen.getByText(/in Text umgewandelt/)).toBeTruthy();
+  // The rest of the message is still to come.
+  fireEvent.keyDown(field(), { key: "Enter" });
+  await click("Senden");
+  expect(requests("POST")).toHaveLength(1);
 
   const [url, { body, headers }] = requests("POST")[0];
   expect(url).toBe("https://hermine.example/conversations/1/generate_stt");
@@ -1001,6 +1014,42 @@ it("puts dictated text behind what is in the field and sends nothing", async () 
   expect(fetchMock.mock.lastCall![0]).toContain("/stt_status?job_id=stt_1");
   expect(requests("POST")).toHaveLength(1);
   expect(screen.queryByText(/in Text umgewandelt/)).toBeNull();
+  expect(screen.getByText(/Bitte prüfen/)).toBeTruthy();
+  fireEvent.change(field(), { target: { value: "Wann ist offen?" } });
+  expect(screen.queryByText(/Bitte prüfen/)).toBeNull();
+});
+
+it("asks for the microphone again when the visitor has not answered the browser", async () => {
+  const { getUserMedia } = microphone();
+  getUserMedia.mockImplementationOnce(() => new Promise(() => {}));
+  show(dictating);
+  await click("Diktieren");
+  expect(screen.getByText(/Bitte erlauben Sie/)).toBeTruthy();
+  await click("Diktieren");
+  expect(screen.getByText(/Ich höre zu/)).toBeTruthy();
+});
+
+it("has one button while it records, and Escape only discards the recording", async () => {
+  const { track } = microphone();
+  saved = [message({}), question, unwritten];
+  show(dictating);
+  await click("Diktieren");
+  // Next to the check it would look as if it ends the recording.
+  expect(screen.queryByRole("button", { name: "Antwort anhalten" })).toBeNull();
+  const onKeyDown = vi.fn();
+  document.addEventListener("keydown", onKeyDown);
+  // Closes the suggestions of an input method.
+  fireEvent.keyDown(button("Aufnahme beenden"), { key: "Escape", isComposing: true });
+  expect(track.stop).not.toHaveBeenCalled();
+  onKeyDown.mockClear();
+  fireEvent.keyDown(button("Aufnahme beenden"), { key: "Escape" });
+  document.removeEventListener("keydown", onKeyDown);
+  await act(async () => {});
+  expect(onKeyDown).not.toHaveBeenCalled();
+  expect(track.stop).toHaveBeenCalled();
+  expect(button("Diktieren")).toBeTruthy();
+  expect(button("Antwort anhalten")).toBeTruthy();
+  expect(requests("POST")).toHaveLength(0);
 });
 
 it("says so when the microphone is refused or missing, and lets the visitor try again", async () => {
@@ -1069,12 +1118,15 @@ it("ends a recording after 5 minutes, and discards it when the chat is closed", 
 
   fetchMock.mockClear();
   track.stop.mockClear();
-  show(dictating);
+  const { close, reopen } = show(dictating);
   await click("Diktieren");
-  cleanup();
+  close();
   await seconds(1);
   expect(track.stop).toHaveBeenCalled();
-  expect(fetchMock).not.toHaveBeenCalled();
+  expect(requests("POST")).toHaveLength(0);
+  reopen();
+  await click("Diktieren");
+  expect(screen.getByText(/Ich höre zu/)).toBeTruthy();
 });
 
 it("does not keep the microphone when the chat is closed before the visitor allows it", async () => {

@@ -31,8 +31,8 @@ const de = {
   deleteTitle: "Chat endgültig löschen?",
   deleting: "Wird gelöscht …",
   dictate: "Diktieren",
-  dictateHint:
-    "Zum Beenden noch einmal auf das Mikrofon klicken. Nach 5 Minuten endet die Aufnahme von selbst.",
+  dictated: "Text eingefügt. Bitte prüfen Sie ihn vor dem Senden.",
+  dictateHint: "Mit dem Häkchen beenden, spätestens nach 5 Minuten.",
   dictateStop: "Aufnahme beenden",
   dictationEmpty:
     "Es wurde nichts verstanden. Bitte sprechen Sie etwas lauter oder näher am Mikrofon.",
@@ -65,8 +65,9 @@ const de = {
   microphoneDenied:
     "Das Mikrofon ist für diese Website nicht freigegeben. Bitte erlauben Sie es in den Einstellungen Ihres Browsers oder schreiben Sie Ihre Nachricht.",
   microphoneFailed:
-    "Es wurde kein Mikrofon gefunden, oder ein anderes Programm verwendet es gerade.",
+    "Es wurde kein Mikrofon gefunden, oder ein anderes Programm verwendet es gerade. Sie können Ihre Nachricht auch schreiben.",
   messages: "Unterhaltung",
+  microphoneWaiting: "Bitte erlauben Sie Ihrem Browser den Zugriff auf das Mikrofon.",
   newConversation: "Neue Unterhaltung",
   noticeTitle: "Datenschutzhinweis",
   openInNewTab: "Chatseite in neuem Tab öffnen, ohne diese Unterhaltung",
@@ -143,8 +144,8 @@ const en: typeof de = {
   deleteTitle: "Delete chat permanently?",
   deleting: "Deleting …",
   dictate: "Dictate",
-  dictateHint:
-    "Click the microphone again to finish. The recording ends on its own after 5 minutes.",
+  dictated: "Text added. Please check it before you send it.",
+  dictateHint: "Finish with the check mark, after 5 minutes at the latest.",
   dictateStop: "Finish recording",
   dictationEmpty:
     "Nothing could be understood. Please speak a little louder or closer to the microphone.",
@@ -173,8 +174,9 @@ const en: typeof de = {
   microphoneDenied:
     "The microphone is not allowed for this website. Please allow it in the settings of your browser or type your message.",
   microphoneFailed:
-    "No microphone was found, or another program is using it right now.",
+    "No microphone was found, or another program is using it right now. You can also type your message.",
   messages: "Conversation",
+  microphoneWaiting: "Please allow your browser to use the microphone.",
   newConversation: "New conversation",
   noticeTitle: "Privacy notice",
   openInNewTab: "open the chat page in a new tab, without this conversation",

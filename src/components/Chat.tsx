@@ -38,15 +38,19 @@ export function Chat({
   } = useMessages(settings, conversation);
   const [draft, setDraft] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
-  const dictation = useDictation(server, (text) =>
-    setDraft((typed) => (typed.trim() ? `${typed.trimEnd()} ${text}` : text)),
-  );
+  const dictation = useDictation(server, (text) => {
+    flushSync(() =>
+      setDraft((typed) => (typed.trim() ? `${typed.trimEnd()} ${text}` : text)),
+    );
+    // The new text is what the visitor has to check.
+    field.current?.scrollTo(0, field.current.scrollHeight);
+  });
   const readAloud = useReadAloud(server);
   const { inputPlaceholderDe, inputPlaceholderEn } = conversation;
 
   const submit = async (text: string) => {
     onSend();
-    dictation.dismissFailure();
+    dictation.dismissResult();
     // The visitor may have gone on writing in the meantime.
     if (!(await send(text))) setDraft((next) => next || text);
   };
