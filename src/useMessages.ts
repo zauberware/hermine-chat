@@ -94,13 +94,52 @@ const withEvent = (shown: IMessage[], event: AnswerEvent): IMessage[] => {
     : shown;
 };
 
+/** A question that the server has not taken. */
+export interface UnsentQuestion {
+  message: IMessage;
+  /** The id of the message it was asked after. */
+  after?: string;
+  /** The ids of messages that cannot be this question, for example an older one with the same text. */
+  others: string[];
+}
+
+/** Maybe only the reply to the question was lost. */
+const savedIdOf = ({ message, others }: UnsentQuestion, loaded: IMessage[]) =>
+  loaded.find(
+    ({ id, message_type, result, voice_session_id }) =>
+      message_type === "user" &&
+      !voice_session_id &&
+      result === message.result &&
+      !others.includes(id),
+  )?.id;
+
+/** Without those the server has after all. One saved question stands for one of them. */
+const withoutSaved = (
+  questions: UnsentQuestion[],
+  loaded: IMessage[],
+  /** On its way right now. It takes its saved one first. */
+  asked?: UnsentQuestion,
+) => {
+  const saved: string[] = [];
+  const isSaved = (question: UnsentQuestion) => {
+    const id = savedIdOf(question, loaded.filter(({ id }) => !saved.includes(id)));
+    if (id) saved.push(id);
+    return id !== undefined;
+  };
+  if (asked) isSaved(asked);
+  return questions
+    .filter((question) => !isSaved(question))
+    .map((question) => ({ ...question, others: [...question.others, ...saved] }));
+};
+
 type Failure =
   | "sendFailed"
   | "stopFailed"
   | "regenerateFailed"
   | "answerLimit"
   | "tooManyRequests"
-  | "unreachable";
+  | "unreachable"
+  | "gone";
 
 /** For a request that got no answer, or none that says more. */
 const outage = (error: unknown): Failure =>
@@ -119,10 +158,14 @@ export function useMessages(
   { conversationId, messages: loaded }: IConversation,
 ) {
   const [messages, setMessages] = useState(() => adopt(loaded, []));
+  const [unsent, setUnsent] = useState<UnsentQuestion[]>([]);
+  /** For example deleted in another tab. */
+  const [gone, setGone] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [failure, setFailure] = useState<Failure>();
   /** A request for an answer that is on its way. Resolves to nothing if it failed. */
   const sending = useRef<Promise<unknown>>(undefined);
+  const asked = useRef<UnsentQuestion>(undefined);
   /** Odd while the server is asked to write an answer again. */
   const rewrites = useRef(0);
 
@@ -135,15 +178,20 @@ export function useMessages(
     [conversationId, target, agentSlug, accountId],
   );
 
+  /** Resolves to nothing if there was no answer or the conversation is gone. */
   const reload = useCallback(async () => {
     const before = rewrites.current;
-    const conversation = await loadConversation(...server).catch(
-      () => undefined,
-    );
-    if (!conversation) return [];
+    const conversation = await loadConversation(...server).catch(() => null);
+    if (conversation === null) return undefined;
+    setGone(!conversation);
+    if (!conversation) return undefined;
     // Otherwise it may still have the answer that is written again.
     if (before % 2 === 0 && before === rewrites.current) {
       setMessages((shown) => adopt(conversation.messages, shown));
+      const { current } = asked;
+      setUnsent((questions) =>
+        withoutSaved(questions, conversation.messages, current),
+      );
     }
     return conversation.messages;
   }, [server]);
@@ -174,6 +222,7 @@ export function useMessages(
   ) => {
     let reason = refused;
     setFailure(undefined);
+    setGone(false);
     sending.current = request
       .catch((error: unknown) => {
         reason = outage(error);
@@ -186,26 +235,40 @@ export function useMessages(
     return result;
   };
 
-  /** Resolves to false if the message could not be sent. */
-  const send = async (text: string) => {
-    setMessages((shown) => [
-      ...shown,
-      {
-        id: SENDING,
-        message_type: "user",
-        result: text,
-        is_finished: false,
-        has_errors: false,
-      },
-    ]);
+  const send = async (text: string, again?: UnsentQuestion) => {
+    const message: IMessage = {
+      id: SENDING,
+      message_type: "user",
+      result: text,
+      is_finished: false,
+      has_errors: false,
+    };
+    const question = again ?? {
+      message,
+      after: messages.at(-1)?.id,
+      others: messages.map(({ id }) => id),
+    };
+    const post = () => sendMessage(text, ...server);
+    /** The first try may have reached the server. */
+    const postAgain = async () => {
+      const loaded = await reload();
+      if (!loaded) throw new Error("Not known whether the server has the question");
+      return savedIdOf(question, loaded) ?? post();
+    };
+    const place = again ? unsent.indexOf(again) : unsent.length;
+    setUnsent((questions) => questions.filter((other) => other !== again));
+    setMessages((shown) => [...shown, message]);
+    asked.current = question;
     const sentId = await ask(
-      sendMessage(text, ...server),
+      again ? postAgain() : post(),
       "sendFailed",
-      async () =>
-        (await reload()).find(
-          ({ id, result }) =>
-            result === text && !messages.some((message) => message.id === id),
-        )?.id,
+      async () => savedIdOf(question, (await reload()) ?? []),
+    );
+    asked.current = undefined;
+    setUnsent((questions) =>
+      sentId
+        ? questions.map((other) => ({ ...other, others: [...other.others, sentId] }))
+        : [...questions.slice(0, place), question, ...questions.slice(place)],
     );
     setMessages((shown) =>
       sentId && !shown.some(({ id }) => id === sentId)
@@ -215,7 +278,6 @@ export function useMessages(
         : shown.filter(({ id }) => id !== SENDING),
     );
     reload();
-    return sentId !== undefined;
   };
 
   const stop = async () => {
@@ -254,7 +316,7 @@ export function useMessages(
       regenerateAnswer(answer.id, ...server).finally(() => rewrites.current++),
       "regenerateFailed",
       async () => {
-        const saved = (await reload()).find(({ id }) => id === answer.id);
+        const saved = (await reload())?.find(({ id }) => id === answer.id);
         if (!saved) change(answer.id, () => answer);
         return saved?.is_finished === false;
       },
@@ -276,13 +338,27 @@ export function useMessages(
     return true;
   };
 
+  // Not before it is clear what becomes of the last question.
+  const over = gone && last?.id !== SENDING;
+  const shown = useMemo(
+    () =>
+      // Nothing more will come.
+      over ? messages.map((message) => ({ ...message, is_finished: true })) : messages,
+    [over, messages],
+  );
+
   return {
     server,
-    messages,
-    running,
+    messages: shown,
+    unsent,
+    running: running && !over,
     stopping,
-    // An answer that ended on its own needs no stop any more.
-    failure: failure === "stopFailed" && !running ? undefined : failure,
+    failure: over
+      ? "gone"
+      : // An answer that ended on its own needs no stop any more.
+        failure === "stopFailed" && !running
+        ? undefined
+        : failure,
     reload,
     send,
     stop,

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Route } from "@playwright/test";
 import {
   chat,
   cors,
@@ -81,6 +81,45 @@ test("stops an answer and keeps what is written", async ({ page }) => {
   await expect(log(page).getByText("Abgebrochen")).toBeVisible();
   await expect(log(page).getByText("Das Rathaus hat")).toBeVisible();
   await expect(chat(page).getByRole("button", { name: "Senden" })).toBeVisible();
+});
+
+test("keeps a question that was not sent, and offers a new chat when this one is gone, on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  const hermine = await startHermine(page);
+  await openCustomerPage(page, { policy: customerPolicy });
+  await openAndAccept(page);
+  const field = chat(page).getByRole("textbox");
+  const again = chat(page).getByRole("button", { name: "Erneut versuchen" });
+  const messages = `${HERMINE}/conversations/1/messages`;
+  const offline = (route: Route) => route.abort();
+  await page.route(messages, offline);
+  await field.fill(QUESTION);
+  await field.press("Enter");
+  await expect(log(page).getByText("Nicht gesendet")).toBeInViewport();
+  await expect(again).toBeInViewport();
+  await expectNoViolations(page, "unsent question");
+
+  await page.unroute(messages, offline);
+  await again.press("Enter");
+  await expect(log(page).getByText("Nicht gesendet")).toBeHidden();
+  await hermine.finish("Ab 8 Uhr.");
+  await expect(log(page).getByText("Ab 8 Uhr.")).toBeVisible();
+
+  // Another tab deletes the chat.
+  const gone = (route: Route) => route.fulfill({ status: 404, headers: cors });
+  const conversation = `${HERMINE}/chat/conversations/1`;
+  await page.route(messages, gone);
+  await page.route(conversation, gone);
+  await field.fill("Und am Samstag?");
+  await field.press("Enter");
+  await expect(chat(page).getByText(/^Der bisherige Chat ist/)).toBeInViewport();
+  await expect(again).toBeHidden();
+  await expectNoViolations(page, "chat that is gone");
+  await page.unroute(conversation, gone);
+  await chat(page).getByRole("status").getByRole("button", { name: "Neue Unterhaltung" }).click();
+  await expect(field).toHaveValue("Und am Samstag?");
 });
 
 test("tries a failed answer again and creates a new one, with the keyboard", async ({

@@ -665,6 +665,51 @@ it("says when the chat is no longer there, and starts a new one", async () => {
   expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/new"))).toHaveLength(2);
 });
 
+it("forgets a deleted chat also when no new one can be created", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  await openMenu({}, () => {
+    fetchMock.mockImplementation(async () => new Response(null, { status: 503 }));
+    return Response.json({ status: "deleted" });
+  });
+  click("Chat endgültig löschen");
+  click("Endgültig löschen");
+  expect(await screen.findByText(/konnte nicht geladen werden/)).toBeTruthy();
+  expect(localStorage.getItem("hermine_conversation_ids")).toBe("[]");
+  expect(localStorage.getItem("hermine_conversation_tokens")).toBe("{}");
+});
+
+it.each([
+  ["at the top", 0],
+  ["below the messages", 1],
+])("takes the texts along from a chat that another tab has deleted, with the button %s", async (_, index) => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  await openLoaded();
+  fetchMock.mockImplementation(async () => new Response(null, { status: 404 }));
+  const field = () => screen.getByRole<HTMLTextAreaElement>("textbox");
+  const type = (value: string) => fireEvent.change(field(), { target: { value } });
+  type("Wo ist das Amt?");
+  fireEvent.keyDown(field(), { key: "Enter" });
+  type("Und wann?");
+  expect(await screen.findByText(/^Der bisherige Chat ist/)).toBeTruthy();
+  expect(screen.queryByText(/versuchen/)).toBeNull();
+
+  fetchMock.mockImplementation(answer("2"));
+  const buttons = screen.getAllByRole("button", { name: "Neue Unterhaltung" });
+  expect(buttons).toHaveLength(2);
+  fireEvent.click(buttons[index]);
+  await screen.findByText("Wann ist offen?");
+  expect(screen.queryByText(/^Der bisherige Chat ist/)).toBeNull();
+  expect(field().value).toBe("Wo ist das Amt?\nUnd wann?");
+  expect(localStorage.getItem("hermine_conversation_ids")).toBe('["2"]');
+
+  // Only this once.
+  fetchMock.mockImplementation(answer("3"));
+  click("Neue Unterhaltung");
+  await screen.findByText("Wann ist offen?");
+  expect(field().value).toBe("");
+  removeLocalConversation("3");
+});
+
 it("does not delete what is still being downloaded", async () => {
   Object.assign(URL, { createObjectURL: () => "#", revokeObjectURL() {} });
   let finish = (_: Response) => {};

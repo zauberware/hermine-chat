@@ -6,6 +6,7 @@ import { language, t } from "../translations";
 import { useDictation } from "../useDictation";
 import { useMessages } from "../useMessages";
 import { useReadAloud } from "../useReadAloud";
+import { Button } from "./Button";
 import { Call } from "./Call";
 import { Composer } from "./Composer";
 import { Consent } from "./Consent";
@@ -21,6 +22,8 @@ export function Chat({
   accepted,
   onAccept,
   onSend,
+  takeAlong,
+  onStartNew,
   title,
   calling,
   escape,
@@ -32,6 +35,9 @@ export function Chat({
   accepted: boolean;
   onAccept: () => void;
   onSend: () => void;
+  /** What the visitor could not send any more, for the field of the next conversation. */
+  takeAlong: RefObject<string>;
+  onStartNew: () => void;
   title: string;
   /** The visitor talks to the assistant, or is about to. */
   calling: boolean;
@@ -42,6 +48,7 @@ export function Chat({
   const {
     server,
     messages,
+    unsent,
     running,
     stopping,
     failure,
@@ -51,7 +58,11 @@ export function Chat({
     regenerate,
     rate,
   } = useMessages(settings, conversation);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(takeAlong.current);
+  useLayoutEffect(() => {
+    const texts = [...unsent.map(({ message }) => message.result), draft];
+    takeAlong.current = failure === "gone" ? texts.join("\n").trim() : "";
+  });
   const field = useRef<HTMLTextAreaElement>(null);
   const dictation = useDictation(server, (text) => {
     flushSync(() =>
@@ -74,11 +85,10 @@ export function Chat({
     if (matchMedia("(pointer: fine)").matches) field.current?.focus();
   };
 
-  const submit = async (text: string) => {
+  const submit = (text: string) => {
     onSend();
     dictation.dismissResult();
-    // The visitor may have gone on writing in the meantime.
-    if (!(await send(text))) setDraft((next) => next || text);
+    send(text);
   };
 
   if (calling) {
@@ -104,6 +114,15 @@ export function Chat({
     <div className="mx-auto flex min-h-60 w-full max-w-2xl flex-1 flex-col">
       <Thread
         messages={messages}
+        unsent={unsent}
+        onSendAgain={
+          accepted && !running && failure !== "gone"
+            ? (question) => {
+                onSend();
+                send(question.message.result, question);
+              }
+            : undefined
+        }
         refused={failure !== undefined}
         target={settings.target}
         accepted={accepted}
@@ -128,13 +147,18 @@ export function Chat({
         }
         onRate={rate}
       />
-      <p
+      <div
         role="status"
         lang={language()}
-        className="px-4 text-xs text-destructive not-empty:pb-2"
+        className="flex flex-col items-start gap-2 px-4 text-xs text-destructive not-empty:pb-2"
       >
         {failure && t(failure)}
-      </p>
+        {failure === "gone" && (
+          <Button look="outline" onClick={onStartNew}>
+            {t("newConversation")}
+          </Button>
+        )}
+      </div>
       {accepted ? (
         <Composer
           field={field}

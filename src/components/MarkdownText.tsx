@@ -9,6 +9,8 @@ import { ScrollBox } from "./ScrollBox";
 export const isFile = (href: string) =>
   /^https?:\/\/[^/]+\/rails\/active_storage\//.test(href);
 
+const isCall = (href: string) => /^tel:/i.test(href);
+
 /** Not in place of the customer's page. */
 export const Link = ({
   href,
@@ -26,7 +28,8 @@ export const Link = ({
   return (
     <a
       href={isDownload ? href + download : href}
-      target="_blank"
+      // A call opens no page.
+      target={isCall(href) ? undefined : "_blank"}
       rel="noopener noreferrer"
       className={className}
     >
@@ -48,7 +51,9 @@ export const Link = ({
 
 /** The address a link in a text of the server leads to, empty if it is refused. */
 export const resolveUrl = (url: string, target?: string) =>
-  defaultUrlTransform(target && /^\/(?!\/)/.test(url) ? target + url : url);
+  isCall(url)
+    ? url
+    : defaultUrlTransform(target && /^\/(?!\/)/.test(url) ? target + url : url);
 
 const COMPONENTS: Components = {
   // Refused addresses and marks of footnotes lead nowhere.

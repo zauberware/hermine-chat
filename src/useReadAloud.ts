@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { failureOf, loadSpeech } from "./api";
+import { failureOf, loadSpeech } from "./api/voice";
 import type { Server } from "./useMessages";
 import { reported } from "./utils/errorReporting";
 

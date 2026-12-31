@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Sentry from "@sentry/browser";
-import { getTheme } from "../api";
+import { loadConversation } from "../api";
 import { captureMessage, startErrorReporting } from "./errorReporting";
 
 const WIDGET =
@@ -15,6 +15,8 @@ const errorFrom = (message: string, ...frames: string[]) => {
   ].join("\n");
   return error;
 };
+
+const callApi = () => loadConversation("1", "https://hermine.example", {});
 
 const throwOnPage = (error: unknown) =>
   window.dispatchEvent(new ErrorEvent("error", { error }));
@@ -81,7 +83,7 @@ describe("error reporting", () => {
   it("reports a failed API call of the widget once, also without a stack", async () => {
     const error = errorFrom("Load failed");
     fetchMock.mockReturnValueOnce(Promise.reject(error));
-    await expect(getTheme("agent", "account")).rejects.toBe(error);
+    await expect(callApi()).rejects.toBe(error);
     rejectOnPage(error);
 
     const sent = await reports();
@@ -93,7 +95,7 @@ describe("error reporting", () => {
     // A wrapper of the page around `fetch` can reject with anything.
     const reason = { config: { body: "message of the visitor" } };
     fetchMock.mockReturnValueOnce(Promise.reject(reason));
-    await expect(getTheme("agent", "account")).rejects.toBe(reason);
+    await expect(callApi()).rejects.toBe(reason);
 
     const sent = await reports();
     expect(sent).toHaveLength(1);
@@ -109,7 +111,7 @@ describe("error reporting", () => {
     // Sentry's parser takes a further line of the text for a line of the stack.
     error.stack = `TypeError: failed\n${id} at https://user:password@hermine.ai${path} failed\n    at call (${HOST})`;
     fetchMock.mockReturnValueOnce(Promise.reject(error));
-    await expect(getTheme("agent", "account")).rejects.toBe(error);
+    await expect(callApi()).rejects.toBe(error);
 
     const sent = await reports();
     expect(sent).toHaveLength(1);
@@ -132,7 +134,7 @@ describe("error reporting", () => {
       headers: { get: () => null },
       json: () => Promise.reject(unreadable),
     } as any);
-    await expect(getTheme("agent", "account")).rejects.toBe(unreadable);
+    await expect(callApi()).rejects.toBe(unreadable);
     // The page sees the same error again, nobody in the widget catches it.
     rejectOnPage(unreadable);
     // Messages of the websocket are parsed outside of our API calls.
