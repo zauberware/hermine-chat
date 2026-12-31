@@ -120,9 +120,10 @@ it("names an unknown key and goes on without it", () => {
   expect(unused).toEqual(["constructor", "chattitle"]);
 });
 
-it("falls back to the default for an empty or undefined value", () => {
+it("falls back to the default for an empty, undefined or unknown value", () => {
   const { settings, actionColours } = adoptSettings({
     ...REQUIRED,
+    shadow: "huge" as never,
     target: undefined,
     location: "" as never,
     buttonBackgroundColor: "",
@@ -130,6 +131,7 @@ it("falls back to the default for an empty or undefined value", () => {
 
   expect(settings.target).toBe("https://app.hermine.ai");
   expect(settings.location).toBe("bottom");
+  expect(settings.shadow).toBe("large");
   expect(actionColours).toEqual([]);
 });
 

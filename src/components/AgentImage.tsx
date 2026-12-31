@@ -9,7 +9,7 @@ export function AgentImage({
   children: ReactNode;
 }) {
   const [loaded, setLoaded] = useState<string>();
-  const ready = src === loaded;
+  const ready = Boolean(src) && src === loaded;
   return (
     <>
       {src && (
@@ -20,7 +20,7 @@ export function AgentImage({
           className={ready ? "size-full object-cover" : "hidden"}
         />
       )}
-      {!(src && ready) && children}
+      {!ready && children}
     </>
   );
 }

@@ -46,7 +46,9 @@ it("starts again on a page that has replaced its content", () => {
 });
 
 it("starts next to an empty element of the page with the same id", () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
   document.body.innerHTML = '<div id="hermine-chat-container"></div>';
+  HermineChat(settings);
   HermineChat(settings);
 
   expect(widgets()).toHaveLength(2);
