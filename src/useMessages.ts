@@ -14,6 +14,7 @@ import {
 } from "./api";
 import type { WidgetSettings } from "./settings";
 import { createFetchConfig } from "./utils";
+import { REASONS } from "./components/Message";
 import { subscribeChannel, type AnswerEvent } from "./utils/channels/conversation_channel";
 
 /** Stands for the id of a question until the server has it. */
@@ -142,13 +143,6 @@ type Failure =
   | "unreachable"
   | "gone";
 
-/** For an answer that is back because the new one has failed. */
-const REASONS = {
-  busy: "answerBusy",
-  failed: "regenerateFailed",
-  limit: "answerLimit",
-} as const;
-
 /** For a request that got no answer, or none that says more. */
 const outage = (error: unknown): Failure =>
   error instanceof TooManyRequests
@@ -225,12 +219,13 @@ export function useMessages(
     return () => clearInterval(timer);
   }, [running, messages, reload]);
 
-  /** Those shown last were for the new answer. */
-  const forgetSteps = () => setMessages((shown) => withSteps(shown, undefined));
+  const setSteps = (steps: IMessage["steps"]) =>
+    setMessages((shown) => withSteps(shown, steps));
 
   useEffect(() => {
     if (!back) return;
-    forgetSteps();
+    // They were for the new answer.
+    setSteps(undefined);
     // The rating is back too.
     reload();
   }, [back, reload]);
@@ -309,7 +304,7 @@ export function useMessages(
     if (!sending.current || (await sending.current)) {
       const stopped = await stopAnswer(...server).catch(() => false);
       if (!stopped) setFailure("stopFailed");
-      else if (last?.id === renewed) forgetSteps();
+      else if (last?.id === renewed) setSteps(undefined);
       await reload();
     }
     setStopping(false);
@@ -321,9 +316,7 @@ export function useMessages(
     );
 
   const regenerate = async (answer: IMessage) => {
-    const question = lastQuestion(messages);
-    const setSteps = (steps: IMessage["steps"]) =>
-      question && change(question.id, (shown) => ({ ...shown, steps }));
+    const steps = lastQuestion(messages)?.steps;
     rewrites.current++;
     setRenewed(answer.id);
     setSteps(undefined);
@@ -346,7 +339,7 @@ export function useMessages(
         return saved?.is_finished === false;
       },
     );
-    if (!asked) setSteps(question?.steps);
+    if (!asked) setSteps(steps);
   };
 
   /** Resolves to false if the feedback could not be saved. */
