@@ -53,7 +53,3 @@ Latin only, letters such as ł come from the system font.
 `tests/customerPage.ts` embeds the built file the way customers do, without a
 server, and nothing leaves the test. `tests/hostile.css` is a page that styles
 bare elements, `customerPolicy` the content security policy of a real customer.
-
-The widget has no message field and no picture yet, `addFieldAndImage` in
-`tests/widget.e2e.ts` puts a bare one of each into the shadow root. Replace them
-with the real ones as soon as those exist.

@@ -10,7 +10,9 @@ import {
   WIDGET,
 } from "./customerPage";
 
-const launcher = (page: Page) => page.getByRole("button", { name: "Chat" });
+// By its place, because a real page gives the button a name of its own.
+const launcher = (page: Page) =>
+  page.locator(".widget-root").getByRole("button");
 
 /** Every resolved style of every element of the widget, variables left out. */
 const readStyles = (page: Page) =>
@@ -29,7 +31,7 @@ const readStyles = (page: Page) =>
   );
 
 const settle = async (page: Page) => {
-  await page.locator(".widget-root button").focus();
+  await launcher(page).focus();
   await page
     .locator(".widget-root")
     .evaluate((root) =>
@@ -41,15 +43,13 @@ const settle = async (page: Page) => {
 
 /** Stands in for the message field and the agent's picture until the widget has them. */
 const addFieldAndImage = async (page: Page) => {
-  // By its place, because a real page gives the button a name of its own.
-  await expect(page.locator(".widget-root button")).toBeVisible();
+  await expect(launcher(page)).toBeVisible();
   await page.locator(".widget-root").evaluate(async (root, src) => {
     const image = new Image();
     root.append(document.createElement("textarea"), image);
-    await new Promise((done) => {
-      image.onload = image.onerror = done;
-      image.src = src;
-    });
+    image.src = src;
+    // A refused image fails in the checks that follow, they say more.
+    await image.decode().catch(() => {});
   }, IMAGE);
 };
 
@@ -129,12 +129,14 @@ for (const [name, policy] of [
   ["the policy of a customer", customerPolicy],
   [
     "a strict policy",
+    // Without any 'unsafe-inline', data: only for the icon of the page.
     `default-src 'none'; style-src 'self'; img-src data: https://app.hermine.ai; script-src 'nonce-embed' ${WIDGET}`,
   ],
 ]) {
   test(`is one file and runs under ${name}`, async ({ page }) => {
     const violations = await watchViolations(page);
     const requests = await openCustomerPage(page, { policy });
+    await expect(launcher(page)).toHaveAccessibleName("Chat");
     await addFieldAndImage(page);
 
     expect(violations).toEqual([]);

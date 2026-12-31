@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Page, Route } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import type { ISettings } from "../src/settings";
 
 export const PAGE = "https://www.customer.example/";
@@ -30,29 +30,25 @@ const file = (path: string) => readFileSync(new URL(path, import.meta.url));
 type Options = {
   settings?: Partial<ISettings>;
   css?: string;
-  /** Without any `'unsafe-inline'`, data: or blob:, stricter than most pages. */
   policy?: string;
 };
 
-/** Answers for our hosts: the built widget and an image. False for all other addresses. */
-async function answerForHermine(route: Route) {
-  const url = route.request().url();
-  if (url === WIDGET) {
-    await route.fulfill({
+/** Answers for our hosts, the built widget and an image. Refuses every other request. */
+async function answerForHermine(page: Page) {
+  await page.route("**/*", (route) => route.abort());
+  await page.route(WIDGET, (route) =>
+    route.fulfill({
       body: file("../dist/esm/index.js"),
       contentType: "text/javascript",
       headers: { "Access-Control-Allow-Origin": "*" },
-    });
-    return true;
-  }
-  if (url === IMAGE) {
-    await route.fulfill({
+    }),
+  );
+  await page.route(IMAGE, (route) =>
+    route.fulfill({
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="20"/></svg>',
       contentType: "image/svg+xml",
-    });
-    return true;
-  }
-  return false;
+    }),
+  );
 }
 
 /**
@@ -61,13 +57,13 @@ async function answerForHermine(route: Route) {
  */
 export async function openRealPage(page: Page, address: string) {
   await page.routeWebSocket(/.*/, (socket) => socket.close());
-  await page.route("**/*", async (route) => {
-    if (await answerForHermine(route)) return;
+  await answerForHermine(page);
+  await page.route("**/*", (route) => {
     const request = route.request();
     const own = new URL(request.url()).origin === new URL(address).origin;
     return own && request.method() === "GET"
       ? route.continue()
-      : route.abort();
+      : route.fallback();
   });
   await page.goto(address);
 }
@@ -84,17 +80,17 @@ export async function openCustomerPage(page: Page, options: Options = {}) {
     ...options.settings,
   };
 
-  await page.route("**/*", async (route) => {
+  await answerForHermine(page);
+  await page.route("**/*", (route) => {
     const url = route.request().url();
     requests.push(url);
-    if (await answerForHermine(route)) return;
     if (url === `${PAGE}page.css`) {
       return route.fulfill({
         body: options.css ?? "",
         contentType: "text/css",
       });
     }
-    if (url !== PAGE) return route.abort();
+    if (url !== PAGE) return route.fallback();
     return route.fulfill({
       contentType: "text/html",
       headers: options.policy
@@ -128,7 +124,7 @@ export async function openCustomerPage(page: Page, options: Options = {}) {
 
 export const hostileCss = file("./hostile.css").toString();
 
-/** The fonts of the widget for a page without it. Without them the field has another width. */
+/** The fonts of src/styles/fonts.ts for a page without the widget. Without them the field has another width. */
 export const fontFaces = [
   ["Hermine Onest", "onest"],
   ["Hermine Plus Jakarta Sans", "plus-jakarta-sans"],

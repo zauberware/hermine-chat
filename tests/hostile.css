@@ -12,10 +12,7 @@ body {
   text-transform: uppercase;
 }
 
-button,
-img,
-svg,
-textarea {
+body * {
   margin: 20px !important;
   height: 90px !important;
   border: 6px solid red !important;
