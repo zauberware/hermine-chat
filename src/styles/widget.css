@@ -1,0 +1,117 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) theme(inline);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../components";
+
+/* px, because the page decides what a rem is. The scales are reset, so that a
+   class with a rem value does not exist.
+   inline, because a rule of the page on * would win over variables on :host. */
+@theme inline {
+  --spacing: 4px;
+
+  --breakpoint-*: initial;
+  --breakpoint-xs: 481px;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+
+  --container-*: initial;
+  --container-xs: 320px;
+  --container-sm: 384px;
+  --container-md: 448px;
+  --container-lg: 512px;
+  --container-2xl: 672px;
+
+  --text-*: initial;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+
+  --radius-*: initial;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-card: 18px;
+  --radius-panel: 20px;
+  --radius-pill: 999px;
+
+  --font-sans:
+    "Hermine Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Hermine Onest", ui-sans-serif, system-ui, sans-serif;
+
+  --color-*: initial;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-ring: var(--ring);
+  --color-ring-soft: var(--ring-soft);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-placeholder: var(--placeholder);
+}
+
+/* A wrapper instead of :host, because rules of the page win over :host.
+   Fixed, so that it takes no room in the page. */
+.widget-root {
+  all: initial;
+  visibility: inherit;
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 9999;
+  font: 400 14px/1.5 --theme(--font-sans);
+  color: var(--foreground);
+
+  /* Set by the button. A variable of the same name on the page must not get here. */
+  --widget-top: initial;
+  --widget-right: initial;
+  --widget-bottom: initial;
+
+  /* Light colours of the hermine design system. */
+  --background: #ffffff;
+  --foreground: #1c1c1c;
+  --card: #fdfcf8;
+  --card-foreground: #1c1c1c;
+  --popover: #fdfcf8;
+  --popover-foreground: #1c1c1c;
+  --muted: #f7f4ef;
+  --muted-foreground: #6b6b66;
+  --border: #eee8de;
+  --border-strong: #ddd8cf;
+  --input: #eee8de;
+  --primary: #a01f53;
+  --primary-foreground: #ffffff;
+  --primary-hover: #931548;
+  --primary-soft: rgb(160 31 83 / 8%);
+  --ring: rgb(160 31 83 / 35%);
+  --ring-soft: rgb(160 31 83 / 10%);
+  --accent: #f7f4ef;
+  --accent-foreground: #1c1c1c;
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+  --placeholder: #a8a29b;
+  --shadow-panel: 0 18px 50px rgb(76 64 50 / 10%), 0 2px 8px rgb(76 64 50 / 5%);
+  --shadow-pop: 0 18px 50px rgb(76 64 50 / 14%), 0 2px 8px rgb(76 64 50 / 6%);
+  --shadow-bubble: 0 10px 30px rgb(76 64 50 / 8%);
+  --shadow-float: 0 12px 28px rgb(76 64 50 / 14%);
+  --shadow-menu: 0 22px 60px rgb(76 64 50 / 16%);
+}

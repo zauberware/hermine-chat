@@ -5,7 +5,7 @@ import {
 } from "@sentry/browser";
 import type { Event } from "@sentry/browser";
 import { uuid4 } from "@sentry/utils";
-import packageJson from "../../package.json";
+import { version } from "../../package.json";
 
 // The widget runs inside pages we do not own. `Sentry.init()` and even a scope
 // of our own share state with a Sentry on the page: its user and tags would end
@@ -42,7 +42,7 @@ const send = (key: string, event: Event) => {
     timestamp: Date.now() / 1000,
     platform: "javascript",
     environment: "production",
-    release: packageJson.version,
+    release: version,
     request: {
       // Without the query string, it can hold personal data of the visitor.
       url: window.location.origin + window.location.pathname,

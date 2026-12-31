@@ -1,59 +1,61 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import FloatingContainer from "./components/floatingContainer";
-import SettingsContextProvider, { ISettings } from "./context";
-import "./styles.css";
-import "./utils/i18n";
+import { Launcher } from "./components/Launcher";
+// With .js, or TypeScript projects with "nodenext" do not find our types.
+import { adoptSettings, type ISettings } from "./settings.js";
+import { actionColourTokens } from "./styles/actionColour";
+import { loadFonts } from "./styles/fonts";
+import { createWidgetStyles } from "./styles/widgetStyles";
 import { startErrorReporting } from "./utils/errorReporting";
 
-const HermineChat = (settings: ISettings) => {
-  startErrorReporting();
-  const defaultSettings = {
-    location: "bottom",
-    target: "https://app.hermine.ai",
-    buttonColor: "white",
-    buttonBackgroundColor: "#6B7280",
-    floatingButtonBackgroundColor: "#6B7280",
-    floatingButtonIconColor: "white",
-    messageColor: "white",
-    messageBackgroundColor: "#6B7280",
-    aiMessageBackgroundColor: "#F3F4F6",
-    aiMessageTextColor: "#374151",
-    messageTextColor: "#374151",
-    chatBackgroundColor: "white",
-    chatTitleColor: "#1F2937",
-    chatSubTitleColor: "#6B7280",
-    chatDescriptionColor: "#6B7280",
-    shadow: "large" as const,
-    fullScreenEnabled: true,
-  };
-  const mergedSettings = {
-    ...defaultSettings,
-    ...settings,
-  } as ISettings;
+export type { ISettings };
 
+function mount(given: ISettings) {
+  const { settings, actionColours, unused } = adoptSettings(given);
+  if (unused.length > 0) {
+    console.info(
+      `HermineChat: settings without effect in version 2: ${unused.join(", ")}.`,
+    );
+  }
+
+  const host = document.createElement("div");
+  host.id = "hermine-chat-container";
+  host.className = "hermine-chat-container";
+  // Not rendered. Without it, a rule of the page for div:empty would hide the widget.
+  host.textContent = " ";
+  const shadow = host.attachShadow({ mode: "open" });
+  shadow.adoptedStyleSheets = [createWidgetStyles()];
+  loadFonts();
+
+  document.body.append(host);
+  const tokens = actionColourTokens(actionColours, shadow);
+  const root = shadow.appendChild(document.createElement("div"));
+  root.className = "widget-root";
+  for (const [name, value] of Object.entries(tokens)) {
+    root.style.setProperty(name, value);
+  }
+  createRoot(root).render(
+    <StrictMode>
+      <Launcher settings={settings} />
+    </StrictMode>,
+  );
+}
+
+export const HermineChat = (settings: ISettings) => {
+  startErrorReporting();
   try {
-    const div = document.createElement("div");
-    div.id = "hermine-chat-container";
-    div.className = "hermine-chat-container";
-    document.body.appendChild(div);
-    const root = createRoot(div);
-    root.render(
-      <StrictMode>
-        <SettingsContextProvider settings={mergedSettings}>
-          <FloatingContainer />
-        </SettingsContextProvider>
-      </StrictMode>
-    );
-  } catch {
-    console.error(
-      "Could not mount react component. Add an element with id 'hermine-chat-container'."
-    );
+    mount(settings);
+  } catch (error) {
+    // The page goes on without the widget, for example in a browser that is too old.
+    console.error("HermineChat: the widget could not start.", error);
   }
 };
 
-declare const window: any;
+declare global {
+  interface Window {
+    HermineChat: typeof HermineChat;
+  }
+}
 window.HermineChat = HermineChat;
 
-export { HermineChat };
 export default HermineChat;
