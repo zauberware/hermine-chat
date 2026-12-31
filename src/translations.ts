@@ -98,6 +98,15 @@ const de = {
   messages: "Unterhaltung",
   microphoneWaiting: "Bitte erlauben Sie Ihrem Browser den Zugriff auf das Mikrofon.",
   newConversation: "Neue Unterhaltung",
+  newDelete: "Löschen und neu beginnen",
+  newEndsCall: "Ihr laufender Sprachanruf wird dabei beendet.",
+  newKeep: "Ohne Löschen neu beginnen",
+  newStart: "Neu beginnen",
+  newText:
+    "Den bisherigen Chat können Sie danach hier nicht mehr öffnen oder herunterladen. Sie können ihn jetzt endgültig vom Server löschen. Sonst bleibt er dort gespeichert, und Sie können ihn später nicht mehr selbst löschen.",
+  newTextStays:
+    "Den bisherigen Chat können Sie danach hier nicht mehr öffnen. Er bleibt auf dem Server gespeichert.",
+  newTitle: "Neue Unterhaltung beginnen?",
   noticeTitle: "Datenschutzhinweis",
   openInNewTab: "Chatseite in neuem Tab öffnen, ohne diese Unterhaltung",
   poweredBy: "Bereitgestellt von",
@@ -240,6 +249,15 @@ const en: typeof de = {
   messages: "Conversation",
   microphoneWaiting: "Please allow your browser to use the microphone.",
   newConversation: "New conversation",
+  newDelete: "Delete and start new",
+  newEndsCall: "This ends your current voice call.",
+  newKeep: "Start new without deleting",
+  newStart: "Start new",
+  newText:
+    "After this you can no longer open or download the previous chat here. You can permanently delete it from the server now. Otherwise it stays stored there, and you cannot delete it yourself later.",
+  newTextStays:
+    "After this you can no longer open the previous chat here. It stays stored on the server.",
+  newTitle: "Start a new conversation?",
   noticeTitle: "Privacy notice",
   openInNewTab: "open the chat page in a new tab, without this conversation",
   poweredBy: "Powered by",

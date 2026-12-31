@@ -232,6 +232,36 @@ it("calls the assistant, mutes, hangs up and shows what was said", async () => {
   expect(button("Anrufen")).toBeTruthy();
 });
 
+it("says that a new conversation ends the call, and hangs up before the chat is deleted", async () => {
+  await open();
+  await click("Anrufen");
+  // Without a call there is nothing to lose yet.
+  await click("Neue Unterhaltung");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await click("Anrufen");
+  await click("Anruf starten");
+  await Peer.last.becomes("connected");
+
+  await click("Neue Unterhaltung");
+  const question = screen.getByRole("alertdialog");
+  expect(question.textContent).toContain("laufender Sprachanruf wird dabei beendet");
+  await click("Abbrechen");
+  expect(track.stop).not.toHaveBeenCalled();
+
+  await click("Neue Unterhaltung");
+  let hungUp: boolean | undefined;
+  const answer = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (url, init) => {
+    if (init?.method !== "DELETE") return answer(url, init);
+    hungUp = Peer.last.close.mock.calls.length > 0;
+    return Response.json({ status: "deleted" });
+  });
+  await click("Löschen und neu beginnen");
+  expect(hungUp).toBe(true);
+  expect(track.stop).toHaveBeenCalled();
+  expect(await screen.findByText("Ihr Chat wurde endgültig gelöscht.")).toBeTruthy();
+});
+
 it.each([
   ["no line is free", CALL + "/7/connect", 503, /keine Leitung frei/],
   ["the line cannot be set up", CALL + "/7/connect", 502, /nicht aufgebaut werden/],

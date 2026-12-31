@@ -9,38 +9,36 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
-import { deleteConversationRemote, exportConversation } from "../api";
-import type { WidgetSettings } from "../settings";
 import { language, t } from "../translations";
-import { createFetchConfig } from "../utils";
 import { Button } from "./Button";
-import { DeleteDialog } from "./DeleteDialog";
 import { Dialog } from "./Dialog";
 import { MarkdownText } from "./MarkdownText";
 
 /** What visitors can do with their data: read the notice, copy the chat id, export and delete. */
 export function PrivacyMenu({
-  settings,
   conversationId,
   notice,
+  exporting,
   onResult,
   onWithdraw,
-  onDeleted,
+  onExport,
+  onDelete,
 }: {
-  settings: WidgetSettings;
-  /** Not set if there is no chat yet. */
+  /** The chat that the actions are for. Not set if there is none yet or the page hides them. */
   conversationId?: string;
   /** The privacy notice the visitor has agreed to. Otherwise it is on the screen anyway. */
   notice?: string;
+  /** The export is on its way. */
+  exporting: boolean;
   /** Something to tell the visitor. */
   onResult: (result: ReactNode) => void;
   /** Takes the consent back. */
   onWithdraw: () => void;
-  onDeleted: () => void;
+  onExport: () => void;
+  /** Asks before it deletes anything. */
+  onDelete: () => void;
 }) {
-  const [open, setOpen] = useState<"menu" | "notice" | "deletion">();
-  const [exporting, setExporting] = useState(false);
+  const [open, setOpen] = useState<"menu" | "notice">();
   const menu = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const isOpen = open === "menu";
@@ -73,38 +71,6 @@ export function PrivacyMenu({
     }
   };
 
-  const download = async (conversationId: string) => {
-    onResult(t("exporting"));
-    setExporting(true);
-    const { target, agentSlug, accountId } = settings;
-    const outcome = await exportConversation(
-      conversationId,
-      target,
-      createFetchConfig(agentSlug, accountId),
-    ).catch(() => undefined);
-    setExporting(false);
-    onResult(
-      outcome === "exported" ? (
-        t("exported")
-      ) : (
-        <span className="text-destructive">{t(outcome ?? "exportFailed")}</span>
-      ),
-    );
-  };
-
-  const deleteChat = async (conversationId: string) => {
-    const outcome = await deleteConversationRemote(conversationId, settings).catch(
-      () => undefined,
-    );
-    if (outcome) {
-      // First, because the dialog gives the focus back to the menu.
-      flushSync(close);
-      onResult(t(outcome));
-      onDeleted();
-    }
-    return outcome !== undefined;
-  };
-
   const item = (
     Icon: LucideIcon,
     label: string,
@@ -130,9 +96,7 @@ export function PrivacyMenu({
     </li>
   );
 
-  /** The chat that the actions are for. */
-  const chat = settings.privacyActionsEnabled === false ? undefined : conversationId;
-  if (!notice && !chat) return null;
+  if (!notice && !conversationId) return null;
   return (
     <>
       <div
@@ -175,20 +139,20 @@ export function PrivacyMenu({
               <>
                 {item(FileText, t("showNotice"), () => setOpen("notice"))}
                 {item(ShieldOff, t("withdraw"), () => {
-                  onResult(t(chat ? "withdrawnChatStays" : "withdrawn"));
+                  onResult(t(conversationId ? "withdrawnChatStays" : "withdrawn"));
                   onWithdraw();
                 })}
               </>
             )}
-            {chat && (
+            {conversationId && (
               <>
-                {item(Copy, t("copyId"), () => copyId(chat))}
-                {item(Download, t("export"), !exporting && (() => download(chat)))}
+                {item(Copy, t("copyId"), () => copyId(conversationId))}
+                {item(Download, t("export"), !exporting && onExport)}
                 {item(
                   Trash2,
                   t("deleteChat"),
                   // Not before the visitor has the copy.
-                  !exporting && (() => setOpen("deletion")),
+                  !exporting && onDelete,
                   "text-destructive not-aria-disabled:hover:bg-destructive not-aria-disabled:hover:text-destructive-foreground",
                 )}
               </>
@@ -209,9 +173,6 @@ export function PrivacyMenu({
         >
           <MarkdownText>{notice}</MarkdownText>
         </Dialog>
-      )}
-      {open === "deletion" && chat && (
-        <DeleteDialog onDelete={() => deleteChat(chat)} onClose={close} />
       )}
     </>
   );

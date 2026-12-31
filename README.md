@@ -83,6 +83,7 @@ If the agent allows public voice calls, visitors can talk to the assistant. The 
 | The visitor opens the chat | The name, the texts, the picture and the privacy notice of the agent are loaded, if they are not there yet. |
 | The visitor agrees to the privacy notice | Only now hermine.ai creates a chat, which holds the IP address of the visitor, and the widget opens a live connection (WebSocket) for the answers. A chat from an earlier visit is loaded instead of creating one. |
 | The visitor closes the chat or withdraws the consent | The live connection ends. The chat stays on hermine.ai until the visitor deletes it or its storage time there is over. |
+| The visitor starts a new conversation | A new chat takes the place of the last one, which the widget then forgets. If the last one has messages, the widget asks first and offers to delete it on hermine.ai. With `privacyActionsEnabled: false` it asks without that offer. |
 
 If there is no privacy notice, there is nothing to agree to, and the chat is created when the visitor opens the chat window. hermine.ai sends a default notice for agents without one of their own.
 

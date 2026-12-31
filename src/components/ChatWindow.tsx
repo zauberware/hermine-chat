@@ -6,17 +6,26 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import type { IAgent, IConversation } from "../api";
+import { flushSync } from "react-dom";
+import {
+  deleteConversationRemote,
+  exportConversation,
+  type IAgent,
+  type IConversation,
+} from "../api";
 import type { WidgetSettings } from "../settings";
 import { storedConversations } from "../storedConversation";
 import { language, t } from "../translations";
+import { createFetchConfig } from "../utils";
 import { canCall } from "../useCall";
 import type { useConsent } from "../useConsent";
 import type { useLoaded } from "../useLoaded";
 import { Button } from "./Button";
 import { Chat } from "./Chat";
+import { DeleteDialog } from "./DeleteDialog";
 import { Header } from "./Header";
 import { HermineCredit } from "./HermineCredit";
+import { NewConversationDialog } from "./NewConversationDialog";
 import { PrivacyMenu } from "./PrivacyMenu";
 import { Welcome } from "./Welcome";
 
@@ -72,6 +81,61 @@ export function ChatWindow({
   const calling = !!ready && callIn === conversation.conversationId;
   /** Set by the view of a call. */
   const escape = useRef<() => void>(undefined);
+  /** Set by the chat and the call. */
+  const atStake = useRef({ chat: false, call: false });
+  const [question, setQuestion] = useState<"delete" | "new" | "newInCall">();
+  const [exporting, setExporting] = useState(false);
+  /** Whoever does not agree again can still download and delete the last chat. */
+  const conversationId =
+    conversation?.conversationId ?? storedConversations(settings)[0]?.id;
+  const withActions = settings.privacyActionsEnabled !== false;
+
+  const download = async (id: string) => {
+    setResult(t("exporting"));
+    setExporting(true);
+    const { target, agentSlug, accountId } = settings;
+    const outcome = await exportConversation(
+      id,
+      target,
+      createFetchConfig(agentSlug, accountId),
+    ).catch(() => undefined);
+    setExporting(false);
+    setResult(
+      outcome === "exported" ? (
+        t("exported")
+      ) : (
+        <span className="text-destructive">{t(outcome ?? "exportFailed")}</span>
+      ),
+    );
+  };
+  /** Resolves to false if it is still there. */
+  const deleteChat = async (id: string) => {
+    const outcome = await deleteConversationRemote(id, settings).catch(
+      () => undefined,
+    );
+    if (outcome) {
+      // First, because the dialog gives the focus back to a button.
+      flushSync(() => setQuestion(undefined));
+      keepFocus();
+      setResult(t(outcome));
+      takeAlong.current = "";
+      chat.forget();
+    }
+    return outcome !== undefined;
+  };
+  const startNew = () => {
+    clearResult();
+    setCallIn(undefined);
+    chat.startNew();
+  };
+  const askForNew = () => {
+    // A chat that could not be loaded may have content.
+    const unknown = status === "failed" && conversationId !== undefined;
+    if (atStake.current.call) setQuestion("newInCall");
+    else if (atStake.current.chat || unknown) setQuestion("new");
+    else startNew();
+  };
+
   // Old news when the chat is opened again.
   useLayoutEffect(
     () => () => {
@@ -109,12 +173,8 @@ export function ChatWindow({
         fullScreen={fullScreen}
         onFullScreen={onFullScreen}
         onNewConversation={
-          accepted && status !== "loading"
-            ? () => {
-                clearResult();
-                chat.startNew();
-              }
-            : undefined
+          // Not before the visitor has the copy.
+          accepted && status !== "loading" && !exporting ? askForNew : undefined
         }
         onCall={
           ready && conversation.voice?.call && !calling && canCall()
@@ -179,12 +239,12 @@ export function ChatWindow({
             takeAlong={takeAlong}
             onStartNew={() => {
               keepFocus();
-              clearResult();
-              chat.startNew();
+              startNew();
             }}
             title={title}
             calling={calling}
             escape={escape}
+            atStake={atStake}
             onCallEnd={() => {
               keepFocus();
               setCallIn(undefined);
@@ -203,28 +263,50 @@ export function ChatWindow({
         <div className="flex flex-wrap items-center">
           {agent && (!accepted || ready) && (
             <PrivacyMenu
-              settings={settings}
-              // Whoever does not agree again can still delete the last chat.
-              conversationId={
-                conversation?.conversationId ?? storedConversations(settings)[0]?.id
-              }
+              conversationId={withActions ? conversationId : undefined}
               notice={accepted ? agent.privacyDisclaimer?.trim() : undefined}
+              exporting={exporting}
               onResult={setResult}
               onWithdraw={() => {
                 keepFocus();
                 setCallIn(undefined);
                 consent.withdraw();
               }}
-              onDeleted={() => {
-                keepFocus();
-                takeAlong.current = "";
-                chat.forget();
-              }}
+              onExport={() => download(conversationId!)}
+              onDelete={() => setQuestion("delete")}
             />
           )}
           <HermineCredit />
         </div>
       </div>
+      {question === "delete" && (
+        <DeleteDialog
+          onDelete={() => deleteChat(conversationId!)}
+          onClose={() => setQuestion(undefined)}
+        />
+      )}
+      {(question === "new" || question === "newInCall") && (
+        <NewConversationDialog
+          endsCall={question === "newInCall"}
+          onDelete={
+            withActions
+              ? () => {
+                  // Hangs up first, or the voice server would go on writing into the chat.
+                  flushSync(() => {
+                    setCallIn(undefined);
+                    setQuestion("new");
+                  });
+                  return deleteChat(conversationId!);
+                }
+              : undefined
+          }
+          onStart={() => {
+            setQuestion(undefined);
+            startNew();
+          }}
+          onClose={() => setQuestion(undefined)}
+        />
+      )}
     </div>
   );
 }

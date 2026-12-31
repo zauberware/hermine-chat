@@ -27,6 +27,7 @@ export function Chat({
   title,
   calling,
   escape,
+  atStake,
   onCallEnd,
 }: {
   settings: WidgetSettings;
@@ -44,6 +45,8 @@ export function Chat({
   calling: boolean;
   /** What the Escape key does while calling. */
   escape: RefObject<(() => void) | undefined>;
+  /** What the visitor would leave behind with a new conversation. */
+  atStake: RefObject<{ chat: boolean; call: boolean }>;
   onCallEnd: () => void;
 }) {
   const {
@@ -64,6 +67,15 @@ export function Chat({
     const texts = [...unsent.map(({ message }) => message.result), draft];
     takeAlong.current = failure === "gone" ? texts.join("\n").trim() : "";
   });
+  /** Not only a welcome, which no visitor would miss. */
+  const hasContent =
+    unsent.length > 0 || messages.some(({ message_type }) => message_type !== "ai");
+  useLayoutEffect(() => {
+    atStake.current.chat = hasContent && failure !== "gone";
+    return () => {
+      atStake.current.chat = false;
+    };
+  }, [hasContent, failure]);
   const field = useRef<HTMLTextAreaElement>(null);
   const dictation = useDictation(server, (text) => {
     flushSync(() =>
@@ -108,6 +120,7 @@ export function Chat({
         image={agent.imageUrl}
         answering={running}
         escape={escape}
+        atStake={atStake}
         onOver={() => {
           reload();
           setTimeout(reload, LAST_WORDS_MS);

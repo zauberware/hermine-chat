@@ -5,12 +5,15 @@ import {
   chat,
   cors,
   customerPolicy,
+  expectNoViolations,
   HERMINE,
   IMAGE,
   launcher,
+  log,
   openAndAccept,
   openCustomerPage,
 } from "./customerPage";
+import { QUESTION, startHermine } from "./hermine";
 
 test.use({ locale: "de-DE" });
 
@@ -223,6 +226,60 @@ for (const width of [1280, 375]) {
         localStorage.getItem("hermine_chat_conversation:account/agent"),
       ),
     ).toBe('{"id":"2","token":"token"}');
+  });
+}
+
+for (const width of [1280, 375]) {
+  test(`asks before a new conversation leaves the last one behind, ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    const hermine = await startHermine(page);
+    await openCustomerPage(page, { policy: customerPolicy });
+    const deleted: string[] = [];
+    await page.route(/\/chat\/conversations\/\d+$/, async (route, request) => {
+      if (request.method() !== "DELETE") return route.fallback();
+      deleted.push(request.url());
+      return route.fulfill({ json: {}, headers: cors });
+    });
+    let id = 1;
+    await page.route(`${HERMINE}/c/*/*/new`, (route) =>
+      route.fulfill({
+        json: { conversation_id: String(id++), ownership_token: "token" },
+        headers: cors,
+      }),
+    );
+    const startNew = chat(page).getByRole("button", { name: "Neue Unterhaltung" });
+    const question = page.getByRole("alertdialog");
+    await openAndAccept(page);
+    await chat(page).getByRole("button", { name: QUESTION }).click();
+    await hermine.finish("Ab 8 Uhr.");
+    await expect(log(page)).toContainText("Ab 8 Uhr.");
+
+    await startNew.click();
+    await expect(question).toContainText("endgültig vom Server löschen");
+    // Enter must neither delete anything nor leave the chat.
+    await expect(question.getByText("Abbrechen")).toBeFocused();
+    for (const button of await question.getByRole("button").all()) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+    }
+    await expectNoViolations(page, "question");
+    await page.keyboard.press("Escape");
+    await expect(log(page)).toContainText("Ab 8 Uhr.");
+    await expect(startNew).toBeFocused();
+
+    await startNew.click();
+    await question.getByText("Löschen und neu beginnen").click();
+    await expect(chat(page)).toContainText("Chat wurde endgültig gelöscht");
+    await expect(log(page)).not.toContainText("Ab 8 Uhr.");
+    expect(deleted).toEqual([`${HERMINE}/chat/conversations/1`]);
+
+    // Nothing was asked yet.
+    await expect(chat(page).getByRole("textbox")).toBeVisible();
+    await startNew.click();
+    await expect.poll(() => id).toBe(4);
+    await expect(question).toBeHidden();
+    expect(deleted).toHaveLength(1);
   });
 }
 
