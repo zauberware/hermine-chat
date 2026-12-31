@@ -82,6 +82,7 @@ export const show = (
       title="Bürgerservice"
       calling={calling}
       escape={{ current: undefined }}
+      atStake={{ current: { chat: false, call: false } }}
       onCallEnd={() => {}}
     />
   );

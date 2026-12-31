@@ -97,7 +97,7 @@ it.each([200, 404])(
       sentiment: "positive",
       comment: MESSAGE,
     }).catch(() => {});
-    await exportConversation(CONVERSATION_ID, TARGET, config);
+    await exportConversation(CONVERSATION_ID, AGENT);
     await deleteConversationRemote(CONVERSATION_ID, AGENT);
 
     const output = JSON.stringify(written.map(({ mock }) => mock.calls));

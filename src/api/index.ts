@@ -286,8 +286,7 @@ const withOwnershipToken = (
 // "gone": the server does not know it, or its agent is no longer public.
 export const exportConversation = async (
   conversationId: string,
-  baseUrl: string,
-  fetchConfig: RequestInit
+  { accountId, agentSlug, target }: WidgetSettings
 ): Promise<"exported" | "gone" | undefined> => {
   const token = getOwnershipToken(conversationId);
   if (!token) {
@@ -295,8 +294,9 @@ export const exportConversation = async (
     return undefined;
   }
 
+  const fetchConfig = createFetchConfig(agentSlug, accountId);
   const response = await request(
-    `${baseUrl}/chat/conversations/${conversationId}/export`,
+    `${target}/chat/conversations/${conversationId}/export`,
     {
       ...fetchConfig,
       method: "GET",

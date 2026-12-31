@@ -316,7 +316,7 @@ it("asks again after the consent was withdrawn, here or in another tab", async (
   await openMenu();
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Wann haben Sie" } });
   click("Zustimmung widerrufen");
-  expect(screen.getByText(/^Ihre Zustimmung ist widerrufen. Der bisherige Chat/)).toBeTruthy();
+  expect(screen.getByText("Ihre Zustimmung ist widerrufen.")).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(document.activeElement).toBe(chat());
   expect(disconnect).toHaveBeenCalledOnce();
@@ -477,6 +477,116 @@ it("starts a new conversation and stays open", async () => {
     ]),
   );
   expect(storedId()).toBe("2");
+});
+
+/** Opens a conversation in which the visitor has asked something. */
+const openAsked = async (
+  settings?: Partial<ISettings>,
+  respond: () => Response = () => Response.json({ status: "deleted" }),
+) => {
+  localStorage.setItem(CONVERSATION, '{"id":"7","token":"token"}');
+  let id = 7;
+  fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
+    if (init.method === "DELETE") return respond();
+    if (url.endsWith("/new")) id++;
+    if (!url.endsWith("/conversations/7")) return answer(String(id))(url);
+    const asked = { id: "q", message_type: "user", result: "Wo?", is_finished: true };
+    return Response.json({ messages: [asked] });
+  });
+  await openLoaded(settings);
+  await screen.findByText("Wo?");
+  fetchMock.mockClear();
+};
+const question = () => screen.queryByRole("alertdialog");
+
+it("asks before a new conversation leaves one with messages behind", async () => {
+  await openAsked();
+  click("Neue Unterhaltung");
+  expect(question()!.textContent).toContain("später nicht mehr selbst löschen");
+  expect(question()!.textContent).not.toContain("Sprachanruf");
+  click("Abbrechen");
+  expect(question()).toBeNull();
+  expect(screen.getByText("Wo?")).toBeTruthy();
+  expect(requested()).toEqual([]);
+
+  click("Neue Unterhaltung");
+  click("Ohne Löschen neu beginnen");
+  expect(question()).toBeNull();
+  await screen.findByRole("textbox");
+  expect(requested()).toEqual(["/c/account/agent/new", "/chat/conversations/8"]);
+  expect(deletions()).toHaveLength(0);
+  expect(storedId()).toBe("8");
+});
+
+it("deletes the last conversation before the new one on request, and stays when that fails", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  let status = 500;
+  await openAsked({}, () => new Response("{}", { status }));
+  click("Neue Unterhaltung");
+  click("Löschen und neu beginnen");
+  expect(await screen.findByText(/konnte nicht gelöscht werden/)).toBeTruthy();
+  expect(screen.getByText("Wo?")).toBeTruthy();
+  expect(storedId()).toBe("7");
+
+  status = 200;
+  click("Löschen und neu beginnen");
+  await screen.findByRole("textbox");
+  expect(await screen.findByText("Ihr Chat wurde endgültig gelöscht.")).toBeTruthy();
+  expect(question()).toBeNull();
+  expect(requested()).toEqual([
+    "/chat/conversations/7",
+    "/chat/conversations/7",
+    "/c/account/agent/new",
+    "/chat/conversations/8",
+  ]);
+  expect(deletions()).toHaveLength(2);
+});
+
+it("offers no deletion before a new conversation where the page hides it", async () => {
+  await openAsked({ privacyActionsEnabled: false });
+  click("Neue Unterhaltung");
+  expect(question()!.textContent).toContain("bleibt auf dem Server gespeichert");
+  expect(screen.queryByRole("button", { name: /[Ll]öschen/ })).toBeNull();
+  click("Neu beginnen");
+  await vi.waitFor(() => expect(storedId()).toBe("8"));
+  expect(deletions()).toHaveLength(0);
+});
+
+it.each([
+  [true, "Der bisherige Chat bleibt gespeichert, bis Sie ihn hier unter „Datenschutz“ löschen."],
+  [false, "Der bisherige Chat bleibt auf dem Server gespeichert."],
+])("says after a withdrawal what is still stored, with the actions: %s", async (privacyActionsEnabled, text) => {
+  await openAsked({ privacyActionsEnabled });
+  click("Datenschutz");
+  click("Zustimmung widerrufen");
+  expect(screen.getByText(`Ihre Zustimmung ist widerrufen. ${text}`)).toBeTruthy();
+});
+
+it("asks also when the last conversation of version 1 could not be loaded", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  localStorage.setItem("hermine_conversation_ids", '["7"]');
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/7") ? new Response(null, { status: 500 }) : answer("8")(url),
+  );
+  await openLoaded();
+  await screen.findByText(/konnte nicht geladen werden/);
+  click("Neue Unterhaltung");
+  expect(question()).toBeTruthy();
+  // It can be with another agent.
+  expect(screen.queryByRole("button", { name: "Löschen und neu beginnen" })).toBeNull();
+});
+
+it("asks also when the last conversation could not be loaded", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  localStorage.setItem(CONVERSATION, '{"id":"7","token":"token"}');
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/7") ? new Response(null, { status: 500 }) : answer("8")(url),
+  );
+  await openLoaded();
+  await screen.findByText(/konnte nicht geladen werden/);
+  click("Neue Unterhaltung");
+  expect(question()).toBeTruthy();
+  expect(storedId()).toBe("7");
 });
 
 it("keeps the last conversation until there is a new one", async () => {
@@ -892,6 +1002,9 @@ it("does not delete what is still being downloaded", async () => {
   click("Chat endgültig löschen");
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(screen.getByText(/^Ihre Daten werden/)).toBeTruthy();
+  // A new conversation would leave it behind, too.
+  const next = screen.getByRole("button", { name: "Neue Unterhaltung" });
+  expect(next.getAttribute("aria-disabled")).toBe("true");
 
   await act(async () => finish(Response.json({})));
   expect(screen.getByText("Ihre Daten wurden heruntergeladen.")).toBeTruthy();

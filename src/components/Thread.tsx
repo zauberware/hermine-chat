@@ -16,6 +16,11 @@ import { TypingIndicator } from "./TypingIndicator";
 /** So close to the end, the thread follows the answer. */
 const END_PX = 64;
 
+/** Not with only a welcome in it, which no visitor would miss. */
+export const hasStarted = (messages: IMessage[], unsent: UnsentQuestion[]) =>
+  unsent.length > 0 ||
+  messages.some(({ message_type }) => ["user", "voice_call"].includes(message_type));
+
 export function Thread({
   messages,
   unsent,
@@ -48,10 +53,7 @@ export function Thread({
   const [atEnd, setAtEnd] = useState(true);
   const last = messages.at(-1);
   const start = messages.findIndex(({ message_type }) => message_type === "user");
-  const started =
-    start >= 0 ||
-    unsent.length > 0 ||
-    messages.some(({ message_type }) => message_type === "voice_call");
+  const started = hasStarted(messages, unsent);
   // The last question and its answer.
   const steps = messages.slice(-2).flatMap((message) => [...(message.steps?.values() ?? [])]);
   const working = steps.some(({ state }) => state === "running");

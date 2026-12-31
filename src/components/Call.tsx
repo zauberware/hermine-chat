@@ -17,6 +17,7 @@ export function Call({
   image,
   answering,
   escape,
+  atStake,
   onOver,
   onClose,
 }: {
@@ -27,6 +28,7 @@ export function Call({
   answering: boolean;
   /** What the Escape key does, wherever the focus is in the chat. */
   escape: RefObject<(() => void) | undefined>;
+  atStake: RefObject<{ call: boolean }>;
   /** There was a call, and it is over. */
   onOver: () => void;
   /** Ends the call too. */
@@ -47,6 +49,12 @@ export function Call({
     // During a call it would hang up by accident.
     escape.current = active ? undefined : onClose;
   });
+  useLayoutEffect(() => {
+    atStake.current.call = active;
+    return () => {
+      atStake.current.call = false;
+    };
+  }, [active]);
   // The button that was clicked is gone.
   useLayoutEffect(() => view.current?.focus({ preventScroll: true }), []);
   useLayoutEffect(() => {

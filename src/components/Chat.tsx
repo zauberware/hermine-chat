@@ -9,7 +9,7 @@ import { useReadAloud } from "../useReadAloud";
 import { Button } from "./Button";
 import { Call } from "./Call";
 import { Composer } from "./Composer";
-import { Thread } from "./Thread";
+import { hasStarted, Thread } from "./Thread";
 
 /** After a call, the server gets the last words a moment later. */
 const LAST_WORDS_MS = 2000;
@@ -27,6 +27,7 @@ export function Chat({
   title,
   calling,
   escape,
+  atStake,
   onCallEnd,
 }: {
   settings: WidgetSettings;
@@ -44,6 +45,8 @@ export function Chat({
   calling: boolean;
   /** What the Escape key does while calling. */
   escape: RefObject<(() => void) | undefined>;
+  /** What the visitor would leave behind with a new conversation. */
+  atStake: RefObject<{ chat: boolean; call: boolean }>;
   onCallEnd: () => void;
 }) {
   const {
@@ -60,10 +63,17 @@ export function Chat({
     rate,
   } = useMessages(settings, conversation);
   const [draft, setDraft] = useState(takeAlong.current);
+  const started = hasStarted(messages, unsent);
   useLayoutEffect(() => {
     const texts = [...unsent.map(({ message }) => message.result), draft];
     takeAlong.current = failure === "gone" ? texts.join("\n").trim() : "";
   });
+  useLayoutEffect(() => {
+    atStake.current.chat = started && failure !== "gone";
+    return () => {
+      atStake.current.chat = false;
+    };
+  }, [started, failure]);
   const field = useRef<HTMLTextAreaElement>(null);
   const dictation = useDictation(server, (text) => {
     flushSync(() =>
@@ -108,6 +118,7 @@ export function Chat({
         image={agent.imageUrl}
         answering={running}
         escape={escape}
+        atStake={atStake}
         onOver={() => {
           reload();
           setTimeout(reload, LAST_WORDS_MS);

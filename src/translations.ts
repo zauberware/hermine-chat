@@ -98,6 +98,15 @@ const de = {
   messages: "Unterhaltung",
   microphoneWaiting: "Bitte erlauben Sie Ihrem Browser den Zugriff auf das Mikrofon.",
   newConversation: "Neue Unterhaltung",
+  newDelete: "Löschen und neu beginnen",
+  newEndsCall: "Ihr laufender Sprachanruf wird dabei beendet.",
+  newKeep: "Ohne Löschen neu beginnen",
+  newStart: "Neu beginnen",
+  newText:
+    "Den bisherigen Chat können Sie danach hier nicht mehr öffnen. Möchten Sie ihn behalten, laden Sie ihn vorher unter „Datenschutz“ herunter. Ohne Löschen bleibt er auf dem Server gespeichert, und Sie können ihn später nicht mehr selbst löschen.",
+  newTextStays:
+    "Den bisherigen Chat können Sie danach hier nicht mehr öffnen. Er bleibt auf dem Server gespeichert.",
+  newTitle: "Neue Unterhaltung beginnen?",
   noticeTitle: "Datenschutzhinweis",
   openInNewTab: "Chatseite in neuem Tab öffnen, ohne diese Unterhaltung",
   poweredBy: "Bereitgestellt von",
@@ -145,6 +154,8 @@ const de = {
   withdrawn: "Ihre Zustimmung ist widerrufen.",
   withdrawnChatStays:
     "Ihre Zustimmung ist widerrufen. Der bisherige Chat bleibt gespeichert, bis Sie ihn hier unter „Datenschutz“ löschen.",
+  withdrawnChatStored:
+    "Ihre Zustimmung ist widerrufen. Der bisherige Chat bleibt auf dem Server gespeichert.",
   you: "Sie:",
 };
 
@@ -240,6 +251,15 @@ const en: typeof de = {
   messages: "Conversation",
   microphoneWaiting: "Please allow your browser to use the microphone.",
   newConversation: "New conversation",
+  newDelete: "Delete and start new",
+  newEndsCall: "This ends your current voice call.",
+  newKeep: "Start new without deleting",
+  newStart: "Start new",
+  newText:
+    "After this you can no longer open the previous chat here. If you want to keep it, download it first under “Data privacy”. If you do not delete it, it stays stored on the server, and you cannot delete it yourself later.",
+  newTextStays:
+    "After this you can no longer open the previous chat here. It stays stored on the server.",
+  newTitle: "Start a new conversation?",
   noticeTitle: "Privacy notice",
   openInNewTab: "open the chat page in a new tab, without this conversation",
   poweredBy: "Powered by",
@@ -284,6 +304,8 @@ const en: typeof de = {
   withdrawn: "Your consent has been withdrawn.",
   withdrawnChatStays:
     "Your consent has been withdrawn. The previous chat stays stored until you delete it here under “Data privacy”.",
+  withdrawnChatStored:
+    "Your consent has been withdrawn. The previous chat stays stored on the server.",
   you: "You:",
 };
 

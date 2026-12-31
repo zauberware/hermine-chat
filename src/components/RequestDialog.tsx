@@ -7,6 +7,7 @@ import { Dialog } from "./Dialog";
 export function RequestDialog({
   look,
   confirm,
+  other,
   working,
   failed,
   incomplete = false,
@@ -18,6 +19,8 @@ export function RequestDialog({
   look: ComponentProps<typeof Button>["look"];
   /** The text of the button that sends it. */
   confirm: string;
+  /** A second way to go on, which needs no answer of the server. */
+  other?: { label: string; onClick: () => void };
   working: string;
   failed: string;
   /** There is nothing to send yet. */
@@ -45,6 +48,15 @@ export function RequestDialog({
           >
             {t("cancel")}
           </Button>
+          {other && (
+            <Button
+              look="outline"
+              aria-disabled={busy}
+              onClick={busy ? undefined : other.onClick}
+            >
+              {other.label}
+            </Button>
+          )}
           <Button
             look={look}
             aria-disabled={busy || incomplete}
