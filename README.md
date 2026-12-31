@@ -75,7 +75,7 @@ If the agent allows read aloud in the widget, visitors can listen to an answer. 
 
 If the agent allows public voice calls, visitors can talk to the assistant. The button is at the top of the chat once they have agreed to the privacy notice. A call needs HTTPS and the microphone too, with the same `Permissions-Policy`, but no change of your Content Security Policy. It ends when the visitor closes the chat or leaves the page. What was said is in the chat afterwards.
 
-If your page is shown in an `<iframe>`, that element needs `allow="microphone"` for both. Chrome and Edge tell the widget when a page forbids the microphone: the buttons are missing then, and a line in the browser console says why.
+If your page is shown in an `<iframe>`, that element needs `allow="microphone"` for dictation and calls. If the page around it sends a `Permissions-Policy` too, that has to name the origin of your page, for example `microphone=(self "https://www.customer.example")`. Chrome and Edge tell the widget when a page forbids the microphone: the buttons are missing then, and a line in the browser console says why.
 
 ### What is loaded and stored, and when
 
