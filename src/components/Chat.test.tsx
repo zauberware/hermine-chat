@@ -370,6 +370,17 @@ it("starts a failed answer again and shows the new one", async () => {
   expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
 });
 
+it("does not go back to the last answer that is loaded once more in between", async () => {
+  saved = [message({}), question, failed];
+  show();
+  let start = (_: Response) => {};
+  respond = () => new Promise<Response>((resolve) => (start = resolve));
+  fireEvent.click(button("Erneut versuchen"));
+  await act(async () => channel().connected());
+  await act(async () => start(Response.json({ status: "ok" })));
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
+});
+
 it("keeps a new answer that is faster than the reply to the request", async () => {
   saved = [message({}), question, failed];
   show();
@@ -525,8 +536,9 @@ it("creates only the last answer again, and none without a question or a consent
   const first = message({ id: "a0", result: "Ab 7 Uhr." });
   const last = message({ id: "a1", result: "Ab 8 Uhr." });
   saved = [message({}), { ...question, id: "q0" }, first, question, last];
-  show({}, {}, false).unmount();
+  const withoutConsent = show({}, {}, false);
   expect(screen.queryByRole("button", { name: again })).toBeNull();
+  withoutConsent.unmount();
   show();
   fireEvent.click(button(again));
   expect(screen.queryByText("Ab 8 Uhr.")).toBeNull();
