@@ -1,5 +1,5 @@
 import { FileText, Globe } from "lucide-react";
-import { memo } from "react";
+import { Children, memo, useState, type ReactNode } from "react";
 import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { language, t } from "../translations";
@@ -25,61 +25,96 @@ const textOf = (node: Node): string =>
       : "";
 
 /** The AI often only writes a number as the text of a link, or the address itself. */
-const nameOf = (href: string, text: string) => {
-  if (/\p{L}/u.test(text) && !/^(https?:|www\.)/i.test(text)) return text;
-  let address = href.replace(/^https?:\/\/(www\.)?|[?#].*$|\/$/g, "");
+const isName = (text: string) =>
+  /\p{L}/u.test(text) && !/^(https?:|www\.)/i.test(text);
+
+const nameOf = (address: string) => {
+  const name = isFile(address)
+    ? address.replace(/^.*\/|\?.*$/g, "")
+    : address
+        .replace(/^https?:\/\/(www\.)?/i, "")
+        // The end tells the pages of a site apart, a chip would cut it off.
+        .replace(/\/[^/?]+\/[^?]+\/(?=[^/])/, "/…/");
   try {
-    address = decodeURIComponent(address);
+    return decodeURIComponent(name);
   } catch {
-    // Not in UTF-8. The address is still a name.
+    // Not in UTF-8.
+    return name;
   }
-  return isFile(href) ? address.split("/").at(-1)! : address;
 };
 
 /** Leaves nothing of an answer but a list of the pages and files it links to, if there are any. */
 const onlySources = (target: string) => (tree: { children: Node[] }) => {
-  const sources = new Map<string, Element>();
+  const sources = new Map<string, { href: string; name?: string }>();
   for (const link of linksIn(tree.children)) {
     const href = resolveUrl(String(link.properties.href), target);
+    if (!/^https?:/i.test(href)) continue;
     // Several places of a page or file are one source.
-    const [address] = href.split("#");
-    if (!/^https?:/i.test(href) || sources.has(address)) continue;
-    sources.set(address, {
-      type: "element",
-      tagName: "a",
-      properties: { href },
-      children: [{ type: "text", value: nameOf(href, textOf(link).trim()) }],
-    });
+    const address = href.replace(/\/?(#.*)?$/, "");
+    const source = sources.get(address) ?? { href };
+    const text = textOf(link).trim();
+    if (isName(text)) source.name ??= text;
+    sources.set(address, source);
   }
   const list: Element = {
     type: "element",
     tagName: "ul",
     properties: {},
-    children: [...sources.values()],
+    children: Array.from(sources, ([address, { href, name }]) => ({
+      type: "element",
+      tagName: "a",
+      properties: { href },
+      children: [{ type: "text", value: name ?? nameOf(address) }],
+    })),
   };
   tree.children = sources.size > 0 ? [list] : [];
 };
 
-const COMPONENTS: Components = {
-  ul: ({ children }) => (
-    <ul
+/** So many fit below an answer without pushing it out of sight. */
+const FEW = 4;
+
+function SourceList({ children }: { children?: ReactNode }) {
+  const [all, setAll] = useState(false);
+  const chips = Children.toArray(children);
+  return (
+    <div
       lang={language()}
-      aria-label={t("sources")}
-      className="-mt-2 flex flex-wrap gap-2"
+      className="-mt-2 space-y-1.5 text-xs text-muted-foreground"
     >
-      {children}
-    </ul>
-  ),
+      <p aria-hidden>{t("sources")}</p>
+      <ul aria-label={t("sources")} className="flex flex-wrap gap-2">
+        {all ? chips : chips.slice(0, FEW)}
+        {chips.length > FEW && (
+          <li>
+            <button
+              type="button"
+              aria-expanded={all}
+              onClick={() => setAll(!all)}
+              className="min-h-7 cursor-pointer rounded-md px-1 underline underline-offset-3 transition-colors hover:text-foreground pointer-coarse:min-h-11"
+            >
+              {all ? t("sourcesFew") : `${t("sourcesAll")} (${chips.length})`}
+            </button>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
+const COMPONENTS: Components = {
+  ul: SourceList,
   a: ({ href, children }) => {
     const Icon = isFile(href!) ? FileText : Globe;
     return (
       <li className="max-w-full">
         <Link
           href={href!}
-          className="flex min-h-7 items-center gap-1.5 rounded-pill border border-border bg-card px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
+          className="flex min-h-7 items-center gap-1.5 rounded-pill border border-border bg-card px-2.5 font-semibold transition-colors hover:text-foreground pointer-coarse:min-h-11"
         >
           <Icon className="size-3.5 shrink-0 text-primary-text" />
-          <span className="truncate">{children}</span>
+          <span title={String(children)} className="truncate">
+            {children}
+          </span>
         </Link>
       </li>
     );

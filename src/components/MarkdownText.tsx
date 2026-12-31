@@ -4,7 +4,7 @@ import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { language, t } from "../translations";
 
-/** On the server of hermine.ai. */
+/** A file of the server, not a page. */
 export const isFile = (href: string) =>
   /^https?:\/\/[^/]+\/rails\/active_storage\//.test(href);
 

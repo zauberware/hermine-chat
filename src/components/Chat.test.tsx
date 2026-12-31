@@ -550,6 +550,8 @@ it("lists the links of a finished answer as sources, each address once", async (
     "[2](https://www.rathaus.example/service/zeiten/#montag)",
     `[[3]](${file}#page=3)`,
     `[Satzung](${file}#page=5)`,
+    `[4](${file.replace("abc", "def")})`,
+    "[5](https://rathaus.example/a/b/c/index.php?id=7&from=/d/)",
     "[**Termin** buchen](https://termine.example)",
     "https://rathaus.example/%E4mter",
     "[Mail](mailto:rathaus@rathaus.example)",
@@ -565,7 +567,7 @@ it("lists the links of a finished answer as sources, each address once", async (
       list &&
       within(list)
         .getAllByRole<HTMLAnchorElement>("link")
-        .map(({ textContent, href }) => [textContent, href])
+        .map(({ textContent, href }) => [textContent!.trim(), href])
     );
   };
   await receive({ result: links.join(" ") });
@@ -573,10 +575,23 @@ it("lists the links of a finished answer as sources, each address once", async (
   await receive({ result: links.join(" "), is_finished: true });
   expect(sources()).toEqual([
     ["rathaus.example/service/zeiten", "https://www.rathaus.example/service/zeiten/"],
-    ["Satzung Stadt.pdf", `https://hermine.example${file}#page=3`],
+    ["Satzung", `https://hermine.example${file}#page=3`],
+    [
+      "Satzung Stadt.pdf",
+      `https://hermine.example${file.replace("abc", "def")}?disposition=attachment`,
+    ],
+    [
+      "rathaus.example/…/index.php?id=7&from=/d",
+      "https://rathaus.example/a/b/c/index.php?id=7&from=/d/",
+    ],
+  ]);
+  fireEvent.click(button("Alle anzeigen (6)"));
+  expect(sources()!.slice(4)).toEqual([
     ["Termin buchen", "https://termine.example/"],
     ["rathaus.example/%E4mter", "https://rathaus.example/%E4mter"],
   ]);
+  fireEvent.click(button("Weniger anzeigen"));
+  expect(sources()).toHaveLength(4);
 
   await receive({ result: "Ab 8 Uhr.", is_finished: true });
   expect(sources()).toBeNull();
