@@ -248,9 +248,8 @@ it("keeps the token of a conversation that the server does not find for a deleti
   storeAsVersion1("from-1");
   const b = await load(agent("b"));
   hermineWith({});
+  const stored = { ...localStorage };
   expect(await deleteConversationRemote("from-1", agent("b"))).toBe("gone");
   expect(await deleteConversationRemote(b!, agent("b"))).toBe("gone");
-  hermineWith({ "from-1": "a", [b!]: "b" });
-  expect(await load(agent("a"))).toBe("from-1");
-  expect(await load(agent("b"))).toBe(b);
+  expect({ ...localStorage }).toEqual(stored);
 });
