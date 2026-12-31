@@ -14,6 +14,7 @@ import {
 } from "./api";
 import type { WidgetSettings } from "./settings";
 import { createFetchConfig } from "./utils";
+import { hasFailed, REASONS } from "./components/Message";
 import { subscribeChannel, type AnswerEvent } from "./utils/channels/conversation_channel";
 
 /** Stands for the id of a question until the server has it. */
@@ -136,6 +137,8 @@ type Failure =
   | "sendFailed"
   | "stopFailed"
   | "regenerateFailed"
+  | "answerBusy"
+  | "answerFailed"
   | "answerLimit"
   | "tooManyRequests"
   | "unreachable"
@@ -163,6 +166,8 @@ export function useMessages(
   const [gone, setGone] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [failure, setFailure] = useState<Failure>();
+  /** The id of the last answer that the visitor wanted written again. */
+  const [renewed, setRenewed] = useState<string>();
   /** A request for an answer that is on its way. Resolves to nothing if it failed. */
   const sending = useRef<Promise<unknown>>(undefined);
   const asked = useRef<UnsentQuestion>(undefined);
@@ -171,6 +176,8 @@ export function useMessages(
 
   const last = messages.at(-1);
   const running = last !== undefined && !last.is_finished;
+  const back =
+    last?.id === renewed && !running && !last?.has_errors && last?.error_reason;
 
   const server = useMemo(
     () =>
@@ -212,6 +219,17 @@ export function useMessages(
     const timer = setInterval(reload, SILENCE_MS);
     return () => clearInterval(timer);
   }, [running, messages, reload]);
+
+  const setSteps = (steps: IMessage["steps"]) =>
+    setMessages((shown) => withSteps(shown, steps));
+
+  useEffect(() => {
+    if (!back) return;
+    // They were for the new answer.
+    setSteps(undefined);
+    // The rating is back too.
+    reload();
+  }, [back, reload]);
 
   /** Asks for an answer. Resolves to nothing if that failed. */
   const ask = async <T>(
@@ -287,6 +305,7 @@ export function useMessages(
     if (!sending.current || (await sending.current)) {
       const stopped = await stopAnswer(...server).catch(() => false);
       if (!stopped) setFailure("stopFailed");
+      else if (last?.id === renewed) setSteps(undefined);
       await reload();
     }
     setStopping(false);
@@ -298,30 +317,30 @@ export function useMessages(
     );
 
   const regenerate = async (answer: IMessage) => {
-    const question = lastQuestion(messages);
-    const setSteps = (steps: IMessage["steps"]) =>
-      question && change(question.id, (shown) => ({ ...shown, steps }));
+    const steps = lastQuestion(messages)?.steps;
     rewrites.current++;
+    setRenewed(answer.id);
     setSteps(undefined);
     change(answer.id, () => ({
       ...answer,
       result: "",
       is_finished: false,
       has_errors: false,
+      error_reason: null,
       // They were for the last one.
       feedback_sentiment: null,
       feedback: null,
     }));
     const asked = await ask(
       regenerateAnswer(answer.id, ...server).finally(() => rewrites.current++),
-      "regenerateFailed",
+      hasFailed(answer) ? "answerFailed" : "regenerateFailed",
       async () => {
         const saved = (await reload())?.find(({ id }) => id === answer.id);
         if (!saved) change(answer.id, () => answer);
         return saved?.is_finished === false;
       },
     );
-    if (!asked) setSteps(question?.steps);
+    if (!asked) setSteps(steps);
   };
 
   /** Resolves to false if the feedback could not be saved. */
@@ -358,7 +377,7 @@ export function useMessages(
       : // An answer that ended on its own needs no stop any more.
         failure === "stopFailed" && !running
         ? undefined
-        : failure,
+        : (failure ?? (back ? REASONS[back] : undefined)),
     reload,
     send,
     stop,

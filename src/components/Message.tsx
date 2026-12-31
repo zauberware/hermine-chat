@@ -4,6 +4,13 @@ import type { IMessage } from "../api";
 import { language, t } from "../translations";
 import { MarkdownText } from "./MarkdownText";
 
+/** What to tell about an `error_reason`. */
+export const REASONS = {
+  busy: "answerBusy",
+  failed: "regenerateFailed",
+  limit: "answerLimit",
+} as const;
+
 /** An answer that ended without a text is as good as none. */
 export const hasFailed = ({ has_errors, is_finished, result }: IMessage) =>
   has_errors || (is_finished && !result?.trim());
@@ -50,13 +57,7 @@ export const Message = memo(function Message({
   if (hasFailed(message)) {
     return (
       <p ref={ref} lang={language()} className="text-destructive">
-        {t(
-          error_reason === "limit"
-            ? "answerLimit"
-            : error_reason === "busy"
-              ? "answerBusy"
-              : "answerFailed",
-        )}
+        {t((error_reason && REASONS[error_reason]) ?? "answerFailed")}
       </p>
     );
   }
