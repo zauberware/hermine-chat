@@ -260,6 +260,12 @@ test("dictates a question into the field, on a phone", async ({
   await chat(page).getByRole("button", { name: "Diktieren" }).click();
   await expect(chat(page).getByText("Ich höre zu …")).toBeVisible();
   await expect(field).toBeHidden();
+  // Also where nothing takes the focus, Escape only discards the recording.
+  await chat(page).getByText("Ich höre zu …").click();
+  await page.keyboard.press("Escape");
+  await expect(field).toBeVisible();
+  await chat(page).getByRole("button", { name: "Diktieren" }).click();
+  await expect(field).toBeHidden();
   await page.waitForTimeout(500);
   await chat(page).getByRole("button", { name: "Aufnahme beenden" }).click();
   await expect(field).toHaveValue(QUESTION);

@@ -1,10 +1,14 @@
-import { Check, Mic, SendHorizontal, Square } from "lucide-react";
-import { useLayoutEffect, type RefObject } from "react";
+import { Check, Mic, SendHorizontal, Square, X } from "lucide-react";
+import { useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { language, t } from "../translations";
 import type { useDictation } from "../useDictation";
 import { IconButton } from "./IconButton";
 import { RecordingWave } from "./RecordingWave";
+
+/** For example Japanese: Enter and Escape belong to the input method. Safari only says 229. */
+const isComposing = ({ nativeEvent, keyCode }: KeyboardEvent) =>
+  nativeEvent.isComposing || keyCode === 229;
 
 /** The field for the next message, the microphone, and one button that sends or stops. */
 export function Composer({
@@ -55,24 +59,38 @@ export function Composer({
 
   return (
     <div
+      // A button that is clicked in Safari takes no focus, the keys would go to the chat.
+      tabIndex={-1}
       onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        if (event.key !== "Escape" || isComposing(event)) return;
         if (!waiting && !stream && !transcribing) return;
         // The next one closes the chat.
         event.stopPropagation();
         dictation?.cancel();
       }}
-      className="shrink-0 border-t border-border p-3"
+      className="shrink-0 border-t border-border p-3 outline-none"
     >
       <div className="flex items-end gap-2 rounded-panel border border-border-strong bg-card py-1.5 pr-1.5 pl-4 focus-within:border-foreground">
         {stream && (
-          <span
-            lang={language()}
-            className="flex min-h-9 flex-1 items-center gap-3 text-sm text-muted-foreground pointer-coarse:min-h-11"
-          >
-            <RecordingWave stream={stream} />
-            {t("listening")}
-          </span>
+          <>
+            <IconButton
+              icon={X}
+              label={t("dictateDiscard")}
+              onClick={() => {
+                flushSync(() => dictation?.cancel());
+                focusField();
+              }}
+              look="rounded-pill text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="-ml-2.5"
+            />
+            <span
+              lang={language()}
+              className="flex min-h-9 flex-1 items-center gap-3 text-sm text-muted-foreground pointer-coarse:min-h-11"
+            >
+              <RecordingWave stream={stream} />
+              {t("listening")}
+            </span>
+          </>
         )}
         {/* 16px for fingers, or iOS zooms into the page. */}
         <textarea
@@ -86,16 +104,7 @@ export function Composer({
             onChange(event.target.value);
           }}
           onKeyDown={(event) => {
-            // While composing, for example Japanese, Enter belongs to the input method.
-            if (
-              event.key !== "Enter" ||
-              event.shiftKey ||
-              event.nativeEvent.isComposing ||
-              // The same in Safari.
-              event.keyCode === 229
-            ) {
-              return;
-            }
+            if (event.key !== "Enter" || event.shiftKey || isComposing(event)) return;
             event.preventDefault();
             if (!running) submit();
           }}
