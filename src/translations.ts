@@ -6,7 +6,7 @@ const de = {
   answering: "Antwort wird erstellt …",
   answerLimit:
     "Der Chat kann zurzeit keine weiteren Fragen beantworten. Bitte nutzen Sie die Kontaktmöglichkeiten auf dieser Website oder versuchen Sie es an einem anderen Tag.",
-  assistant: "Assistent:",
+  assistant: "KI:",
   badAnswer: "Antwort war nicht hilfreich",
   call: "Sprachanruf",
   callAgent: "Anrufen",
