@@ -11,6 +11,7 @@ import {
   openCustomerPage,
   openRealPage,
   PAGE,
+  settle,
   WIDGET,
 } from "./customerPage";
 
@@ -29,15 +30,6 @@ const readStyles = (page: Page) =>
       }),
     ),
   );
-
-const settle = (page: Page) =>
-  page
-    .locator(".widget-root")
-    .evaluate((root) =>
-      Promise.all(
-        root.getAnimations({ subtree: true }).map(({ finished }) => finished),
-      ),
-    );
 
 /** Collects what the content security policy refuses, call it before the page opens. */
 const watchViolations = async (page: Page) => {
@@ -371,10 +363,11 @@ const white = "rgb(255, 255, 255)";
 const ink = "rgb(28, 28, 28)";
 for (const [name, settings, background, colour] of [
   ["none", {}, wine, white],
+  ["a short hex value", { buttonBackgroundColor: "#08f" }, "rgb(0, 136, 255)", ink],
   [
-    "a short hex value",
-    { buttonBackgroundColor: "#e20" },
-    "rgb(238, 34, 0)",
+    "a red, too dark for ink and too light for white, so a little darker",
+    { buttonBackgroundColor: "#ff0000" },
+    "rgb(235, 0, 0)",
     white,
   ],
   [
@@ -423,13 +416,13 @@ test("keeps the icon readable while the pointer is on the button", async ({
   page,
 }) => {
   await openCustomerPage(page, {
-    settings: { buttonBackgroundColor: "#ff0000" },
+    settings: { buttonBackgroundColor: "#ff8800" },
   });
   await expect(launcher(page)).toHaveCSS("color", ink);
   await launcher(page).hover();
   await expect(launcher(page)).toHaveCSS(
     "background-color",
-    "rgb(255, 51, 51)",
+    "rgb(255, 160, 51)",
   );
 });
 

@@ -82,6 +82,7 @@
   --color-accent-foreground: var(--hermine-accent-foreground);
   --color-destructive: var(--hermine-destructive);
   --color-destructive-foreground: var(--hermine-destructive-foreground);
+  --color-destructive-hover: var(--hermine-destructive-hover);
   --color-success-soft: var(--hermine-success-soft);
   --color-success-soft-foreground: var(--hermine-success-soft-foreground);
   --color-brand: var(--hermine-brand);
@@ -139,19 +140,22 @@
   --hermine-muted-foreground: #6b6b66;
   --hermine-border: #eee8de;
   --hermine-border-strong: #ddd8cf;
-  --hermine-input: #eee8de;
+  /* The frame of a field, 3:1 against its surroundings. */
+  --hermine-input: #8f8a82;
   --hermine-primary: #a01f53;
   --hermine-primary-foreground: #ffffff;
   --hermine-primary-hover: #931548;
   --hermine-primary-soft: rgb(160 31 83 / 8%);
   /* The action colour as a text, for example of a link. */
-  --hermine-primary-text: var(--hermine-primary);
+  --hermine-primary-on-light: var(--hermine-primary);
+  --hermine-primary-text: var(--hermine-primary-on-light);
   --hermine-ring: rgb(160 31 83 / 35%);
   --hermine-ring-soft: rgb(160 31 83 / 10%);
   --hermine-accent: #f7f4ef;
   --hermine-accent-foreground: #1c1c1c;
   --hermine-destructive: #b3261e;
   --hermine-destructive-foreground: #ffffff;
+  --hermine-destructive-hover: #a2211a;
   --hermine-success-soft: #e8f2e4;
   --hermine-success-soft-foreground: #4c8a3f;
   --hermine-placeholder: #a8a29b;
@@ -178,9 +182,9 @@
   --hermine-muted-foreground: #a5a19a;
   --hermine-border: #2e2b26;
   --hermine-border-strong: #3a362f;
-  --hermine-input: #35312b;
+  --hermine-input: #757067;
   --hermine-primary: #c23a6f;
-  --hermine-primary-hover: #d24d80;
+  --hermine-primary-hover: #cb4377;
   --hermine-primary-soft: rgb(194 58 111 / 16%);
   /* A dark action colour could not be read here. */
   --hermine-primary-text: color-mix(
@@ -194,6 +198,7 @@
   --hermine-accent-foreground: #f2f0ec;
   --hermine-destructive: #e0574d;
   --hermine-destructive-foreground: #141413;
+  --hermine-destructive-hover: #e56c63;
   --hermine-success-soft: #21301d;
   --hermine-success-soft-foreground: #7cc067;
   --hermine-placeholder: #78736b;

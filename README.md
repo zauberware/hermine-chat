@@ -119,6 +119,8 @@ Call `HermineChat()` once per page. While the widget is there, every further cal
 
 Version 2 has one color of yours, the action color for buttons, links and focus. Everything else comes from the hermine design. These settings of version 1 set it, the first one with a valid value that is not transparent, white or nearly white wins. Without one it is the wine red `#a01f53`, in version 1 it was the gray `#6B7280`. A value such as `var(--brand)` is read once, when the widget starts.
 
+The widget keeps texts readable (4.5:1, WCAG 2.1 AA). A light action color stays as it is on buttons, with dark text on it, but links and small icons on a light surface get a darker shade. A color that neither white nor dark text can be read on, for example `#ff0000`, gets a little darker on buttons too.
+
 | Option | Description | Type | Example |
 | --- | --- | --- | --- |
 | `buttonBackgroundColor` | 1. choice for the action color, in version 1 the color of the send button. | `css color` | `rgb(15, 15, 15) \| 'red' \| '#e20'` |

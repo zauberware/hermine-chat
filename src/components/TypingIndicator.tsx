@@ -10,7 +10,7 @@ export const TypingIndicator = () => (
     <svg
       viewBox="0 0 24 24"
       aria-hidden
-      className="size-5 origin-[30%_75%] fill-primary stroke-primary motion-safe:animate-wand"
+      className="size-5 origin-[30%_75%] fill-primary-text stroke-primary-text motion-safe:animate-wand"
     >
       <path d="M4 20 16 8" strokeWidth="2.6" strokeLinecap="round" />
       <path

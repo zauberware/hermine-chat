@@ -37,7 +37,7 @@ export function FeedbackDialog({
           placeholder={t("commentPlaceholder")}
           aria-label={t("commentLabel")}
           onChange={(event) => setText(event.target.value)}
-          className="resize-none rounded-md border border-border-strong bg-card px-3 py-2 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground md:pointer-fine:text-sm"
+          className="resize-none rounded-md border border-input bg-card px-3 py-2 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground md:pointer-fine:text-sm"
         />
         <div className="text-xs">
           <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm text-foreground pointer-coarse:min-h-11">
@@ -46,7 +46,7 @@ export function FeedbackDialog({
               checked={share}
               aria-describedby={hint}
               onChange={(event) => setShare(event.target.checked)}
-              className="size-4 shrink-0 cursor-pointer accent-primary"
+              className="size-4 shrink-0 cursor-pointer accent-primary-text"
             />
             {t("share")}
           </label>

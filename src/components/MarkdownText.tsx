@@ -77,7 +77,7 @@ const LOOKS = [
   "[&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-3",
   "[&_table]:block [&_table]:overflow-x-auto [&_table]:text-sm [&_:is(td,th)]:border [&_:is(td,th)]:border-border [&_:is(td,th)]:px-3 [&_:is(td,th)]:py-2 [&_th]:bg-muted [&_th]:text-left",
   // Blinks at the end of what is there, as long as there is more to come.
-  "aria-busy:after:inline-block aria-busy:after:h-4 aria-busy:after:w-0.5 aria-busy:after:bg-primary motion-safe:aria-busy:after:animate-pulse",
+  "aria-busy:after:inline-block aria-busy:after:h-4 aria-busy:after:w-0.5 aria-busy:after:bg-primary-text motion-safe:aria-busy:after:animate-pulse",
 ].join(" ");
 
 /** A text from the server, of the AI or of the agent. No HTML, no foreign content. */

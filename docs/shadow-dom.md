@@ -11,7 +11,8 @@ Playwright 1.66.1.
   until its size is added there.
 - **Colours only from the tokens** in the same file. The action colour of the
   customer replaces the `--hermine-primary` and `--hermine-ring` tokens, light
-  and dark. The class `dark` on `.widget-root` changes the values of the tokens,
+  and dark. As a text or an icon on a surface it is `primary-text`, never `primary`, which can
+  be too light to read. The class `dark` on `.widget-root` changes the values of the tokens,
   so components need no `dark:`. It would follow the system of the visitor and
   not the setting `theme`.
 - **Variables of our own start with `--hermine-`.** A page that registers a
@@ -54,3 +55,5 @@ Latin only, letters such as ł come from the system font.
 `tests/customerPage.ts` embeds the built file the way customers do, without a
 server, and nothing leaves the test. `tests/hostile.css` is a page that styles
 bare elements, `customerPolicy` the content security policy of a real customer.
+`tests/hermine.ts` stands in for the server. `tests/accessibility.e2e.ts` runs axe over the
+states of the widget, so add a new view there.
