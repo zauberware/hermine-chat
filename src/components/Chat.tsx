@@ -73,7 +73,6 @@ export function Chat({
       ) : (
         <Consent
           text={conversation.privacyDisclaimer}
-          target={settings.target}
           onAccept={() => {
             flushSync(onAccept);
             // On a phone, the keyboard would cover the examples.

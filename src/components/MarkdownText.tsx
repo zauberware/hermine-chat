@@ -42,7 +42,8 @@ export const MarkdownText = ({
   busy,
   children,
 }: {
-  target: string;
+  /** Where addresses without a host lead, for the files of the server. Not set: to the page. */
+  target?: string;
   /** There is more to come. */
   busy?: boolean;
   children: string;
@@ -51,9 +52,10 @@ export const MarkdownText = ({
     <Markdown
       remarkPlugins={[remarkGfm]}
       components={COMPONENTS}
-      // The server names its own files without itself.
       urlTransform={(url) =>
-        defaultUrlTransform(/^\/(?!\/)/.test(url) ? target + url : url)
+        defaultUrlTransform(
+          target && /^\/(?!\/)/.test(url) ? target + url : url,
+        )
       }
     >
       {children}

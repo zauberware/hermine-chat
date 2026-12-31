@@ -34,7 +34,7 @@ export function Thread({
   const asks = last?.message_type === "user";
   useLayoutEffect(() => {
     if (atEnd || asks) scrollToEnd();
-  }, [messages]);
+  }, [messages, examples.length]);
 
   const notice = (
     // Who starts a chat has to know that an AI answers (EU AI Act, Art. 50).

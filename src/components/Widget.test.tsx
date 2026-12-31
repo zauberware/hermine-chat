@@ -30,7 +30,7 @@ const LOADED = {
   agentName: "Bürgerservice",
   subtitle: "Fragen zum Rathaus",
   privacyDisclaimer:
-    "Es antwortet eine **KI**. [Mehr dazu](https://rathaus.example/datenschutz)",
+    "Es antwortet eine **KI**. [Mehr dazu](/datenschutz)",
 };
 /** The same key as in version 1, so that a consent from there still holds. */
 const CONSENT = "hermine_chat_privacy_accepted";
@@ -183,6 +183,8 @@ it("asks for the consent before the first question, once", async () => {
   await openLoaded();
   const link = await screen.findByRole("link", { name: "Mehr dazu" });
   expect(link.getAttribute("target")).toBe("_blank");
+  // The one of the page, not of hermine.ai.
+  expect(link.getAttribute("href")).toBe("/datenschutz");
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(screen.queryByRole("button", { name: "Wann ist offen?" })).toBeNull();
 
