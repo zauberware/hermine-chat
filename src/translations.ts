@@ -119,7 +119,7 @@ const de = {
   readAloudStop: "Vorlesen beenden",
   regenerate: "Antwort neu erzeugen",
   regenerateFailed:
-    "Es konnte keine neue Antwort erzeugt werden. Sie sehen wieder die bisherige. Bitte versuchen Sie es erneut.",
+    "Es konnte keine neue Antwort erzeugt werden. Bitte versuchen Sie es erneut.",
   sameAnswer: "Sie sehen wieder die bisherige Antwort.",
   scrollToEnd: "Zum Ende springen",
   send: "Senden",
@@ -273,8 +273,8 @@ const en: typeof de = {
   readAloudStop: "Stop reading aloud",
   regenerate: "Create a new answer",
   regenerateFailed:
-    "A new answer could not be created. You see the previous one again. Please try again.",
-  sameAnswer: "You see the previous answer again.",
+    "A new answer could not be created. Please try again.",
+  sameAnswer: "The previous answer is shown again.",
   scrollToEnd: "Jump to the end",
   send: "Send",
   sendFailed: "Your message could not be sent. Please try again.",

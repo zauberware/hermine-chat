@@ -59,6 +59,7 @@ export function Chat({
     running,
     stopping,
     failure,
+    sameAnswer,
     reload,
     send,
     stop,
@@ -174,7 +175,7 @@ export function Chat({
         lang={language()}
         className="flex flex-col items-start gap-2 px-4 text-xs text-destructive not-empty:pb-2"
       >
-        {failure && t(failure)}
+        {failure && t(failure) + (sameAnswer ? ` ${t("sameAnswer")}` : "")}
         {failure === "gone" && (
           <Button look="outline" onClick={onStartNew}>
             {t("newConversation")}
