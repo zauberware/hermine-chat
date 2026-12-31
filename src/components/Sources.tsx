@@ -151,7 +151,7 @@ const COMPONENTS: Components = {
           className="flex min-h-7 items-center gap-1.5 rounded-pill border border-border bg-card px-2.5 py-1 font-semibold transition-colors hover:text-foreground pointer-coarse:min-h-11"
         >
           <Icon className="size-3.5 shrink-0 text-primary-text" />
-          <span className="line-clamp-3 wrap-anywhere">{children}</span>
+          <span className="line-clamp-4 wrap-anywhere">{children}</span>
         </Link>
       </li>
     );
