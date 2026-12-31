@@ -2,9 +2,11 @@ import { ArrowDown, Sparkles } from "lucide-react";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import type { IConversation, IFeedback, IMessage } from "../api";
 import { language, t } from "../translations";
+import type { UnsentQuestion } from "../useMessages";
 import type { useReadAloud } from "../useReadAloud";
 import { Announcer } from "./Announcer";
 import { AnswerActions } from "./AnswerActions";
+import { Button } from "./Button";
 import { IconButton } from "./IconButton";
 import { hasFailed, Message } from "./Message";
 import { Sources } from "./Sources";
@@ -16,6 +18,8 @@ const END_PX = 64;
 
 export function Thread({
   messages,
+  unsent,
+  onSendAgain,
   refused,
   target,
   accepted,
@@ -26,6 +30,9 @@ export function Thread({
   onRate,
 }: {
   messages: IMessage[];
+  unsent: UnsentQuestion[];
+  /** Not set as long as nothing can be sent. */
+  onSendAgain?: (question: UnsentQuestion) => void;
   /** The last question or the wish for a new answer has failed. */
   refused: boolean;
   target: string;
@@ -45,7 +52,9 @@ export function Thread({
   const last = messages.at(-1);
   const start = messages.findIndex(({ message_type }) => message_type === "user");
   const started =
-    start >= 0 || messages.some(({ message_type }) => message_type === "voice_call");
+    start >= 0 ||
+    unsent.length > 0 ||
+    messages.some(({ message_type }) => message_type === "voice_call");
   // The last question and its answer.
   const steps = messages.slice(-2).flatMap((message) => [...(message.steps?.values() ?? [])]);
   const working = steps.some(({ state }) => state === "running");
@@ -154,6 +163,28 @@ export function Thread({
             !last.is_finished &&
             !working &&
             (asks || !last.result.trim()) && <TypingIndicator />}
+          {unsent.map((question, index) => (
+            <Fragment key={index}>
+              <Message message={question.message} target={target} />
+              <div
+                lang={language()}
+                className="-mt-4 flex items-center gap-3 self-end text-xs text-destructive"
+              >
+                {t("unsent")}
+                {onSendAgain && (
+                  <Button
+                    look="outline"
+                    onClick={() => {
+                      keepFocus();
+                      onSendAgain(question);
+                    }}
+                  >
+                    {t("tryAgain")}
+                  </Button>
+                )}
+              </div>
+            </Fragment>
+          ))}
           {!started && examples.length > 0 && (
             <ul aria-label={t("examples")} className="flex flex-wrap gap-2.5">
               {examples.map((prompt, index) => (

@@ -140,6 +140,7 @@ const de = {
   tryAgain: "Erneut versuchen",
   unreachable:
     "Der Chat ist gerade nicht erreichbar. Bitte prüfen Sie Ihre Internetverbindung oder versuchen Sie es in ein paar Minuten erneut.",
+  unsent: "Nicht gesendet",
   you: "Sie:",
 };
 
@@ -274,6 +275,7 @@ const en: typeof de = {
   tryAgain: "Try again",
   unreachable:
     "The chat cannot be reached right now. Please check your internet connection or try again in a few minutes.",
+  unsent: "Not sent",
   you: "You:",
 };
 

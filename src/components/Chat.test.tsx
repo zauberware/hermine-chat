@@ -218,13 +218,48 @@ it.each([
     () => Promise.reject(new TypeError("Failed")),
     /nicht erreichbar/,
   ],
-])("gives a message back that the server %s", async (_, failure, text) => {
+])("keeps a question that the server %s, and sends it on request", async (_, failure, text) => {
   vi.spyOn(console, "error").mockImplementation(() => {});
+  const { respond } = server;
   server.respond = failure;
   show();
   ask();
+  // The visitor goes on writing in the meantime.
+  fireEvent.change(field(), { target: { value: "Und am Samstag?" } });
   await screen.findByText(text);
-  expect(field().value).toBe("Wann ist offen?");
+  expect(log().getByText("Wann ist offen?")).toBeTruthy();
+  expect(log().getByText("Nicht gesendet")).toBeTruthy();
+  expect(log().queryByText("Antwort wird erstellt …")).toBeNull();
+
+  server.respond = respond;
+  fireEvent.click(button("Erneut versuchen"));
+  await act(async () => {});
+  expect(JSON.parse(requests("POST")[1][1].body as string)).toEqual({
+    message: { result: "Wann ist offen?" },
+  });
+  expect(log().getAllByText("Wann ist offen?")).toHaveLength(1);
+  expect(log().queryByText("Nicht gesendet")).toBeNull();
+  expect(log().getByText("Antwort wird erstellt …")).toBeTruthy();
+  expect(field().value).toBe("Und am Samstag?");
+});
+
+it("does not take a question for sent because the same one was asked before", async () => {
+  server.saved = [message({}), question, message({ id: "a1", result: "Ab 8 Uhr." })];
+  server.respond = () => Promise.reject(new TypeError("Failed"));
+  show();
+  ask();
+  expect(await log().findByText("Nicht gesendet")).toBeTruthy();
+  expect(log().getAllByText("Wann ist offen?")).toHaveLength(2);
+});
+
+it("waits for no answer when the chat was deleted", async () => {
+  server.saved = [message({}), question, unwritten];
+  show();
+  expect(button("Antwort anhalten")).toBeTruthy();
+  server.load = () => status(404);
+  await act(async () => channel().connected());
+  expect(screen.getByText(/^Der bisherige Chat ist/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Antwort anhalten" })).toBeNull();
   expect(log().queryByText("Antwort wird erstellt …")).toBeNull();
 });
 
@@ -612,13 +647,16 @@ it("opens links next to the page and loads and runs nothing from an answer", () 
   server.saved = [
     message({
       result:
-        "[Satzung](/rails/satzung.pdf) [Termin](https://rathaus.example) [Böse](javascript:alert(1)) <img src=x onerror=alert(1)> ![Karte](https://other.example/karte.png) ![Plan](data:image/png;base64,AA) Fußnote[^1]\n\n[^1]: Text",
+        "[Satzung](/rails/satzung.pdf) [Termin](https://rathaus.example) [Anruf](tel:+49301234) [Böse](javascript:alert(1)) <img src=x onerror=alert(1)> ![Karte](https://other.example/karte.png) ![Plan](data:image/png;base64,AA) Fußnote[^1]\n\n[^1]: Text",
     }),
   ];
   const { container } = show();
   const link = screen.getByRole<HTMLAnchorElement>("link", { name: "Termin" });
   expect(link.target).toBe("_blank");
   expect(link.rel).toContain("noopener");
+  const call = screen.getByRole<HTMLAnchorElement>("link", { name: "Anruf" });
+  expect(call.href).toBe("tel:+49301234");
+  expect(call.target).toBe("");
   // The server names its own files without itself.
   expect(
     screen.getByRole<HTMLAnchorElement>("link", { name: "Satzung" }).href,
@@ -845,7 +883,7 @@ it("tells a screen reader an answer although the reply to the request was lost",
   await receive({ result: "Um 8.", is_finished: true });
 
   ask("Und am Samstag?");
-  await vi.waitFor(() => expect(screen.queryByText("Und am Samstag?", { selector: "p" })).toBeNull());
+  await screen.findByText("Nicht gesendet");
   const next = message({ id: "q2", message_type: "user", result: "Und am Samstag?" });
   server.saved = [...server.saved, next, message({ id: "a2", result: "...", is_finished: false })];
   server.load = loadSaved;
@@ -854,9 +892,7 @@ it("tells a screen reader an answer although the reply to the request was lost",
 
   server.load = offline;
   ask("Und am Sonntag?");
-  await vi.waitFor(() =>
-    expect(screen.queryByText("Und am Sonntag?", { selector: "p" })).toBeNull(),
-  );
+  await screen.findByText("Nicht gesendet");
   // This time the answer is complete when the connection is back.
   server.saved = [
     ...server.saved,
@@ -865,6 +901,7 @@ it("tells a screen reader an answer although the reply to the request was lost",
   ];
   server.load = loadSaved;
   await act(async () => channel().connected());
+  expect(screen.queryByText("Nicht gesendet")).toBeNull();
   // The text of a call has been heard.
   server.saved = [...server.saved, message({ id: "c1", result: "Guten Tag.", voice_session_id: "7" })];
   await act(async () => channel().connected());

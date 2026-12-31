@@ -50,6 +50,12 @@ export function ChatWindow({
   /** What came of a choice in the privacy menu. */
   const [result, setResult] = useState<ReactNode>();
   const clearResult = () => setResult(undefined);
+  /** What the visitor takes along to the next conversation. */
+  const [firstDraft, setFirstDraft] = useState("");
+  const startNew = (draft = "") => {
+    setFirstDraft(draft);
+    chat.startNew();
+  };
   /** The conversation that shows a call in place of its messages. */
   const [callIn, setCallIn] = useState<string>();
   const calling =
@@ -96,7 +102,7 @@ export function ChatWindow({
             ? undefined
             : () => {
                 clearResult();
-                chat.startNew();
+                startNew();
               }
         }
         onCall={
@@ -142,6 +148,12 @@ export function ChatWindow({
             consent.accept();
           }}
           onSend={clearResult}
+          firstDraft={firstDraft}
+          onStartNew={(draft) => {
+            keepFocus();
+            clearResult();
+            startNew(draft);
+          }}
           title={title}
           calling={calling}
           escape={escape}
@@ -168,7 +180,7 @@ export function ChatWindow({
               onResult={setResult}
               onDeleted={() => {
                 keepFocus();
-                chat.startNew();
+                startNew();
               }}
             />
           )}

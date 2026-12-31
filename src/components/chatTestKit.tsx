@@ -74,6 +74,8 @@ export const show = (
       accepted={accepted}
       onAccept={() => {}}
       onSend={() => {}}
+      firstDraft=""
+      onStartNew={() => {}}
       title="Bürgerservice"
       calling={calling}
       escape={{ current: undefined }}
