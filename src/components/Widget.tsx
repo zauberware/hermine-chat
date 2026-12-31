@@ -118,6 +118,8 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
     }
   };
   const open = () => {
+    // The page has taken the widget away, but not what opens it.
+    if (!launcher.current?.isConnected) return;
     if (showsTeaser) dismissTeaser();
     if (!isOpen) {
       consent.check();

@@ -235,6 +235,25 @@ const answerCall = async (sdp: string) => {
   return peer.localDescription!.sdp;
 };
 
+/** The voice server. `busy` times there is no free line first. */
+const answerCalls = async (page: Page, busy = 0) => {
+  await page.route(`${HERMINE}/conversations/1/voice_session`, (route) =>
+    route.fulfill({ json: { id: "7", ice_servers: [] }, headers: cors }),
+  );
+  await page.route(
+    `${HERMINE}/conversations/1/voice_session/7/connect?locale=de`,
+    async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fallback();
+      if (busy-- > 0) {
+        return route.fulfill({ status: 503, json: { error: "capacity" }, headers: cors });
+      }
+      const { sdp } = route.request().postDataJSON();
+      const answer = await page.evaluate(answerCall, sdp);
+      return route.fulfill({ json: { type: "answer", sdp: answer }, headers: cors });
+    },
+  );
+};
+
 test("dictates a question into the field, on a phone", async ({
   page,
   browserName,
@@ -338,24 +357,7 @@ test("calls the assistant and shows afterwards what was said, on a phone", async
   test.skip(browserName === "webkit", "Without WebRTC on Linux");
   await page.setViewportSize({ width: 375, height: 700 });
   const hermine = await startHermine(page, { call: true });
-  await page.route(`${HERMINE}/conversations/1/voice_session`, (route) =>
-    route.fulfill({ json: { id: "7", ice_servers: [] }, headers: cors }),
-  );
-  let lines = 0;
-  await page.route(
-    `${HERMINE}/conversations/1/voice_session/7/connect?locale=de`,
-    async (route) => {
-      if (route.request().method() === "OPTIONS") return route.fallback();
-      if (lines++ === 0) {
-        return route.fulfill({ status: 503, json: { error: "capacity" }, headers: cors });
-      }
-      const { sdp } = route.request().postDataJSON();
-      return route.fulfill({
-        json: { type: "answer", sdp: await page.evaluate(answerCall, sdp) },
-        headers: cors,
-      });
-    },
-  );
+  await answerCalls(page, 1);
   await page.addInitScript(toneAsMicrophone);
   await openCustomerPage(page, { policy: customerPolicy });
   await openAndAccept(page);
@@ -384,6 +386,8 @@ test("calls the assistant and shows afterwards what was said, on a phone", async
   await page.waitForFunction(() => (window as any).assistant.said.includes('{"type":"bye"}'));
 });
 
+const isRecorded = (page: Page) => page.evaluate(() => (window as any).isRecorded());
+
 for (const [change, act] of [
   ["replaces its content", () => document.body.replaceChildren()],
   [
@@ -394,23 +398,10 @@ for (const [change, act] of [
         .style.setProperty("display", "none"),
   ],
 ] as const) {
-  const isRecorded = (page: Page) => page.evaluate(() => (window as any).isRecorded());
-
   test(`hangs up when the page ${change}`, async ({ page, browserName }) => {
     test.skip(browserName === "webkit", "Without WebRTC on Linux");
     await startHermine(page, { call: true });
-    await page.route(`${HERMINE}/conversations/1/voice_session`, (route) =>
-      route.fulfill({ json: { id: "7", ice_servers: [] }, headers: cors }),
-    );
-    await page.route(
-      `${HERMINE}/conversations/1/voice_session/7/connect?locale=de`,
-      async (route) => {
-        if (route.request().method() === "OPTIONS") return route.fallback();
-        const { sdp } = route.request().postDataJSON();
-        const answer = await page.evaluate(answerCall, sdp);
-        return route.fulfill({ json: { type: "answer", sdp: answer }, headers: cors });
-      },
-    );
+    await answerCalls(page);
     await page.addInitScript(toneAsMicrophone);
     await openCustomerPage(page);
     await openAndAccept(page);

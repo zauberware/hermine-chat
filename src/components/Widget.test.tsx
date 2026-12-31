@@ -245,16 +245,30 @@ it("closes the chat when the page hides the widget, but not for a moment", async
   vi.useFakeTimers({ shouldAdvanceTime: true });
   await openLoaded();
   const hide = (visibility: string) => (document.body.style.visibility = visibility);
-  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const seconds = (count: number) =>
+    act(() => vi.advanceTimersByTimeAsync(count * 1000));
   hide("hidden");
-  await wait(1000);
+  await seconds(1);
   hide("");
-  await wait(3000);
+  await seconds(3);
   expect(chat()).toBeTruthy();
   hide("hidden");
-  await wait(3000);
+  await seconds(3);
   hide("");
   expect(chat()).toBeNull();
+});
+
+it("does not open when the page has taken it away", async () => {
+  show();
+  const opener = document.body.appendChild(document.createElement("a"));
+  opener.className = "hermine-chat-opener";
+  const place = screen.getByRole("button", { name: "Chat" }).closest("body > *")!;
+  place.remove();
+  await act(async () => fireEvent.click(opener));
+  expect(fetchMock).not.toHaveBeenCalled();
+  document.body.append(place);
+  await act(async () => fireEvent.click(opener));
+  expect(chat()).toBeTruthy();
 });
 
 it("asks for the consent before the first question, once", async () => {

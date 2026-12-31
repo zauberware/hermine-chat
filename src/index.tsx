@@ -11,8 +11,6 @@ import { startErrorReporting } from "./utils/errorReporting";
 export type { ISettings };
 
 const ID = "hermine-chat-container";
-/** A page that only moves the widget has put it back by then. */
-const MOVING_MS = 1000;
 /** Removes the widget before, if there was one. */
 let removeLast: (() => void) | undefined;
 
@@ -30,37 +28,14 @@ function followTheme(root: HTMLElement, theme: WidgetSettings["theme"]) {
   return () => system.removeEventListener("change", apply);
 }
 
-/** Calls back once the page has taken the element away, also with something around it. */
-function onRemoval(element: HTMLElement, callback: () => void) {
-  let timer: ReturnType<typeof setTimeout>;
-  const check = () => {
-    clearTimeout(timer);
-    if (element.isConnected) watch();
-    else timer = setTimeout(() => (element.isConnected ? watch() : callback()), MOVING_MS);
-  };
-  const observer = new MutationObserver(check);
-  // Not the whole page, which can change all the time.
-  const watch = () => {
-    observer.disconnect();
-    for (let node = element.parentNode; node; node = node.parentNode) {
-      observer.observe(node, { childList: true });
-    }
-  };
-  watch();
-  return () => {
-    clearTimeout(timer);
-    observer.disconnect();
-  };
-}
-
 function mount(given: ISettings) {
   // An element of the page may have the same id, it has no shadow root.
   const sameId = Array.from(document.querySelectorAll(`#${ID}`));
   if (sameId.some(({ shadowRoot }) => shadowRoot)) {
     console.warn("HermineChat: already on this page, the second call is ignored.");
-    return undefined;
+    return () => {};
   }
-  // The page has replaced its content just now, for example with Turbo.
+  // The page has replaced its content since, for example with Turbo.
   removeLast?.();
 
   const { settings, actionColours, unused } = adoptSettings(given);
@@ -89,15 +64,10 @@ function mount(given: ISettings) {
   const unfollowTheme = followTheme(root, settings.theme);
   const reactRoot = createRoot(root);
   const remove = () => {
-    unwatch();
     reactRoot.unmount();
     unfollowTheme();
     host.remove();
-    // The page can put it back. It must not look like a widget then.
-    host.removeAttribute("id");
   };
-  // Otherwise a call would go on without a button to hang up.
-  const unwatch = onRemoval(host, remove);
   removeLast = remove;
   reactRoot.render(
     <StrictMode>
@@ -107,15 +77,15 @@ function mount(given: ISettings) {
   return remove;
 }
 
-/** Returns how to remove the widget again. Nothing if it did not start or is there already. */
-export const HermineChat = (settings: ISettings): (() => void) | undefined => {
+/** Returns how to remove the widget again. */
+export const HermineChat = (settings: ISettings): (() => void) => {
   startErrorReporting();
   try {
     return mount(settings);
   } catch (error) {
     // The page goes on without the widget, for example in a browser that is too old.
     console.error("HermineChat: the widget could not start.", error);
-    return undefined;
+    return () => {};
   }
 };
 

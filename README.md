@@ -110,15 +110,13 @@ If you installed the widget via npm, only failed requests to hermine.ai and conv
 
 Call `HermineChat()` once per page. While the widget is there, every further call is ignored, with a warning in the browser console.
 
-`HermineChat()` returns a function that removes the widget, for example for a page that changes its content without loading anew. An open chat, a call and a recording end with it. The chat is still there when the widget starts again.
+It returns a function that removes the widget and ends an open chat, a call and a recording. After that you can call `HermineChat()` again, the chat is still there.
 
 ```javascript
 const removeChat = HermineChat({ accountId: "<your-account-id>", agentSlug: "<your-agent-slug>" });
 // later
-removeChat?.();
+removeChat();
 ```
-
-If your page takes `#hermine-chat-container` away on its own, for example because it replaces the whole `<body>`, the widget ends in the same way after a second. Moving the element at once is fine. To show the widget again, call `HermineChat()` again, the old element stays empty.
 
 | Option | Description | Type | Example |
 | --- | --- | --- | --- |
@@ -171,7 +169,7 @@ The widget names the ones you use in the browser console. You can remove them.
 
 ### Your page and the widget
 
-The widget lives in a shadow root. The CSS and the selectors of your page do not reach into it, and it does not change your page. You can still hide it with `display` or `visibility` on `#hermine-chat-container`. If the chat is open, that closes it after a moment and ends a call or a recording. It lies on layer 9999, a `z-index` on that element has no effect.
+The widget lives in a shadow root. The CSS and the selectors of your page do not reach into it, and it does not change your page. You can still hide it with `display` or `visibility` on `#hermine-chat-container`. If your page does that or takes the element away while the chat is open, the chat closes after a moment, and a call or a recording ends. It lies on layer 9999, a `z-index` on that element has no effect.
 
 On small screens and in full screen the chat covers your page, and the Tab key stays in it until the visitor closes it, for example with Escape. What your page shows on a higher layer meanwhile, such as a cookie banner, can be reached with the pointer, and with the keyboard after closing the chat.
 
