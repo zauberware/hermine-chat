@@ -6,7 +6,7 @@ const de = {
   answering: "Antwort wird erstellt …",
   answerLimit:
     "Der Chat kann zurzeit keine weiteren Fragen beantworten. Bitte nutzen Sie die Kontaktmöglichkeiten auf dieser Website oder versuchen Sie es an einem anderen Tag.",
-  assistant: "Assistent:",
+  assistant: "KI:",
   badAnswer: "Antwort war nicht hilfreich",
   call: "Sprachanruf",
   callAgent: "Anrufen",
@@ -22,7 +22,7 @@ const de = {
     "Der Anruf konnte nicht aufgebaut werden. Bitte versuchen Sie es erneut oder schreiben Sie Ihre Nachricht.",
   callHangUp: "Auflegen",
   callInterrupted: "Die Verbindung ist unterbrochen. Einen Moment bitte …",
-  callLater: "Der Assistent schreibt noch eine Antwort. Danach können Sie anrufen.",
+  callLater: "Die KI schreibt noch eine Antwort. Danach können Sie anrufen.",
   callLost:
     "Die Verbindung ist abgebrochen. Bitte versuchen Sie es erneut oder schreiben Sie Ihre Nachricht.",
   callMute: "Stummschalten",
@@ -30,7 +30,7 @@ const de = {
   callNotice:
     "Sie sprechen mit einer KI, sie kann Fehler machen. Ihre Stimme wird zur Verarbeitung übertragen. Danach finden Sie das Gespräch als Text im Chat.",
   callRefused: "Anrufe sind zurzeit nicht möglich. Bitte schreiben Sie Ihre Nachricht.",
-  callSpeaking: "Der Assistent spricht …",
+  callSpeaking: "Die KI spricht …",
   callStart: "Anruf starten",
   callThinking: "Einen Moment bitte …",
   callUnmute: "Mikrofon an",

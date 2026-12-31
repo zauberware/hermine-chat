@@ -1019,7 +1019,7 @@ it("tells a screen reader each step and the complete answer, once", async () => 
     "Antwort wird erstellt …",
     "Sucht im Internet",
     "Liest eine Webseite",
-    "Assistent: Ab 8 Uhr.",
+    "KI: Ab 8 Uhr.",
   ]);
 });
 
@@ -1080,12 +1080,12 @@ it("tells a screen reader an answer although the reply to the request was lost",
   await act(async () => channel().connected());
   expect(heard).toEqual([
     "Antwort wird erstellt …",
-    "Assistent: Um 8.",
+    "KI: Um 8.",
     "Antwort wird erstellt …",
     "Antwort wird erstellt …",
-    "Assistent: Nie.",
+    "KI: Nie.",
     "Antwort wird erstellt …",
-    "Assistent: Auch nicht.",
+    "KI: Auch nicht.",
   ]);
 });
 
