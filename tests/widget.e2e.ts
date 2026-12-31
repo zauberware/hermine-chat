@@ -552,6 +552,34 @@ test("keeps the action colour on a dark widget", async ({ page }) => {
   await expect(launcher(page)).toHaveCSS("background-color", "rgb(0, 0, 128)");
 });
 
+for (const theme of ["light", "dark"] as const) {
+  test(`takes the colour and the ${theme} logo of the account`, async ({
+    page,
+  }) => {
+    // The setting counts, not the system.
+    await page.emulateMedia({ colorScheme: theme === "dark" ? "light" : "dark" });
+    const logo = (width: number) =>
+      `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='80'/>`;
+    const logos = { light: logo(240), dark: logo(200) };
+    await openCustomerPage(page, {
+      settings: { theme },
+      agent: {
+        actionColor: "#047857",
+        logoUrl: logos.light,
+        logoDarkUrl: logos.dark,
+      },
+    });
+    await expect(launcher(page)).toHaveCSS("background-color", "rgb(4, 120, 87)");
+
+    await launcher(page).click();
+    for (const [name, url] of Object.entries(logos)) {
+      await expect(page.locator(`img[src="${url}"]`)).toBeVisible({
+        visible: name === theme,
+      });
+    }
+  });
+}
+
 test("leaves the page alone in a browser that is too old", async ({ page }) => {
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));

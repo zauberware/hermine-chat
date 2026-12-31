@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type BrowserContext, type Page } from "@playwright/test";
+import type { IAgent } from "../src/api";
 import type { ISettings } from "../src/settings";
 
 export const PAGE = "https://www.customer.example/";
@@ -33,6 +34,8 @@ export const cors = { "Access-Control-Allow-Origin": "*" };
 
 type Options = {
   settings?: Partial<ISettings>;
+  /** Fields of the agent that are not as in `agent`. */
+  agent?: Partial<IAgent>;
   css?: string;
   policy?: string;
   permissions?: string;
@@ -64,7 +67,10 @@ export const conversation = {
 };
 
 /** Answers for our hosts: the built widget, a conversation and an image. Refuses what the page has no route for. */
-async function answerForHermine(context: BrowserContext) {
+async function answerForHermine(
+  context: BrowserContext,
+  agentFields?: Partial<IAgent>,
+) {
   await context.route("**/*", (route) => route.abort());
   // Open, but silent.
   await context.routeWebSocket(/.*/, () => {});
@@ -76,7 +82,7 @@ async function answerForHermine(context: BrowserContext) {
     }),
   );
   for (const [path, body] of [
-    ["/chat/agent", agent],
+    ["/chat/agent", { ...agent, ...agentFields }],
     ["/c/*/*/new", { conversation_id: "1", ownership_token: "token" }],
     ["/chat/conversations/*", conversation],
   ] as const) {
@@ -129,7 +135,7 @@ export async function openCustomerPage(page: Page, options: Options = {}) {
     ...options.settings,
   };
 
-  await answerForHermine(page.context());
+  await answerForHermine(page.context(), options.agent);
   await page.route("**/*", (route) => {
     const url = route.request().url();
     requests.push(url);

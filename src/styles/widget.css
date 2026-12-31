@@ -4,6 +4,9 @@
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @source "../components";
 
+/* The setting of the page decides, not the system. */
+@custom-variant dark (&:where(.dark *));
+
 /* px, because the page decides what a rem is. The scales are reset, so that a
    class with a rem value does not exist.
    inline, because a rule of the page on * would win over variables on :host. */
