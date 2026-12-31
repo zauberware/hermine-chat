@@ -30,16 +30,14 @@ const readStyles = (page: Page) =>
     ),
   );
 
-const settle = async (page: Page) => {
-  await launcher(page).focus();
-  await page
+const settle = (page: Page) =>
+  page
     .locator(".widget-root")
     .evaluate((root) =>
       Promise.all(
         root.getAnimations({ subtree: true }).map(({ finished }) => finished),
       ),
     );
-};
 
 /** Stands in for the message field and the agent's picture until the widget has them. */
 const addFieldAndImage = async (page: Page) => {
@@ -48,7 +46,7 @@ const addFieldAndImage = async (page: Page) => {
     const image = new Image();
     root.append(document.createElement("textarea"), image);
     image.src = src;
-    // A refused image fails in the checks that follow, they say more.
+    // A refused image fails in expectFontsAndImage.
     await image.decode().catch(() => {});
   }, IMAGE);
 };
@@ -64,12 +62,15 @@ const watchViolations = async (page: Page) => {
       reportViolation(violation: string): void;
     };
     document.addEventListener("securitypolicyviolation", (event) =>
-      reportViolation(`${event.effectiveDirective} ${event.blockedURI}`),
+      reportViolation(
+        `${event.effectiveDirective} ${event.blockedURI.split("?")[0]} by ${event.sourceFile}`,
+      ),
     );
   });
   return violations;
 };
 
+/** Before the check for violations: a refused image fails first, its report comes later. */
 const expectFontsAndImage = async (page: Page) => {
   await expect
     .poll(() =>
@@ -81,12 +82,14 @@ const expectFontsAndImage = async (page: Page) => {
     )
     .toEqual(["loaded", "loaded"]);
   const image = page.locator(".widget-root img");
-  await expect(image).toBeVisible();
-  await expect(image).toHaveJSProperty("naturalWidth", 40);
+  // Soft, so that the report of the policy is shown as well.
+  await expect.soft(image).toBeVisible();
+  await expect.soft(image).toHaveJSProperty("naturalWidth", 40);
 };
 
 /** Compares with the same widget on an empty page, without a shadow root. */
-const expectUntouchedLooks = async (page: Page) => {
+const expectUntouchedLooks = async (page: Page, { focus = false } = {}) => {
+  if (focus) await launcher(page).focus();
   await settle(page);
   const actual = await readStyles(page);
 
@@ -108,6 +111,7 @@ const expectUntouchedLooks = async (page: Page) => {
   await reference.evaluate(() =>
     Promise.all(Array.from(document.fonts, (font) => font.load())),
   );
+  if (focus) await launcher(reference).focus();
   await settle(reference);
 
   expect(actual).toEqual(await readStyles(reference));
@@ -123,7 +127,7 @@ test("looks the same on a hostile page as without a shadow root", async ({
     settings: { location: "center" },
   });
   await addFieldAndImage(page);
-  await expectUntouchedLooks(page);
+  await expectUntouchedLooks(page, { focus: true });
 });
 
 for (const [name, policy] of [
@@ -140,8 +144,8 @@ for (const [name, policy] of [
     await expect(launcher(page)).toHaveAccessibleName("Chat");
     await addFieldAndImage(page);
 
-    expect(violations).toEqual([]);
     await expectFontsAndImage(page);
+    expect(violations).toEqual([]);
     expect(requests).toEqual([PAGE, `${PAGE}page.css`, WIDGET, IMAGE]);
   });
 }
@@ -153,15 +157,28 @@ test.describe("on a real page", () => {
   test.use({ serviceWorkers: "block" });
 
   test("runs under its policy and keeps its looks", async ({
+    context,
     page,
   }, testInfo) => {
+    // Pages can violate their own policy. By the source alone they cannot be told
+    // apart: Chromium names none for an image, so the page is loaded without the widget too.
+    const pageAlone = await context.newPage();
+    const ownViolations = await watchViolations(pageAlone);
+    await pageAlone.route(WIDGET, (route) => route.abort());
+    await openRealPage(pageAlone, address!);
+    await pageAlone.waitForLoadState("networkidle");
+    if (ownViolations.length > 0) {
+      console.log("Refused without the widget too:", ownViolations);
+    }
+
     const violations = await watchViolations(page);
     await openRealPage(page, address!);
     await addFieldAndImage(page);
 
-    expect(violations).toEqual([]);
-    await page.screenshot({ path: testInfo.outputPath("page.png") });
     await expectFontsAndImage(page);
+    expect(violations.filter((it) => !ownViolations.includes(it))).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath("page.png") });
+    // Without the focus, a cookie banner may keep it to itself.
     await expectUntouchedLooks(page);
   });
 });
