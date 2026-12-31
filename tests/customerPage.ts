@@ -6,6 +6,7 @@ export const PAGE = "https://www.customer.example/";
 export const WIDGET =
   "https://cdn.zauberware.com/hermine-chat/current/esm/index.js";
 export const IMAGE = "https://app.hermine.ai/agent.svg";
+const HERMINE = "https://app.hermine.ai";
 
 /** The policy of a customer's page, read on 2026-12-31, without the hosts of other services. */
 export const customerPolicy = [
@@ -33,7 +34,15 @@ type Options = {
   policy?: string;
 };
 
-/** Answers for our hosts, the built widget and an image. Refuses what the page has no route for. */
+/** What the widget asks hermine.ai for. */
+export const conversation = {
+  id: "1",
+  messages: [],
+  prompts: [],
+  imageUrl: IMAGE,
+};
+
+/** Answers for our hosts: the built widget, a conversation and an image. Refuses what the page has no route for. */
 async function answerForHermine(context: BrowserContext) {
   await context.route("**/*", (route) => route.abort());
   await context.route(WIDGET, (route) =>
@@ -43,6 +52,17 @@ async function answerForHermine(context: BrowserContext) {
       headers: { "Access-Control-Allow-Origin": "*" },
     }),
   );
+  for (const [path, body] of [
+    ["/c/*/*/new", { conversation_id: "1", ownership_token: "token" }],
+    ["/chat/conversations/*", conversation],
+  ] as const) {
+    await context.route(`${HERMINE}${path}`, (route) =>
+      route.fulfill({
+        json: body,
+        headers: { "Access-Control-Allow-Origin": "*" },
+      }),
+    );
+  }
   await context.route(IMAGE, (route) =>
     route.fulfill({
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="20"/></svg>',

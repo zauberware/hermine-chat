@@ -26,7 +26,7 @@ export interface IConversation {
   conversationId: string;
   inputPlaceholderDe?: string;
   inputPlaceholderEn?: string;
-  imageUrl?: string;
+  imageUrl?: string | null;
   ownershipToken?: string;
 }
 
@@ -251,6 +251,20 @@ export const getConversation: (
   // is no longer public. Without the id: it points to the chat of one visitor.
   captureMessage("Could not load or recreate conversation");
   return undefined;
+};
+
+/** The conversation the visitor had last on this page, or a new one. */
+export const loadOrCreateConversation = async (
+  accountId: string,
+  agentSlug: string,
+  baseUrl: string
+): Promise<IConversation | undefined> => {
+  const fetchConfig = createFetchConfig(agentSlug, accountId);
+  const [lastId] = JSON.parse(localStorage.getItem(CONVERSATION_KEY) || "[]");
+  const id =
+    lastId ??
+    (await createConversation(accountId, agentSlug, baseUrl, fetchConfig));
+  return id && getConversation(id, baseUrl, fetchConfig);
 };
 
 export const getTheme = async (

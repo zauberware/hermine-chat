@@ -1,8 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { Launcher } from "./components/Launcher";
+import { Widget } from "./components/Widget";
 // With .js, or TypeScript projects with "nodenext" do not find our types.
-import { adoptSettings, type ISettings } from "./settings.js";
+import { adoptSettings, type ISettings, type WidgetSettings } from "./settings.js";
 import { actionColourTokens } from "./styles/actionColour";
 import { loadFonts } from "./styles/fonts";
 import { createWidgetStyles } from "./styles/widgetStyles";
@@ -10,7 +10,28 @@ import { startErrorReporting } from "./utils/errorReporting";
 
 export type { ISettings };
 
+const ID = "hermine-chat-container";
+
+/** Dark on request, with `auto` as long as the system of the visitor is dark. */
+function followTheme(root: HTMLElement, theme: WidgetSettings["theme"]) {
+  const system = window.matchMedia("(prefers-color-scheme: dark)");
+  const apply = () => {
+    const dark = theme === "dark" || (theme === "auto" && system.matches);
+    root.classList.toggle("dark", dark);
+    // For scrollbars. Not in the stylesheet, Tailwind adds variables of its own to it there.
+    root.style.colorScheme = dark ? "dark" : "light";
+  };
+  apply();
+  system.addEventListener("change", apply);
+}
+
 function mount(given: ISettings) {
+  // An element of the page may have the same id, it has no shadow root.
+  if (document.getElementById(ID)?.shadowRoot) {
+    console.warn("HermineChat: already on this page, the second call is ignored.");
+    return;
+  }
+
   const { settings, actionColours, unused } = adoptSettings(given);
   if (unused.length > 0) {
     console.info(
@@ -19,8 +40,8 @@ function mount(given: ISettings) {
   }
 
   const host = document.createElement("div");
-  host.id = "hermine-chat-container";
-  host.className = "hermine-chat-container";
+  host.id = ID;
+  host.className = ID;
   // Not rendered. Without it, a rule of the page for div:empty would hide the widget.
   host.textContent = " ";
   const shadow = host.attachShadow({ mode: "open" });
@@ -34,9 +55,10 @@ function mount(given: ISettings) {
   for (const [name, value] of Object.entries(tokens)) {
     root.style.setProperty(name, value);
   }
+  followTheme(root, settings.theme);
   createRoot(root).render(
     <StrictMode>
-      <Launcher settings={settings} />
+      <Widget settings={settings} />
     </StrictMode>,
   );
 }

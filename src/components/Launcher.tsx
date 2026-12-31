@@ -1,40 +1,65 @@
-import { MessageCircle } from "lucide-react";
-import type { CSSProperties } from "react";
+import { Bot, MessageCircle } from "lucide-react";
+import { useId, type ComponentType } from "react";
 import type { WidgetSettings } from "../settings";
+import { AgentImage } from "./AgentImage";
+import { HermineLogo } from "./HermineLogo";
 
-// On phones always in the corner with 10px, the spacing of the page applies from xs on.
-const LOCATIONS: Record<string, string> = {
-  top: "top-0 mt-[10px] xs:mt-(--hermine-spacing-top,24px)",
-  center:
-    "bottom-0 mb-[10px] xs:top-1/2 xs:bottom-auto xs:mt-(--hermine-spacing-top,0px) xs:mb-0 xs:-translate-y-1/2",
-  bottom: "bottom-0 mb-[10px] xs:mb-(--hermine-spacing-bottom,24px)",
+const ICONS: Record<string, ComponentType<{ className?: string }>> = {
+  robot: Bot,
+  logo: HermineLogo,
 };
 
-// React adds the px to a style, but not to a variable.
-const inPx = (spacing?: string | number) =>
-  typeof spacing === "number" ? `${spacing}px` : spacing;
+const SHADOWS = {
+  none: "",
+  small: "shadow-(--hermine-shadow-bubble)",
+  large: "shadow-(--hermine-shadow-float)",
+};
 
 /**
  * The round button at the edge of the page. It opens the chat as soon as there is a window.
  * High contrast modes make the transparent border visible.
  */
-export function Launcher({ settings }: { settings: WidgetSettings }) {
+export function Launcher({
+  settings,
+  image,
+}: {
+  settings: WidgetSettings;
+  image?: string | null;
+}) {
+  const tooltipId = useId();
+  const {
+    floatingButtonIcon: icon,
+    floatingButtonTooltipText: tooltip,
+    floatingButtonTooltipShowOnMobile: tooltipOnTouch,
+  } = settings;
+  const Icon = ICONS[icon ?? "chat"] ?? MessageCircle;
+
   return (
-    <button
-      type="button"
-      aria-label={settings.chatTitle ?? "Chat"}
-      className={`fixed right-0 mr-[10px] grid border border-transparent size-14 cursor-pointer place-items-center rounded-pill bg-primary text-primary-foreground shadow-(--hermine-shadow-float) transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground xs:mr-(--hermine-spacing-right,24px) ${LOCATIONS[settings.location] ?? LOCATIONS.bottom}`}
-      style={
-        {
-          "--hermine-spacing-top": inPx(settings.spacingTop),
-          "--hermine-spacing-right": inPx(settings.spacingRight),
-          "--hermine-spacing-bottom": inPx(settings.spacingBottom),
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        aria-label={settings.chatTitle ?? "Chat"}
+        aria-describedby={tooltip && tooltipId}
+        className={`peer grid size-14 cursor-pointer place-items-center overflow-hidden rounded-pill border border-transparent bg-primary text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${SHADOWS[settings.shadow]}`}
+        style={{
           width: settings.floatingButtonWidth,
           height: settings.floatingButtonHeight,
-        } as CSSProperties
-      }
-    >
-      <MessageCircle className="size-[45%]" />
-    </button>
+        }}
+      >
+        <AgentImage src={icon === "image" ? image : undefined}>
+          <Icon className="size-[45%]" />
+        </AgentImage>
+      </button>
+      {tooltip && (
+        // [:hover] instead of hover, which leaves out touch devices.
+        <span
+          id={tooltipId}
+          role="tooltip"
+          className={`pointer-events-none invisible absolute right-0 w-max max-w-[240px] rounded-md bg-foreground px-3 py-1.5 text-xs text-background opacity-0 transition-opacity peer-focus-visible:visible peer-focus-visible:opacity-100 peer-[:hover]:visible peer-[:hover]:opacity-100 ${settings.location === "top" ? "top-full mt-3" : "bottom-full mb-3"} ${tooltipOnTouch === false ? "[@media(hover:none)]:hidden" : ""}`}
+        >
+          {tooltip}
+        </span>
+      )}
+    </div>
   );
 }

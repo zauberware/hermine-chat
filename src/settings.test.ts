@@ -4,7 +4,7 @@ import { adoptSettings, type ISettings } from "./settings";
 
 const REQUIRED = { accountId: "account", agentSlug: "agent" };
 
-// Every key of `ISettings` in v1.0.23, with a value a customer's page can hold.
+// Every key of `ISettings`, those of v1.0.23 first, with a value a customer's page can hold.
 const ADOPTED = {
   accountId: "account",
   agentSlug: "agent",
@@ -30,6 +30,8 @@ const ADOPTED = {
   teaserEnabled: true,
   teaserText: "Teaser",
   teaserSubText: "Teaser subtitle",
+  // New in version 2.
+  theme: "dark",
 } as const;
 
 const ACTION_COLOURS = {
@@ -130,3 +132,15 @@ it("falls back to the default for an empty or undefined value", () => {
   expect(settings.location).toBe("bottom");
   expect(actionColours).toEqual([]);
 });
+
+it.each(["   ", 42, { de: "Titel" }])(
+  "takes %j for no text at all",
+  (chatTitle) => {
+    const { settings } = adoptSettings({
+      ...REQUIRED,
+      chatTitle: chatTitle as string,
+    });
+
+    expect(settings).not.toHaveProperty("chatTitle");
+  },
+);

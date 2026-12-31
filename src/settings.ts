@@ -28,6 +28,8 @@ export type WidgetSettings = {
   teaserEnabled?: boolean;
   teaserText?: string;
   teaserSubText?: string;
+  /** auto follows the system of the visitor. */
+  theme: "light" | "dark" | "auto";
 };
 
 const ADOPTED: Record<keyof WidgetSettings, true> = {
@@ -55,7 +57,22 @@ const ADOPTED: Record<keyof WidgetSettings, true> = {
   teaserEnabled: true,
   teaserText: true,
   teaserSubText: true,
+  theme: true,
 };
+
+/** Shown to visitors. Blank ones and what is no text at all count as not set. */
+const TEXTS = [
+  "chatTitle",
+  "chatSubTitle",
+  "chatDescription",
+  "textInputPlaceholder",
+  "floatingButtonTooltipText",
+  "teaserText",
+  "teaserSubText",
+];
+
+const isBlank = (value: unknown) =>
+  typeof value !== "string" || value.trim() === "";
 
 /** Colours of version 1 that stand for the one of version 2, the first one wins. */
 const ACTION_COLOURS = [
@@ -95,6 +112,7 @@ const DEFAULTS: Partial<WidgetSettings> = {
   location: "bottom",
   fullScreenEnabled: true,
   shadow: "large",
+  theme: "light",
 };
 
 /** `unused` names the keys without effect, of version 1 or misspelt. */
@@ -103,6 +121,7 @@ export function adoptSettings(given: ISettings) {
   const unused: string[] = [];
   for (const [key, value] of Object.entries(given)) {
     if (value === undefined || value === null || value === "") continue;
+    if (TEXTS.includes(key) && isBlank(value)) continue;
     if (Object.hasOwn(ADOPTED, key)) adopted[key] = value;
     else if (!ACTION_COLOURS.some((colour) => colour === key)) unused.push(key);
   }
