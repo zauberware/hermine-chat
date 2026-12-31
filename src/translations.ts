@@ -32,7 +32,7 @@ const de = {
   callSpeaking: "Der Assistent spricht …",
   callStart: "Anruf starten",
   callThinking: "Einen Moment bitte …",
-  callUnmute: "Mikrofon einschalten",
+  callUnmute: "Mikrofon an",
   cancel: "Abbrechen",
   close: "Schließen",
   closeChat: "Chat schließen",

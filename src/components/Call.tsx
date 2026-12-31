@@ -95,7 +95,8 @@ export function Call({
           {t("callNotice")}
         </p>
       )}
-      <div className="flex flex-wrap justify-center gap-3">
+      {/* One line from 320px on, or the buttons would change places. */}
+      <div className="-mx-4 flex flex-wrap justify-center gap-3">
         {/* The keys keep a button from turning into another one under the finger. */}
         {active ? (
           <Fragment key="call">

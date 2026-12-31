@@ -207,7 +207,7 @@ it("calls the assistant, mutes, hangs up and shows what was said", async () => {
   await click("Stummschalten");
   expect(track.enabled).toBe(false);
   expect(screen.getByText("Ihr Mikrofon ist stummgeschaltet.")).toBeTruthy();
-  await click("Mikrofon einschalten");
+  await click("Mikrofon an");
   expect(track.enabled).toBe(true);
 
   messages = [...messages, spoken[0]];
