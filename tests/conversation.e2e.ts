@@ -40,6 +40,15 @@ async function startHermine(page: Page, voice = {}) {
     const message = { type: "step", id: label, state, label };
     cable.send(JSON.stringify({ identifier, message }));
   };
+  /** Two lines of a call. */
+  const say = (question: string, answer: string) =>
+    [
+      { message_type: "voice_call", result: "Voice call" },
+      { message_type: "user", result: question },
+      { message_type: "ai", result: answer },
+    ].forEach((line, index) =>
+      messages.push({ id: `c${index}`, is_finished: true, voice_session_id: "7", ...line }),
+    );
   const finish = (result: string) => write(result, true);
   const fail = () => write("Timeout", true, true);
 
@@ -81,7 +90,7 @@ async function startHermine(page: Page, voice = {}) {
   });
   /** What is written before is lost. */
   const listener = () => new Promise<void>((resolve) => (listens = resolve));
-  return { write, step, finish, fail, listener };
+  return { write, step, say, finish, fail, listener };
 }
 
 test.use({ locale: "de-DE" });
@@ -221,6 +230,48 @@ test("shows the source of an answer, rates it and comments on it, on a phone", a
   ]);
 });
 
+/** Runs in the page. A tone in place of the microphone, the browser asks no one. */
+const toneAsMicrophone = () => {
+  navigator.mediaDevices.getUserMedia = async () => {
+    const context = new AudioContext();
+    const tone = new OscillatorNode(context);
+    const microphone = new MediaStreamAudioDestinationNode(context);
+    tone.connect(microphone);
+    tone.start();
+    return microphone.stream;
+  };
+};
+
+/** Runs in the page. The voice server: says that it speaks, and keeps what it gets. */
+const answerCall = async (sdp: string) => {
+  const peer = new RTCPeerConnection();
+  const said: string[] = [];
+  let analyser: AnalyserNode;
+  const heard = () => {
+    const samples = new Uint8Array(256);
+    analyser?.getByteTimeDomainData(samples);
+    return samples.some((sample) => Math.abs(sample - 128) > 8);
+  };
+  Object.assign(window, { assistant: { said, heard, peer } });
+  peer.ontrack = ({ streams }) => {
+    const context = new AudioContext();
+    analyser = context.createAnalyser();
+    context.createMediaStreamSource(streams[0]).connect(analyser);
+  };
+  peer.ondatachannel = ({ channel }) => {
+    channel.onmessage = ({ data }) => said.push(data);
+    channel.onopen = () => channel.send('{"type":"state","state":"speaking"}');
+  };
+  await peer.setRemoteDescription({ type: "offer", sdp });
+  const voice = await navigator.mediaDevices.getUserMedia();
+  peer.addTrack(voice.getTracks()[0], voice);
+  await peer.setLocalDescription();
+  while (peer.iceGatheringState !== "complete") {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  return peer.localDescription!.sdp;
+};
+
 test("dictates a question into the field, on a phone", async ({
   page,
   browserName,
@@ -237,17 +288,7 @@ test("dictates a question into the field, on a phone", async ({
   await page.route(`${HERMINE}/conversations/1/stt_status?job_id=stt_1`, (route) =>
     route.fulfill({ json: { status: "completed", text: QUESTION }, headers: cors }),
   );
-  // A tone in place of the microphone, the browser asks no one.
-  await page.addInitScript(() => {
-    navigator.mediaDevices.getUserMedia = async () => {
-      const context = new AudioContext();
-      const tone = new OscillatorNode(context);
-      const microphone = new MediaStreamAudioDestinationNode(context);
-      tone.connect(microphone);
-      tone.start();
-      return microphone.stream;
-    };
-  });
+  await page.addInitScript(toneAsMicrophone);
   await openCustomerPage(page, { policy: customerPolicy });
   await openAndAccept(page);
   const field = chat(page).getByRole("textbox");
@@ -325,4 +366,57 @@ test("reads an answer aloud where the page forbids foreign audio", async ({
   await expect(listen).toBeVisible();
   await expect(listen).toBeFocused();
   await expect(chat(page).getByText(/nicht vorgelesen/)).toBeHidden();
+});
+
+test("calls the assistant and shows afterwards what was said, on a phone", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === "webkit", "Without WebRTC on Linux");
+  await page.setViewportSize({ width: 375, height: 700 });
+  const hermine = await startHermine(page, { call: true });
+  await page.route(`${HERMINE}/conversations/1/voice_session`, (route) =>
+    route.fulfill({ json: { id: "7", ice_servers: [] }, headers: cors }),
+  );
+  let lines = 0;
+  await page.route(
+    `${HERMINE}/conversations/1/voice_session/7/connect?locale=de`,
+    async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fallback();
+      if (lines++ === 0) {
+        return route.fulfill({ status: 503, json: { error: "capacity" }, headers: cors });
+      }
+      const { sdp } = route.request().postDataJSON();
+      return route.fulfill({
+        json: { type: "answer", sdp: await page.evaluate(answerCall, sdp) },
+        headers: cors,
+      });
+    },
+  );
+  await page.addInitScript(toneAsMicrophone);
+  await openCustomerPage(page, { policy: customerPolicy });
+  await openAndAccept(page);
+  await chat(page).getByRole("button", { name: "Anrufen" }).click();
+  const call = chat(page).getByRole("group", { name: "Sprachanruf" });
+  await expect(call).toBeFocused();
+  await call.getByRole("button", { name: "Anruf starten" }).click();
+  await expect(call.getByText(/keine Leitung frei/)).toBeVisible();
+
+  await call.getByRole("button", { name: "Anruf starten" }).click();
+  await expect(call.getByText("Der Assistent spricht …")).toBeVisible();
+  // Without an audio device, as in the container, Firefox has no sound.
+  const hears = (sound: boolean) =>
+    browserName === "firefox" ||
+    page.waitForFunction((sound) => (window as any).assistant.heard() === sound, sound);
+  await hears(true);
+  await call.getByRole("button", { name: "Stummschalten" }).click();
+  await hears(false);
+  await page.keyboard.press("Escape");
+  await expect(call.getByText("Ihr Mikrofon ist stummgeschaltet.")).toBeVisible();
+
+  hermine.say("Wann ist offen?", "Um acht Uhr.");
+  await call.getByRole("button", { name: "Auflegen" }).click();
+  await expect(chat(page).getByText("Um acht Uhr.")).toBeInViewport();
+  await expect(chat(page).getByText("Sprachanruf")).toBeVisible();
+  await page.waitForFunction(() => (window as any).assistant.said.includes('{"type":"bye"}'));
 });

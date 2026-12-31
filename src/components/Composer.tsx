@@ -13,6 +13,7 @@ const isComposing = ({ nativeEvent, keyCode }: KeyboardEvent) =>
 /** The field for the next message, the microphone, and one button that sends or stops. */
 export function Composer({
   field,
+  focusField,
   value,
   onChange,
   placeholder,
@@ -23,6 +24,8 @@ export function Composer({
   onStop,
 }: {
   field: RefObject<HTMLTextAreaElement | null>;
+  /** Unless that opens the keyboard of a phone. */
+  focusField: () => void;
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
@@ -37,11 +40,6 @@ export function Composer({
   const { waiting, stream, transcribing, result } = dictation ?? {};
   // Until the dictated text is there, the message is not complete.
   const canSend = text !== "" && !stream && !transcribing;
-
-  /** For the next step. On a phone, the keyboard would cover the answer. */
-  const focusField = () => {
-    if (matchMedia("(pointer: fine)").matches) field.current?.focus();
-  };
 
   // Grows with the text, up to the height the class allows.
   useLayoutEffect(() => {

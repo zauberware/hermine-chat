@@ -7,7 +7,32 @@ const de = {
   answerLimit:
     "Der Chat kann zurzeit keine weiteren Fragen beantworten. Bitte nutzen Sie die Kontaktmöglichkeiten auf dieser Website oder versuchen Sie es an einem anderen Tag.",
   badAnswer: "Antwort war nicht hilfreich",
+  call: "Sprachanruf",
   callAgent: "Anrufen",
+  callBack: "Zurück zum Chat",
+  callBusy:
+    "Gerade ist keine Leitung frei. Bitte versuchen Sie es in ein paar Minuten erneut oder schreiben Sie Ihre Nachricht.",
+  callConnected: "Verbunden",
+  callConnecting: "Verbindung wird aufgebaut …",
+  callEnded: "Das Gespräch ist beendet.",
+  callEndedIdle: "Das Gespräch wurde beendet, weil länger nichts zu hören war.",
+  callEndedLimit: "Das Gespräch hat die längste Dauer erreicht und wurde beendet.",
+  callFailed:
+    "Der Anruf konnte nicht aufgebaut werden. Bitte versuchen Sie es erneut oder schreiben Sie Ihre Nachricht.",
+  callHangUp: "Auflegen",
+  callInterrupted: "Die Verbindung ist unterbrochen. Einen Moment bitte …",
+  callLater: "Der Assistent schreibt noch eine Antwort. Danach können Sie anrufen.",
+  callLost:
+    "Die Verbindung ist abgebrochen. Bitte versuchen Sie es erneut oder schreiben Sie Ihre Nachricht.",
+  callMute: "Stummschalten",
+  callMuted: "Ihr Mikrofon ist stummgeschaltet.",
+  callNotice:
+    "Sie sprechen mit einer KI, sie kann Fehler machen. Ihre Stimme wird zur Verarbeitung übertragen. Danach finden Sie das Gespräch als Text im Chat.",
+  callRefused: "Anrufe sind zurzeit nicht möglich. Bitte schreiben Sie Ihre Nachricht.",
+  callSpeaking: "Der Assistent spricht …",
+  callStart: "Anruf starten",
+  callThinking: "Einen Moment bitte …",
+  callUnmute: "Mikrofon an",
   cancel: "Abbrechen",
   close: "Schließen",
   closeChat: "Chat schließen",
@@ -65,6 +90,8 @@ const de = {
   messagePlaceholder: "Nachricht eingeben …",
   microphoneDenied:
     "Das Mikrofon ist für diese Website nicht freigegeben. Bitte erlauben Sie es in den Einstellungen Ihres Browsers oder schreiben Sie Ihre Nachricht.",
+  microphoneLost:
+    "Das Mikrofon ist nicht mehr verfügbar, der Anruf ist beendet. Sie können Ihre Nachricht auch schreiben.",
   microphoneFailed:
     "Es wurde kein Mikrofon gefunden, oder ein anderes Programm verwendet es gerade. Sie können Ihre Nachricht auch schreiben.",
   messages: "Unterhaltung",
@@ -123,7 +150,30 @@ const en: typeof de = {
   answerLimit:
     "The chat cannot answer any more questions for now. Please use the contact options on this website or try again another day.",
   badAnswer: "Answer was not helpful",
+  call: "Voice call",
   callAgent: "Call",
+  callBack: "Back to the chat",
+  callBusy:
+    "All lines are busy right now. Please try again in a few minutes or type your message.",
+  callConnected: "Connected",
+  callConnecting: "Connecting …",
+  callEnded: "The call has ended.",
+  callEndedIdle: "The call was ended because there was nothing to hear for a while.",
+  callEndedLimit: "The call has reached its maximum length and was ended.",
+  callFailed: "The call could not be connected. Please try again or type your message.",
+  callHangUp: "Hang up",
+  callInterrupted: "The connection is interrupted. One moment please …",
+  callLater: "The assistant is still writing an answer. You can call when it is done.",
+  callLost: "The connection was lost. Please try again or type your message.",
+  callMute: "Mute",
+  callMuted: "Your microphone is muted.",
+  callNotice:
+    "You are talking to an AI. It can make mistakes. Your voice is transmitted for processing. Afterwards you will find the conversation as text in the chat.",
+  callRefused: "Calls are not possible at the moment. Please type your message.",
+  callSpeaking: "The assistant is speaking …",
+  callStart: "Start call",
+  callThinking: "One moment please …",
+  callUnmute: "Unmute",
   cancel: "Cancel",
   close: "Close",
   closeChat: "Close chat",
@@ -175,6 +225,8 @@ const en: typeof de = {
   messagePlaceholder: "Type a message …",
   microphoneDenied:
     "The microphone is not allowed for this website. Please allow it in the settings of your browser or type your message.",
+  microphoneLost:
+    "The microphone is no longer available, the call has ended. You can also type your message.",
   microphoneFailed:
     "No microphone was found, or another program is using it right now. You can also type your message.",
   messages: "Conversation",

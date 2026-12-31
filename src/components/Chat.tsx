@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { IConversation } from "../api";
 import type { WidgetSettings } from "../settings";
@@ -6,9 +6,13 @@ import { language, t } from "../translations";
 import { useDictation } from "../useDictation";
 import { useMessages } from "../useMessages";
 import { useReadAloud } from "../useReadAloud";
+import { Call } from "./Call";
 import { Composer } from "./Composer";
 import { Consent } from "./Consent";
 import { Thread } from "./Thread";
+
+/** After a call, the server gets the last words a moment later. */
+const LAST_WORDS_MS = 2000;
 
 /** The messages of a conversation and the field for the next one. */
 export function Chat({
@@ -17,6 +21,10 @@ export function Chat({
   accepted,
   onAccept,
   onSend,
+  title,
+  calling,
+  escape,
+  onCallEnd,
 }: {
   settings: WidgetSettings;
   conversation: IConversation;
@@ -24,6 +32,12 @@ export function Chat({
   accepted: boolean;
   onAccept: () => void;
   onSend: () => void;
+  title: string;
+  /** The visitor talks to the assistant, or is about to. */
+  calling: boolean;
+  /** What the Escape key does while calling. */
+  escape: RefObject<(() => void) | undefined>;
+  onCallEnd: () => void;
 }) {
   const {
     server,
@@ -31,6 +45,7 @@ export function Chat({
     running,
     stopping,
     failure,
+    reload,
     send,
     stop,
     regenerate,
@@ -46,7 +61,18 @@ export function Chat({
     field.current?.scrollTo(0, field.current.scrollHeight);
   });
   const readAloud = useReadAloud(server);
+  useLayoutEffect(() => {
+    if (!calling) return;
+    // The call needs the microphone and the loudspeaker.
+    readAloud.stop();
+    dictation.release();
+  }, [calling]);
   const { inputPlaceholderDe, inputPlaceholderEn } = conversation;
+
+  /** On a phone, the keyboard would cover the messages. */
+  const focusField = () => {
+    if (matchMedia("(pointer: fine)").matches) field.current?.focus();
+  };
 
   const submit = async (text: string) => {
     onSend();
@@ -55,6 +81,25 @@ export function Chat({
     if (!(await send(text))) setDraft((next) => next || text);
   };
 
+  if (calling) {
+    return (
+      <Call
+        server={server}
+        name={title}
+        image={conversation.imageUrl}
+        answering={running}
+        escape={escape}
+        onOver={() => {
+          reload();
+          setTimeout(reload, LAST_WORDS_MS);
+        }}
+        onClose={() => {
+          flushSync(onCallEnd);
+          focusField();
+        }}
+      />
+    );
+  }
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
       <Thread
@@ -92,6 +137,7 @@ export function Chat({
       {accepted ? (
         <Composer
           field={field}
+          focusField={focusField}
           value={draft}
           onChange={setDraft}
           placeholder={
@@ -123,8 +169,7 @@ export function Chat({
           text={conversation.privacyDisclaimer}
           onAccept={() => {
             flushSync(onAccept);
-            // On a phone, the keyboard would cover the examples.
-            if (matchMedia("(pointer: fine)").matches) field.current?.focus();
+            focusField();
           }}
         />
       )}

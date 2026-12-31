@@ -283,6 +283,7 @@ export function useMessages(
     stopping,
     // An answer that ended on its own needs no stop any more.
     failure: failure === "stopFailed" && !running ? undefined : failure,
+    reload,
     send,
     stop,
     regenerate,

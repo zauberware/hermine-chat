@@ -1,5 +1,6 @@
 import {
   useLayoutEffect,
+  useRef,
   useState,
   type ReactNode,
   type RefObject,
@@ -7,6 +8,7 @@ import {
 import type { WidgetSettings } from "../settings";
 import { language, t } from "../translations";
 import type { useConversation } from "../useConversation";
+import { canCall } from "../useCall";
 import { useConsent } from "../useConsent";
 import { Button } from "./Button";
 import { Chat } from "./Chat";
@@ -45,8 +47,20 @@ export function ChatWindow({
   /** What came of a choice in the privacy menu. */
   const [result, setResult] = useState<ReactNode>();
   const clearResult = () => setResult(undefined);
+  /** The conversation that shows a call in place of its messages. */
+  const [callIn, setCallIn] = useState<string>();
+  const calling =
+    status === "ready" && callIn !== undefined && callIn === conversation?.conversationId;
+  /** Set by the view of a call. */
+  const escape = useRef<() => void>(undefined);
   // Old news when the chat is opened again.
-  useLayoutEffect(() => clearResult, []);
+  useLayoutEffect(
+    () => () => {
+      clearResult();
+      setCallIn(undefined);
+    },
+    [],
+  );
 
   return (
     <div
@@ -54,6 +68,12 @@ export function ChatWindow({
       role="dialog"
       aria-label={title}
       tabIndex={-1}
+      onKeyDown={(event) => {
+        if (!calling || event.key !== "Escape") return;
+        // It would close the chat, and hang up by accident.
+        event.stopPropagation();
+        escape.current?.();
+      }}
       className={`fixed inset-0 z-10 flex flex-col overflow-hidden bg-background outline-none ${
         fullScreen
           ? ""
@@ -70,6 +90,14 @@ export function ChatWindow({
           clearResult();
           chat.startNew();
         }}
+        onCall={
+          status === "ready" && conversation && consent.accepted && !calling && canCall()
+            ? () => {
+                clearResult();
+                setCallIn(conversation.conversationId);
+              }
+            : undefined
+        }
         onClose={onClose}
       />
       {status === "ready" && conversation ? (
@@ -83,6 +111,13 @@ export function ChatWindow({
             consent.accept();
           }}
           onSend={clearResult}
+          title={title}
+          calling={calling}
+          escape={escape}
+          onCallEnd={() => {
+            keepFocus();
+            setCallIn(undefined);
+          }}
         />
       ) : (
         <div

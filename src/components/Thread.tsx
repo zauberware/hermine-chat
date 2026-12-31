@@ -39,7 +39,8 @@ export function Thread({
   const [atEnd, setAtEnd] = useState(true);
   const last = messages.at(-1);
   const start = messages.findIndex(({ message_type }) => message_type === "user");
-  const started = start >= 0;
+  const started =
+    start >= 0 || messages.some(({ message_type }) => message_type === "voice_call");
   // The last question and its answer.
   const working = messages
     .slice(-2)
@@ -68,7 +69,7 @@ export function Thread({
 
   const belowAnswer = (message: IMessage, index: number) => {
     // The welcome is no answer.
-    const isAnswer = started && index > start && message.message_type === "ai";
+    const isAnswer = start >= 0 && index > start && message.message_type === "ai";
     if (!isAnswer || !message.is_finished) return null;
     const regenerate = () => {
       keepFocus();
@@ -83,7 +84,10 @@ export function Thread({
           <AnswerActions
             answer={message}
             onRate={(feedback) => onRate(message, feedback)}
-            onRegenerate={message === last ? regenerate : undefined}
+            // For what was said in a call, the server has no request to repeat.
+            onRegenerate={
+              message === last && !message.voice_session_id ? regenerate : undefined
+            }
             readAloud={
               readAloud && {
                 state:

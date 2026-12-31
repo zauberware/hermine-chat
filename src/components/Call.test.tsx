@@ -1,0 +1,392 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { IMessage } from "../api";
+import { adoptSettings } from "../settings";
+import { Widget } from "./Widget";
+
+// Nothing leaves the test.
+vi.mock("../utils/channels/conversation_channel", () => ({
+  subscribeChannel: () => () => {},
+}));
+
+const HERMINE = "https://hermine.example";
+const CALL = "/conversations/1/voice_session";
+const ICE_SERVERS = [{ urls: "turn:turn.hermine.example" }];
+const message = (fields: Partial<IMessage>) => ({
+  message_type: "ai",
+  is_finished: true,
+  has_errors: false,
+  ...fields,
+});
+const spoken = [
+  message({ id: "c", message_type: "voice_call", result: "Voice call", voice_session_id: "7" }),
+  message({ id: "q", message_type: "user", result: "Wann ist offen?", voice_session_id: "7" }),
+  message({ id: "a", result: "Um acht Uhr.", voice_session_id: "7" }),
+];
+
+let voice: Record<string, boolean>;
+let messages: unknown[];
+/** What the server answers, by the end of the path. */
+let answers: Record<string, () => Response | Promise<Response>>;
+const fetchMock = vi.fn(async (url: string, _init: RequestInit) => {
+  const path = url.replace(HERMINE, "").split("?")[0];
+  if (path.endsWith("/new")) {
+    return Response.json({ conversation_id: "1", ownership_token: "token" });
+  }
+  if (path === "/chat/conversations/1") {
+    return Response.json({ messages, prompts: ["Wie geht das?"], agentName: "Bürgerservice", voice });
+  }
+  return answers[path]();
+});
+const calls = (path: string) =>
+  fetchMock.mock.calls.filter(([url]) => url.replace(HERMINE, "").startsWith(path));
+
+/** The end of the line in the browser. The test plays the other one. */
+class Peer {
+  static last: Peer;
+  iceGatheringState = "complete";
+  connectionState = "new";
+  localDescription?: { sdp: string };
+  addTrack = vi.fn();
+  setLocalDescription = vi.fn(async () => {
+    this.localDescription = { sdp: "offer" };
+  });
+  setRemoteDescription = vi.fn(async () => {});
+  close = vi.fn();
+  onconnectionstatechange?: () => void;
+  ontrack?: (event: unknown) => void;
+  ondatachannel?: (event: unknown) => void;
+  channel = {
+    readyState: "open",
+    send: vi.fn(),
+    onmessage: undefined as ((event: { data: string }) => void) | undefined,
+    onclose: undefined as (() => void) | undefined,
+  };
+  constructor(readonly configuration: RTCConfiguration) {
+    Peer.last = this;
+  }
+  createDataChannel = () => this.channel;
+  becomes = (state: string) =>
+    act(async () => {
+      this.connectionState = state;
+      this.onconnectionstatechange?.();
+    });
+  says = (event: object) =>
+    act(async () => this.channel.onmessage?.({ data: JSON.stringify(event) }));
+}
+
+/** What plays the sound of the assistant. */
+class Loudspeaker {
+  static last: Loudspeaker;
+  srcObject: { tracks: unknown[] } | null = null;
+  play = vi.fn(async () => {});
+  constructor() {
+    Loudspeaker.last = this;
+  }
+}
+
+let track: {
+  stop: ReturnType<typeof vi.fn>;
+  enabled: boolean;
+  onended?: () => void;
+};
+let getUserMedia: ReturnType<typeof vi.fn>;
+
+const button = (name: string) => screen.getByRole("button", { name });
+const click = (name: string) =>
+  act(async () => {
+    fireEvent.click(button(name));
+  });
+const open = async () => {
+  render(
+    <Widget
+      settings={
+        adoptSettings({ accountId: "account", agentSlug: "agent", target: HERMINE })
+          .settings
+      }
+    />,
+  );
+  await click("Chat");
+  await screen.findByRole("dialog", { name: "Bürgerservice" });
+};
+const dial = async () => {
+  await open();
+  await click("Anrufen");
+  await click("Anruf starten");
+};
+const seconds = (count: number) =>
+  act(() => vi.advanceTimersByTimeAsync(count * 1000));
+
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem("hermine_chat_privacy_accepted", String(Date.now()));
+  voice = { call: true, dictation: false, readAloud: false };
+  messages = [message({ id: "welcome", result: "Willkommen." })];
+  answers = {
+    [CALL]: () => Response.json({ id: "7", ice_servers: ICE_SERVERS }),
+    [`${CALL}/7/connect`]: () => Response.json({ sdp: "answer", type: "answer" }),
+  };
+  track = { stop: vi.fn(), enabled: true };
+  getUserMedia = vi.fn(async () => ({
+    getTracks: () => [track],
+    getAudioTracks: () => [track],
+  }));
+  // Without motion, jsdom has no Web Audio.
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.stubGlobal("navigator", { language: "de-DE", mediaDevices: { getUserMedia } });
+  vi.stubGlobal("RTCPeerConnection", Peer);
+  vi.stubGlobal("MediaStream", class {
+    constructor(readonly tracks: unknown[]) {}
+  });
+  vi.stubGlobal("Audio", Loudspeaker);
+  vi.stubGlobal("fetch", fetchMock);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+const noButton = () =>
+  expect(screen.queryByRole("button", { name: "Anrufen" })).toBeNull();
+
+it("offers no call if the agent does not allow it, before the consent, or where the browser cannot call", async () => {
+  voice.call = false;
+  await open();
+  noButton();
+  cleanup();
+
+  voice.call = true;
+  localStorage.removeItem("hermine_chat_privacy_accepted");
+  await open();
+  noButton();
+  await click("Akzeptieren und loslegen");
+  expect(button("Anrufen")).toBeTruthy();
+  cleanup();
+
+  vi.stubGlobal("RTCPeerConnection", undefined);
+  await open();
+  noButton();
+});
+
+it("calls the assistant, mutes, hangs up and shows what was said", async () => {
+  await open();
+  await click("Anrufen");
+  // Not before the visitor has read what happens and wants it.
+  expect(getUserMedia).not.toHaveBeenCalled();
+  expect(calls(CALL)).toHaveLength(0);
+  await click("Anruf starten");
+
+  const [[, { method, headers }], [connect, { body }]] = calls(CALL);
+  expect(method).toBe("POST");
+  expect((headers as Headers).get("X-Conversation-Token")).toBe("token");
+  // The assistant speaks the language of the widget.
+  expect(connect).toBe(`${HERMINE}${CALL}/7/connect?locale=de`);
+  expect(JSON.parse(String(body)).sdp).toBe("offer");
+  const peer = Peer.last;
+  expect(peer.configuration.iceServers).toEqual(ICE_SERVERS);
+  expect(peer.setRemoteDescription).toHaveBeenCalledWith({ type: "answer", sdp: "answer" });
+  expect(screen.getByText("Verbindung wird aufgebaut …")).toBeTruthy();
+  // It has its place already, or it would come up under a finger that is about to hang up.
+  await click("Stummschalten");
+  expect(track.enabled).toBe(true);
+
+  const sound = {};
+  peer.ontrack!({ track: sound });
+  expect(Loudspeaker.last.srcObject?.tracks).toEqual([sound]);
+  expect(Loudspeaker.last.play).toHaveBeenCalled();
+  await peer.becomes("connected");
+  expect(screen.getByText("Ich höre zu …")).toBeTruthy();
+  await peer.says({ type: "state", state: "speaking" });
+  expect(screen.getByText("Der Assistent spricht …")).toBeTruthy();
+  await peer.says({ type: "state", state: "thinking" });
+  expect(screen.getByText("Einen Moment bitte …")).toBeTruthy();
+  await peer.says({ type: "state", state: "idle" });
+
+  await click("Stummschalten");
+  expect(track.enabled).toBe(false);
+  expect(screen.getByText("Ihr Mikrofon ist stummgeschaltet.")).toBeTruthy();
+  await click("Mikrofon an");
+  expect(track.enabled).toBe(true);
+
+  messages = [...messages, spoken[0]];
+  await click("Auflegen");
+  // They would jump away when the text arrives.
+  expect(await screen.findByText("Sprachanruf")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Wie geht das?" })).toBeNull();
+  messages = [...messages, ...spoken.slice(1)];
+  expect(track.stop).toHaveBeenCalled();
+  expect(peer.channel.send).toHaveBeenCalledWith('{"type":"bye"}');
+  expect(peer.close).toHaveBeenCalled();
+  expect(Loudspeaker.last.srcObject).toBeNull();
+  expect(await screen.findByText("Um acht Uhr.", {}, { timeout: 3000 })).toBeTruthy();
+  expect(screen.getByText("Sprachanruf")).toBeTruthy();
+  // The server has no request for it that it could repeat.
+  expect(screen.queryByRole("button", { name: "Antwort neu erzeugen" })).toBeNull();
+  expect(button("Anrufen")).toBeTruthy();
+});
+
+it.each([
+  ["no line is free", CALL + "/7/connect", 503, /keine Leitung frei/],
+  ["the line cannot be set up", CALL + "/7/connect", 502, /nicht aufgebaut werden/],
+  ["the budget is used up", CALL, 402, /Anrufe sind zurzeit nicht möglich/],
+  ["the agent does not allow it any more", CALL, 404, /Anrufe sind zurzeit nicht möglich/],
+  ["too many call", CALL, 429, /zu viele Anfragen/],
+])("says so when %s, and lets go of the microphone", async (_, path, status, hint) => {
+  answers[path] = () => Response.json({ error: "Worker: 10.0.0.1" }, { status });
+  await dial();
+  expect(screen.getByText(hint)).toBeTruthy();
+  expect(screen.queryByText(/10\.0\.0\.1/)).toBeNull();
+  expect(track.stop).toHaveBeenCalled();
+  await click("Zurück zum Chat");
+  expect(screen.getByRole("textbox")).toBeTruthy();
+});
+
+it("costs no line when the microphone is refused, and lets the visitor try again", async () => {
+  getUserMedia.mockRejectedValueOnce(new DOMException("", "NotAllowedError"));
+  await dial();
+  expect(screen.getByText(/nicht freigegeben/)).toBeTruthy();
+  expect(calls(CALL)).toHaveLength(0);
+  await click("Anruf starten");
+  expect(calls(CALL)).toHaveLength(2);
+});
+
+it.each([
+  [{ type: "session_end", reason: "idle" }, /länger nichts zu hören/],
+  [{ type: "session_end", reason: "max_duration" }, /längste Dauer/],
+  [{ type: "session_end", reason: "cost_cap" }, /längste Dauer/],
+  [{ type: "session_end", reason: "new" }, /^Das Gespräch ist beendet\.$/],
+])("says why the server has ended the call: %o", async (event, hint) => {
+  await dial();
+  await Peer.last.becomes("connected");
+  await Peer.last.says(event);
+  expect(screen.getByText(hint)).toBeTruthy();
+  expect(track.stop).toHaveBeenCalled();
+  expect(button("Anruf starten")).toBeTruthy();
+});
+
+it("waits for a connection that comes back, and says so when it does not", async () => {
+  await dial();
+  const peer = Peer.last;
+  await peer.becomes("connected");
+  await peer.says({ type: "state", state: "speaking" });
+  button("Stummschalten").focus();
+  await peer.becomes("disconnected");
+  expect(screen.getByText(/Verbindung ist unterbrochen/)).toBeTruthy();
+  expect(track.stop).not.toHaveBeenCalled();
+  // Whoever uses the keyboard must not end up in the page.
+  expect(document.activeElement).toBe(button("Stummschalten"));
+  await peer.becomes("connected");
+  expect(screen.getByText("Der Assistent spricht …")).toBeTruthy();
+  await peer.becomes("failed");
+  expect(screen.getByText(/Verbindung ist abgebrochen/)).toBeTruthy();
+  expect(track.stop).toHaveBeenCalled();
+});
+
+it("ignores what it does not understand, and a line that the server has replaced", async () => {
+  await dial();
+  const peer = Peer.last;
+  await peer.becomes("connected");
+  for (const data of ["ping", "null", "1"]) {
+    expect(() => peer.channel.onmessage!({ data })).not.toThrow();
+  }
+  const own = { ...peer.channel };
+  peer.ondatachannel!({ channel: own });
+  await act(async () => peer.channel.onclose!());
+  expect(button("Auflegen")).toBeTruthy();
+  await act(async () => own.onclose!());
+  expect(screen.getByText(/Verbindung ist abgebrochen/)).toBeTruthy();
+});
+
+it("does not end a call that is on when the time to connect is over", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await dial();
+  await Peer.last.becomes("connected");
+  await seconds(46);
+  expect(button("Auflegen")).toBeTruthy();
+  expect(track.stop).not.toHaveBeenCalled();
+});
+
+it("ends the call when the microphone is gone", async () => {
+  await dial();
+  await Peer.last.becomes("connected");
+  await act(async () => track.onended!());
+  expect(screen.getByText(/Mikrofon ist nicht mehr verfügbar/)).toBeTruthy();
+  expect(Peer.last.close).toHaveBeenCalled();
+});
+
+it("takes no line when the microphone is gone before the server answers", async () => {
+  let answer = (_: Response) => {};
+  answers[CALL] = () => new Promise((resolve) => (answer = resolve));
+  await dial();
+  await act(async () => track.onended?.());
+  await act(async () => answer(Response.json({ id: "7", ice_servers: [] })));
+  expect(screen.getByText(/Mikrofon ist nicht mehr verfügbar/)).toBeTruthy();
+  expect(calls(`${CALL}/7/connect`)).toHaveLength(0);
+});
+
+it("does not speak of a lost connection when there never was one", async () => {
+  await dial();
+  await Peer.last.becomes("failed");
+  expect(screen.getByText(/nicht aufgebaut werden/)).toBeTruthy();
+});
+
+it("does not call before the answer that is being written is complete", async () => {
+  const question = message({ id: "q1", message_type: "user", result: "Hallo?" });
+  messages = [question, message({ id: "a1", result: "Ei", is_finished: false })];
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await dial();
+  expect(getUserMedia).not.toHaveBeenCalled();
+  expect(screen.getByText(/schreibt noch eine Antwort. Danach können Sie anrufen/)).toBeTruthy();
+  messages = [question, message({ id: "a1", result: "Ein Moment." })];
+  await seconds(11);
+  await click("Anruf starten");
+  expect(getUserMedia).toHaveBeenCalled();
+});
+
+it("gives up when nobody answers", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await dial();
+  await seconds(46);
+  expect(screen.getByText(/nicht aufgebaut werden/)).toBeTruthy();
+  expect(track.stop).toHaveBeenCalled();
+});
+
+it("hangs up when the chat is closed, but not with Escape", async () => {
+  await dial();
+  await Peer.last.becomes("connected");
+  for (const name of ["Auflegen", "Neue Unterhaltung"]) {
+    fireEvent.keyDown(button(name), { key: "Escape" });
+  }
+  expect(track.stop).not.toHaveBeenCalled();
+  await click("Chat schließen");
+  expect(track.stop).toHaveBeenCalled();
+  await click("Chat");
+  // Not the call that is over.
+  expect(screen.getByRole("textbox")).toBeTruthy();
+  // The server gets the last words when the visitor is back already.
+  messages = [...messages, ...spoken];
+  expect(await screen.findByText("Um acht Uhr.", {}, { timeout: 3000 })).toBeTruthy();
+});
+
+it.each([
+  "Anruf starten",
+  "Neue Unterhaltung",
+])("goes back to the chat with Escape on %s while there is no call", async (name) => {
+  await open();
+  await click("Anrufen");
+  fireEvent.keyDown(button(name), { key: "Escape" });
+  expect(screen.getByRole("textbox")).toBeTruthy();
+});
+
+it("does not keep the microphone when the chat is closed before the visitor allows it", async () => {
+  let allow = (_: unknown) => {};
+  getUserMedia.mockReturnValue(new Promise((resolve) => (allow = resolve)));
+  await dial();
+  expect(screen.getByText(/Bitte erlauben Sie/)).toBeTruthy();
+  await click("Chat schließen");
+  await act(async () => allow({ getTracks: () => [track] }));
+  expect(track.stop).toHaveBeenCalled();
+  expect(calls(CALL)).toHaveLength(0);
+});

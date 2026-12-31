@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 const BARS = 7;
 
@@ -6,7 +6,8 @@ const BARS = 7;
 export function RecordingWave({ stream }: { stream: MediaStream }) {
   const wave = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => {
+  // Not useEffect: there could be one more frame after the bars are gone.
+  useLayoutEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const context = new AudioContext();
     const analyser = context.createAnalyser();
