@@ -37,12 +37,17 @@ it("starts once, also when the page embeds it twice", () => {
   expect(warn).toHaveBeenCalledOnce();
 });
 
-it("starts again on a page that has replaced its content", () => {
-  HermineChat(settings);
+it("starts again on a page that has replaced its content, without the old one", async () => {
+  HermineChat({ ...settings, theme: "auto" });
+  const old = root();
+  await vi.waitFor(() => expect(old.childElementCount).toBe(1));
   document.body.replaceChildren();
   HermineChat(settings);
 
   expect(widgets()).toHaveLength(1);
+  expect(old.childElementCount).toBe(0);
+  switchSystem(true);
+  expect(old.classList.contains("dark")).toBe(false);
 });
 
 it("starts next to an empty element of the page with the same id", () => {

@@ -51,7 +51,8 @@ export const resetLocalConversation = () => {
 
 const readConversationIds = (): string[] => {
   try {
-    return JSON.parse(localStorage.getItem(CONVERSATION_KEY) || "[]");
+    const ids = JSON.parse(localStorage.getItem(CONVERSATION_KEY) || "[]");
+    return Array.isArray(ids) ? ids : [];
   } catch (e) {
     return [];
   }

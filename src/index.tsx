@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { Widget } from "./components/Widget";
 // With .js, or TypeScript projects with "nodenext" do not find our types.
 import { adoptSettings, type ISettings, type WidgetSettings } from "./settings.js";
@@ -11,7 +11,8 @@ import { startErrorReporting } from "./utils/errorReporting";
 export type { ISettings };
 
 const ID = "hermine-chat-container";
-let reactRoot: Root | undefined;
+/** Ends the widget before, if there was one. */
+let stop: (() => void) | undefined;
 
 /** Dark on request, with `auto` as long as the system of the visitor is dark. */
 function followTheme(root: HTMLElement, theme: WidgetSettings["theme"]) {
@@ -23,7 +24,8 @@ function followTheme(root: HTMLElement, theme: WidgetSettings["theme"]) {
     root.style.colorScheme = dark ? "dark" : "light";
   };
   apply();
-  if (theme === "auto") system.addEventListener("change", apply);
+  system.addEventListener("change", apply);
+  return () => system.removeEventListener("change", apply);
 }
 
 function mount(given: ISettings) {
@@ -34,7 +36,7 @@ function mount(given: ISettings) {
     return;
   }
   // The page has replaced its content since, for example with Turbo.
-  reactRoot?.unmount();
+  stop?.();
 
   const { settings, actionColours, unused } = adoptSettings(given);
   if (unused.length > 0) {
@@ -59,8 +61,12 @@ function mount(given: ISettings) {
   for (const [name, value] of Object.entries(tokens)) {
     root.style.setProperty(name, value);
   }
-  followTheme(root, settings.theme);
-  reactRoot = createRoot(root);
+  const unfollowTheme = followTheme(root, settings.theme);
+  const reactRoot = createRoot(root);
+  stop = () => {
+    reactRoot.unmount();
+    unfollowTheme();
+  };
   reactRoot.render(
     <StrictMode>
       <Widget settings={settings} />
