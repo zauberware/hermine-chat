@@ -542,6 +542,46 @@ it("offers files of an answer as downloads", () => {
   expect(address("Termin")).toBe("https://rathaus.example/rails");
 });
 
+it("lists the links of a finished answer as sources, each address once", async () => {
+  const file = "/rails/active_storage/blobs/redirect/abc/Satzung%20Stadt.pdf";
+  const text = `[Willkommen](https://rathaus.example/welcome)`;
+  const links = [
+    "[1](https://www.rathaus.example/service/zeiten/)",
+    "[2](https://www.rathaus.example/service/zeiten/#montag)",
+    `[[3]](${file}#page=3)`,
+    `[Satzung](${file}#page=5)`,
+    "[**Termin** buchen](https://termine.example)",
+    "https://rathaus.example/%E4mter",
+    "[Mail](mailto:rathaus@rathaus.example)",
+    "[Böse](javascript:alert(1))",
+    "[Fehlt](hermine://datasources/Fehlt.pdf)",
+    "![Karte](https://other.example/karte.png)",
+  ];
+  saved = [message({ result: text }), question, unwritten];
+  show();
+  const sources = () => {
+    const list = screen.queryByRole("list", { name: "Quellen" });
+    return (
+      list &&
+      within(list)
+        .getAllByRole<HTMLAnchorElement>("link")
+        .map(({ textContent, href }) => [textContent, href])
+    );
+  };
+  await receive({ result: links.join(" ") });
+  expect(sources()).toBeNull();
+  await receive({ result: links.join(" "), is_finished: true });
+  expect(sources()).toEqual([
+    ["rathaus.example/service/zeiten", "https://www.rathaus.example/service/zeiten/"],
+    ["Satzung Stadt.pdf", `https://hermine.example${file}#page=3`],
+    ["Termin buchen", "https://termine.example/"],
+    ["rathaus.example/%E4mter", "https://rathaus.example/%E4mter"],
+  ]);
+
+  await receive({ result: "Ab 8 Uhr.", is_finished: true });
+  expect(sources()).toBeNull();
+});
+
 it("creates only the last answer again, and none without a question or a consent", async () => {
   const again = "Antwort neu erzeugen";
   const { unmount } = show();
