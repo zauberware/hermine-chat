@@ -13,9 +13,11 @@ export function useConversation(settings: WidgetSettings, needed: boolean) {
     if (!wanted) return;
     let outdated = false;
     loadOrCreateConversation(accountId, agentSlug, target)
-      .catch((error: Error) => {
-        // Without its text, which can name the conversation.
-        console.error("HermineChat: could not load the chat.", error.name);
+      .catch((error: unknown) => {
+        // Without its text, which can name the conversation. A wrapper of the
+        // page around fetch can reject with anything, also with nothing.
+        const name = error instanceof Error ? error.name : "";
+        console.error("HermineChat: could not load the chat.", name);
         return undefined;
       })
       .then((loaded) => {

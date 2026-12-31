@@ -34,6 +34,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -60,6 +61,16 @@ it("keeps the speech bubble if there is no conversation", async () => {
   await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
   expect(container.querySelector("svg")).not.toBeNull();
+});
+
+it("shows the picture where the browser refuses the storage", async () => {
+  vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+    throw new DOMException("Denied", "SecurityError");
+  });
+  const { container } = show({ floatingButtonIcon: "image" });
+  await vi.waitFor(() =>
+    expect(container.querySelector("img")?.src).toBe(IMAGE),
+  );
 });
 
 it("describes the button with the tooltip", () => {
