@@ -274,7 +274,7 @@ const en: typeof de = {
   regenerate: "Create a new answer",
   regenerateFailed:
     "A new answer could not be created. Please try again.",
-  sameAnswer: "You see the previous answer again.",
+  sameAnswer: "The previous answer is shown again.",
   scrollToEnd: "Jump to the end",
   send: "Send",
   sendFailed: "Your message could not be sent. Please try again.",
