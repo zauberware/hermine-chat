@@ -2,6 +2,7 @@ import { ArrowDown, Sparkles } from "lucide-react";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import type { IConversation, IFeedback, IMessage } from "../api";
 import { language, t } from "../translations";
+import type { useReadAloud } from "../useReadAloud";
 import { AnswerActions } from "./AnswerActions";
 import { IconButton } from "./IconButton";
 import { hasFailed, Message } from "./Message";
@@ -19,6 +20,7 @@ export function Thread({
   prompts,
   onPrompt,
   onRegenerate,
+  readAloud,
   onRate,
 }: {
   messages: IMessage[];
@@ -28,6 +30,8 @@ export function Thread({
   prompts: IConversation["prompts"];
   onPrompt: (prompt: string) => void;
   onRegenerate: (answer: IMessage) => void;
+  /** Not set if the agent does not allow it. */
+  readAloud?: ReturnType<typeof useReadAloud>;
   /** Resolves to false if the feedback could not be saved. */
   onRate: (answer: IMessage, feedback: IFeedback) => Promise<boolean>;
 }) {
@@ -54,6 +58,10 @@ export function Thread({
     if (atEnd || asks) scrollToEnd();
     // The notice takes more room than the field.
   }, [messages, accepted]);
+  // Its state and a failure are told below the answer.
+  useLayoutEffect(() => {
+    if (atEnd) scrollToEnd();
+  }, [readAloud?.speech]);
 
   /** For a button that goes away: the focus has to stay in the chat. */
   const keepFocus = () => scroller.current?.focus();
@@ -76,6 +84,16 @@ export function Thread({
             answer={message}
             onRate={(feedback) => onRate(message, feedback)}
             onRegenerate={message === last ? regenerate : undefined}
+            readAloud={
+              readAloud && {
+                state:
+                  readAloud.speech?.answerId === message.id
+                    ? readAloud.speech.state
+                    : undefined,
+                start: () => readAloud.start(message.id),
+                stop: readAloud.stop,
+              }
+            }
           />
         )}
       </>

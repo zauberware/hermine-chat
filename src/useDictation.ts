@@ -114,6 +114,14 @@ export function useDictation(server: Server, onText: (text: string) => void) {
     }
   };
 
+  /** Ends the recording, or does not wait for the microphone any more. */
+  const release = () => {
+    if (recorder) {
+      recorder.stop();
+      finish();
+    } else if (!transcribing) reset();
+  };
+
   return {
     possible: recordingType() !== undefined,
     waiting,
@@ -125,10 +133,9 @@ export function useDictation(server: Server, onText: (text: string) => void) {
     cancel: () => reset(),
     /** Starts a recording or finishes it. While the browser waits, it asks again. */
     toggle: () => {
-      if (recorder) {
-        recorder.stop();
-        finish();
-      } else if (!transcribing) start();
+      if (recorder) release();
+      else if (!transcribing) start();
     },
+    release,
   };
 }

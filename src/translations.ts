@@ -77,6 +77,8 @@ const de = {
   ratingFailed:
     "Ihre Bewertung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
   ratingSaved: "Danke für Ihre Bewertung.",
+  readAloud: "Antwort vorlesen",
+  readAloudStop: "Vorlesen beenden",
   regenerate: "Antwort neu erzeugen",
   regenerateFailed:
     "Die Antwort konnte nicht neu erzeugt werden. Bitte stellen Sie Ihre Frage noch einmal.",
@@ -92,6 +94,10 @@ const de = {
   sources: "Quellen",
   sourcesAll: "Alle anzeigen",
   sourcesFew: "Weniger anzeigen",
+  speechFailed:
+    "Die Antwort konnte nicht vorgelesen werden. Bitte versuchen Sie es erneut.",
+  speechPreparing: "Vorlesen wird vorbereitet …",
+  speechRefused: "Die Antwort kann zurzeit nicht vorgelesen werden.",
   stepDone: "erledigt",
   stepEnded: "beendet",
   stepRunning: "läuft",
@@ -180,6 +186,8 @@ const en: typeof de = {
   privacy: "Data privacy",
   ratingFailed: "Your rating could not be saved. Please try again.",
   ratingSaved: "Thank you for your rating.",
+  readAloud: "Read answer aloud",
+  readAloudStop: "Stop reading aloud",
   regenerate: "Create a new answer",
   regenerateFailed:
     "The answer could not be created again. Please ask your question once more.",
@@ -194,6 +202,9 @@ const en: typeof de = {
   sources: "Sources",
   sourcesAll: "Show all",
   sourcesFew: "Show fewer",
+  speechFailed: "The answer could not be read aloud. Please try again.",
+  speechPreparing: "Preparing to read aloud …",
+  speechRefused: "The answer cannot be read aloud at the moment.",
   stepDone: "done",
   stepEnded: "ended",
   stepRunning: "in progress",

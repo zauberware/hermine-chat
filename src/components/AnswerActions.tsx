@@ -1,7 +1,8 @@
-import { RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react";
+import { RotateCcw, Square, ThumbsDown, ThumbsUp, Volume2 } from "lucide-react";
 import { useState } from "react";
 import type { IFeedback, IMessage, Sentiment } from "../api";
 import { language, t } from "../translations";
+import type { SpeechState } from "../useReadAloud";
 import { Button } from "./Button";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { IconButton } from "./IconButton";
@@ -12,12 +13,15 @@ export function AnswerActions({
   answer,
   onRate,
   onRegenerate,
+  readAloud,
 }: {
   answer: IMessage;
   /** Resolves to false if the feedback could not be saved. */
   onRate: (feedback: IFeedback) => Promise<boolean>;
   /** Only for the last answer, the ones after it build on the others. */
   onRegenerate?: () => void;
+  /** Not set if the agent does not allow it. */
+  readAloud?: { state?: SpeechState; start: () => void; stop: () => void };
 }) {
   const { error_reason, feedback, feedback_sentiment } = answer;
   /** The rating that is on its way to the server. */
@@ -71,9 +75,20 @@ export function AnswerActions({
     );
   };
 
+  const speech = readAloud?.state;
+  const speaks = speech === "speechPreparing" || speech === "playing";
+
   return (
     <div lang={language()} className="-mt-4 text-muted-foreground">
       <div className="-ml-2.5 flex flex-wrap items-center">
+        {readAloud && (
+          <IconButton
+            icon={speaks ? Square : Volume2}
+            label={t(speaks ? "readAloudStop" : "readAloud")}
+            onClick={speaks ? readAloud.stop : readAloud.start}
+            look={`rounded-md ${speaks ? "bg-primary-soft text-primary-text *:fill-current" : "hover:bg-accent"}`}
+          />
+        )}
         {thumb("positive", ThumbsUp, t("goodAnswer"))}
         {thumb("negative", ThumbsDown, t("badAnswer"))}
         {onRegenerate && (
@@ -99,6 +114,14 @@ export function AnswerActions({
           </button>
         )}
       </div>
+      {readAloud && (
+        <p
+          role="status"
+          className={`text-xs ${speaks ? "" : "text-destructive"}`}
+        >
+          {speech && speech !== "playing" && t(speech)}
+        </p>
+      )}
       <p
         role="status"
         className={`text-xs ${result === "ratingFailed" ? "text-destructive" : ""}`}

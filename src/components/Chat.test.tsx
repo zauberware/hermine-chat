@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { Activity } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi, type Mock } from "vitest";
 import type { IConversation, IMessage } from "../api";
 // Recorded from hermine.ai, two answers of an agent with tools.
 import recorded from "../recordedEvents.json";
@@ -1141,4 +1141,195 @@ it("does not keep the microphone when the chat is closed before the visitor allo
   fireEvent.click(button("Diktieren"));
   cleanup();
   await vi.waitFor(() => expect(track.stop).toHaveBeenCalled());
+});
+
+/** The Web Audio of the browser. */
+const loudspeaker = () => {
+  const sounds: { onended?: () => void; start: Mock }[] = [];
+  const contexts: { close: Mock }[] = [];
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      destination = {};
+      resume = vi.fn(async () => {});
+      close = vi.fn(async () => {});
+      decodeAudioData = vi.fn(async (bytes: ArrayBuffer) => bytes);
+      constructor() {
+        contexts.push(this);
+      }
+      createBufferSource() {
+        const sound = { connect: vi.fn(), start: vi.fn() };
+        sounds.push(sound);
+        return sound;
+      }
+    },
+  );
+  return { sounds, contexts };
+};
+const reading = { voice: { ...voice, readAloud: true } };
+const answers = () => {
+  saved = [
+    message({}),
+    question,
+    message({ id: "a1", result: "Ab 8 Uhr." }),
+    { ...question, id: "q2" },
+    message({ id: "a2", result: "Um 8." }),
+  ];
+};
+
+it("offers to read answers aloud only if the agent allows it, and not the welcome", () => {
+  loudspeaker();
+  answers();
+  const buttons = () => screen.queryAllByRole("button", { name: "Antwort vorlesen" });
+  show({ voice });
+  expect(buttons()).toHaveLength(0);
+  cleanup();
+  show();
+  expect(buttons()).toHaveLength(0);
+  cleanup();
+  show(reading, {}, false);
+  expect(buttons()).toHaveLength(0);
+  cleanup();
+  show(reading);
+  expect(buttons()).toHaveLength(2);
+});
+
+it("reads one answer at a time, until its end or a click", async () => {
+  vi.useFakeTimers();
+  const { sounds, contexts } = loudspeaker();
+  const audioSession = { type: "ambient" };
+  vi.stubGlobal("navigator", { language: "de-DE", audioSession });
+  answers();
+  let ready = false;
+  respond = (path) =>
+    path.endsWith("/tts_audio")
+      ? new Response("ID3")
+      : Response.json({ status: ready ? "ready" : "generating" });
+  show(reading);
+  const [first, second] = screen.getAllByRole("button", {
+    name: "Antwort vorlesen",
+  });
+  await click(first);
+  expect(screen.getByText(/wird vorbereitet/)).toBeTruthy();
+  const [url, { headers }] = requests("POST")[0];
+  expect(url).toBe(
+    "https://hermine.example/conversations/1/messages/a1/generate_tts",
+  );
+  expect((headers as Headers).get("X-Agent-Slug")).toBe("agent");
+  await seconds(2);
+  expect(sounds).toHaveLength(0);
+  ready = true;
+  await seconds(1);
+  expect(sounds).toHaveLength(1);
+  expect(sounds[0].start).toHaveBeenCalled();
+  // An iPhone in silent mode would play nothing.
+  expect(audioSession.type).toBe("playback");
+  const [audio, init] = fetchMock.mock.lastCall!;
+  expect(audio).toMatch(/\/messages\/a1\/tts_audio$/);
+  expect((init.headers as Headers).get("X-Conversation-Token")).toBe("token");
+  expect(screen.queryByText(/wird vorbereitet/)).toBeNull();
+
+  await click(second);
+  expect(contexts[0].close).toHaveBeenCalled();
+  expect(sounds).toHaveLength(2);
+  await act(async () => sounds[1].onended!());
+  expect(contexts[1].close).toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Vorlesen beenden" })).toBeNull();
+
+  await click(first);
+  await click("Vorlesen beenden");
+  expect(contexts[2].close).toHaveBeenCalled();
+  expect(audioSession.type).toBe("ambient");
+});
+
+it("stops reading when the chat is closed, the answer is written again or the visitor dictates", async () => {
+  const { contexts } = loudspeaker();
+  microphone();
+  answers();
+  respond = () => Response.json({ status: "ready" });
+  const start = async () => {
+    show({ voice: { ...voice, readAloud: true, dictation: true } });
+    await click(
+      screen.getAllByRole("button", { name: "Antwort vorlesen" }).at(-1)!,
+    );
+    expect(button("Vorlesen beenden")).toBeTruthy();
+    expect(contexts.at(-1)!.close).not.toHaveBeenCalled();
+  };
+  for (const stop of [
+    async () => cleanup(),
+    () => click("Antwort neu erzeugen"),
+    () => click("Diktieren"),
+  ]) {
+    await start();
+    await stop();
+    expect(contexts.at(-1)!.close).toHaveBeenCalled();
+    cleanup();
+  }
+});
+
+it.each([
+  ["the server never finishes", "generating", 200, 91, /nicht vorgelesen werden. Bitte/],
+  ["a limit refuses it", "", 422, 0, /zurzeit nicht vorgelesen/],
+  ["too many ask", "", 429, 0, /zu viele Anfragen/],
+])("says so when an answer cannot be read because %s", async (_, state, code, wait, hint) => {
+  vi.useFakeTimers();
+  const { contexts } = loudspeaker();
+  saved = [message({}), question, message({ id: "a1", result: "Ab 8 Uhr." })];
+  respond = () => Response.json({ status: state }, { status: code });
+  show(reading);
+  await click("Antwort vorlesen");
+  await seconds(wait);
+  expect(screen.getByText(hint)).toBeTruthy();
+  expect(button("Antwort vorlesen")).toBeTruthy();
+  expect(contexts[0].close).toHaveBeenCalled();
+  const { length } = fetchMock.mock.calls;
+  await seconds(10);
+  expect(fetchMock.mock.calls).toHaveLength(length);
+});
+
+it("does not move whoever has scrolled up to read when reading aloud goes on", async () => {
+  loudspeaker();
+  const answer = message({ id: "a1", result: "Ab 8 Uhr." });
+  saved = [message({}), question, answer, { ...question, id: "q2" }];
+  respond = () => Response.json({ status: "ready" });
+  show(reading);
+  const log = screen.getByRole("log");
+  Object.defineProperty(log, "scrollHeight", { value: 2000 });
+  fireEvent.scroll(log, { target: { scrollTop: 100 } });
+  await click("Antwort vorlesen");
+  expect(button("Vorlesen beenden")).toBeTruthy();
+  expect(log.scrollTop).toBe(100);
+  // At the end, what is said below the answer has to be seen.
+  fireEvent.scroll(log, { target: { scrollTop: 1990 } });
+  await click("Vorlesen beenden");
+  expect(log.scrollTop).toBe(2000);
+});
+
+it("does not listen to the answer it reads aloud", async () => {
+  const { sounds } = loudspeaker();
+  const { track, getUserMedia } = microphone();
+  let allow = () => {};
+  const allowed = new Promise<void>((resolve) => (allow = resolve));
+  getUserMedia.mockImplementationOnce(async () => {
+    await allowed;
+    return { getTracks: () => [track] };
+  });
+  saved = [message({}), question, message({ id: "a1", result: "Ab 8 Uhr." })];
+  respond = () => Response.json({ status: "ready", job_id: "1" });
+  show({ voice: { ...voice, readAloud: true, dictation: true } });
+  // The browser still asks for the microphone.
+  await click("Diktieren");
+  await click("Antwort vorlesen");
+  await act(async () => allow());
+  expect(track.stop).toHaveBeenCalled();
+  expect(screen.queryByText(/Ich höre zu/)).toBeNull();
+  await click("Vorlesen beenden");
+
+  await click("Diktieren");
+  expect(screen.getByText(/Ich höre zu/)).toBeTruthy();
+  await click("Antwort vorlesen");
+  expect(track.stop).toHaveBeenCalledTimes(2);
+  // What was said until then is not lost.
+  expect(screen.getByText(/in Text umgewandelt/)).toBeTruthy();
+  expect(sounds).toHaveLength(2);
 });

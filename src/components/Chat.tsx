@@ -5,6 +5,7 @@ import type { WidgetSettings } from "../settings";
 import { language, t } from "../translations";
 import { useDictation } from "../useDictation";
 import { useMessages } from "../useMessages";
+import { useReadAloud } from "../useReadAloud";
 import { Composer } from "./Composer";
 import { Consent } from "./Consent";
 import { Thread } from "./Thread";
@@ -44,6 +45,7 @@ export function Chat({
     // The new text is what the visitor has to check.
     field.current?.scrollTo(0, field.current.scrollHeight);
   });
+  const readAloud = useReadAloud(server);
   const { inputPlaceholderDe, inputPlaceholderEn } = conversation;
 
   const submit = async (text: string) => {
@@ -63,8 +65,21 @@ export function Chat({
         onPrompt={submit}
         onRegenerate={(answer) => {
           onSend();
+          readAloud.stop();
           regenerate(answer);
         }}
+        readAloud={
+          conversation.voice?.readAloud
+            ? {
+                ...readAloud,
+                start: (answerId) => {
+                  // The microphone would hear it.
+                  dictation.release();
+                  return readAloud.start(answerId);
+                },
+              }
+            : undefined
+        }
         onRate={rate}
       />
       <p
@@ -88,7 +103,13 @@ export function Chat({
           stopping={stopping}
           dictation={
             conversation.voice?.dictation && dictation.possible
-              ? dictation
+              ? {
+                  ...dictation,
+                  toggle: () => {
+                    readAloud.stop();
+                    dictation.toggle();
+                  },
+                }
               : undefined
           }
           onSend={(text) => {
