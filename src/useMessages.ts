@@ -113,21 +113,23 @@ const savedIdOf = ({ message, others }: UnsentQuestion, loaded: IMessage[]) =>
       !others.includes(id),
   )?.id;
 
-const idsOf = (messages: IMessage[]) => messages.map(({ id }) => id);
-
 /** Without those the server has after all. One saved question stands for one of them. */
-const withoutSaved = (questions: UnsentQuestion[], loaded: IMessage[]) => {
+const withoutSaved = (
+  questions: UnsentQuestion[],
+  loaded: IMessage[],
+  /** On its way right now. It takes its saved one first. */
+  asked?: UnsentQuestion,
+) => {
   const saved: string[] = [];
+  const isSaved = (question: UnsentQuestion) => {
+    const id = savedIdOf(question, loaded.filter(({ id }) => !saved.includes(id)));
+    if (id) saved.push(id);
+    return id !== undefined;
+  };
+  if (asked) isSaved(asked);
   return questions
-    .filter(({ others, ...question }) => {
-      const id = savedIdOf({ ...question, others: [...others, ...saved] }, loaded);
-      if (id) saved.push(id);
-      return !id;
-    })
-    .map((question) => ({
-      ...question,
-      others: [...new Set([...question.others, ...idsOf(loaded)])],
-    }));
+    .filter((question) => !isSaved(question))
+    .map((question) => ({ ...question, others: [...question.others, ...saved] }));
 };
 
 type Failure =
@@ -163,6 +165,7 @@ export function useMessages(
   const [failure, setFailure] = useState<Failure>();
   /** A request for an answer that is on its way. Resolves to nothing if it failed. */
   const sending = useRef<Promise<unknown>>(undefined);
+  const asked = useRef<UnsentQuestion>(undefined);
   /** Odd while the server is asked to write an answer again. */
   const rewrites = useRef(0);
 
@@ -175,16 +178,20 @@ export function useMessages(
     [conversationId, target, agentSlug, accountId],
   );
 
+  /** Resolves to nothing if there was no answer or the conversation is gone. */
   const reload = useCallback(async () => {
     const before = rewrites.current;
     const conversation = await loadConversation(...server).catch(() => null);
-    if (conversation === null) return [];
+    if (conversation === null) return undefined;
     setGone(!conversation);
-    if (!conversation) return [];
+    if (!conversation) return undefined;
     // Otherwise it may still have the answer that is written again.
     if (before % 2 === 0 && before === rewrites.current) {
       setMessages((shown) => adopt(conversation.messages, shown));
-      setUnsent((questions) => withoutSaved(questions, conversation.messages));
+      const { current } = asked;
+      setUnsent((questions) =>
+        withoutSaved(questions, conversation.messages, current),
+      );
     }
     return conversation.messages;
   }, [server]);
@@ -239,19 +246,25 @@ export function useMessages(
     const question = again ?? {
       message,
       after: messages.at(-1)?.id,
-      others: idsOf(messages),
+      others: messages.map(({ id }) => id),
     };
-    const find = async () => savedIdOf(question, await reload());
     const post = () => sendMessage(text, ...server);
+    /** The first try may have reached the server. */
+    const postAgain = async () => {
+      const loaded = await reload();
+      if (!loaded) throw new Error("Not known whether the server has the question");
+      return savedIdOf(question, loaded) ?? post();
+    };
     const place = again ? unsent.indexOf(again) : unsent.length;
     setUnsent((questions) => questions.filter((other) => other !== again));
     setMessages((shown) => [...shown, message]);
+    asked.current = question;
     const sentId = await ask(
-      // The first try may have reached the server.
-      again ? find().then((id) => id ?? post()) : post(),
+      again ? postAgain() : post(),
       "sendFailed",
-      find,
+      async () => savedIdOf(question, (await reload()) ?? []),
     );
+    asked.current = undefined;
     setUnsent((questions) =>
       sentId
         ? questions.map((other) => ({ ...other, others: [...other.others, sentId] }))
@@ -303,7 +316,7 @@ export function useMessages(
       regenerateAnswer(answer.id, ...server).finally(() => rewrites.current++),
       "regenerateFailed",
       async () => {
-        const saved = (await reload()).find(({ id }) => id === answer.id);
+        const saved = (await reload())?.find(({ id }) => id === answer.id);
         if (!saved) change(answer.id, () => answer);
         return saved?.is_finished === false;
       },

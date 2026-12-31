@@ -261,9 +261,14 @@ it("keeps each of two equal questions until it is sent itself", async () => {
   await vi.waitFor(() => expect(unsent()).toHaveLength(1));
   ask();
   await vi.waitFor(() => expect(unsent()).toHaveLength(2));
-  server.respond = respond;
+  server.respond = (path) => {
+    respond(path);
+    // The reply is lost, not the question.
+    return Promise.reject(new TypeError("Failed"));
+  };
   fireEvent.click(screen.getAllByRole("button", { name: "Erneut versuchen" })[0]);
   await act(async () => {});
+  await act(async () => channel().connected());
   expect(unsent()).toHaveLength(1);
   expect(log().getAllByText("Wann ist offen?")).toHaveLength(2);
 });
@@ -278,6 +283,10 @@ it("does not send a question again that the server has after all", async () => {
   show();
   ask();
   expect(await log().findByText("Nicht gesendet")).toBeTruthy();
+  // As long as nobody knows, it stays.
+  fireEvent.click(button("Erneut versuchen"));
+  await act(async () => {});
+  expect(log().getByText("Nicht gesendet")).toBeTruthy();
   server.load = load;
   fireEvent.click(button("Erneut versuchen"));
   expect(await log().findByText("Ab 8 Uhr.")).toBeTruthy();
