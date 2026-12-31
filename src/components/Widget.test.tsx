@@ -77,8 +77,6 @@ beforeEach(() => {
   vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
   fetchMock = vi.fn(answer("1"));
   vi.stubGlobal("fetch", fetchMock);
-  // A mouse.
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
 });
 afterEach(() => {
   cleanup();
@@ -330,6 +328,15 @@ it("goes on with the last conversation of the visitor", async () => {
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
     "https://hermine.example/chat/conversations/7",
   ]);
+});
+
+it("offers no new conversation as long as one is loading", async () => {
+  show();
+  click("Chat");
+  const button = screen.getByRole("button", { name: "Neue Unterhaltung" });
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  await screen.findByRole("textbox");
+  expect(button.getAttribute("aria-disabled")).toBe("false");
 });
 
 it("switches to the full screen and back", async () => {

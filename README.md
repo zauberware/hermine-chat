@@ -140,6 +140,8 @@ The widget names the ones you use in the browser console. You can remove them.
 
 The widget lives in a shadow root. The CSS and the selectors of your page do not reach into it, and it does not change your page. You can still hide it with `display` or `visibility` on `#hermine-chat-container`. It lies on layer 9999, a `z-index` on that element has no effect.
 
+On small screens and in full screen the chat covers your page, and the Tab key stays in it until the visitor closes it, for example with Escape. What your page shows on a higher layer meanwhile, such as a cookie banner, can be reached with the pointer, and with the keyboard after closing the chat.
+
 It needs Chrome 111, Safari 16.4, Firefox 128 or newer. In older browsers it may look different or not appear at all, your page is not affected.
 
 ## FAQ

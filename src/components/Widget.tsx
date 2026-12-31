@@ -3,8 +3,10 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
+  type RefObject,
 } from "react";
 import type { WidgetSettings } from "../settings";
 import { useConversation } from "../useConversation";
@@ -40,6 +42,39 @@ const wantsTeaser = (settings: WidgetSettings) => {
   }
 };
 
+/** The breakpoint md. Below it, the chat fills the screen. */
+const WIDE = "(min-width: 768px)";
+const isWide = () => matchMedia(WIDE).matches;
+const onWidth = (listener: () => void) => {
+  const query = matchMedia(WIDE);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+};
+
+/**
+ * Before and behind a chat that covers the page: leads whoever leaves it with Tab to its
+ * other end. The order is left to the browser, Safari skips links.
+ */
+const FocusGuard = ({
+  chat,
+  other,
+}: {
+  chat: RefObject<HTMLElement | null>;
+  /** The control at the other end. */
+  other: 0 | -1;
+}) => (
+  <span
+    tabIndex={0}
+    className="fixed"
+    onFocus={({ relatedTarget }) => {
+      const { current } = chat;
+      const controls = [...current!.querySelectorAll<HTMLElement>("a, button")];
+      // Whoever comes from the page starts at the beginning.
+      (current!.contains(relatedTarget) ? controls.at(other) : current)?.focus();
+    }}
+  />
+);
+
 const stopPropagation = (event: KeyboardEvent) => event.stopPropagation();
 
 /** What the widget puts at the edge of the page. The page stays usable between the parts. */
@@ -50,6 +85,9 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
   const launcher = useRef<HTMLButtonElement>(null);
   const chatWindow = useRef<HTMLDivElement>(null);
   const isOpen = view === "window" || view === "fullScreen";
+  const wide = useSyncExternalStore(onWidth, isWide);
+  /** Nobody may get lost in a page that cannot be seen. */
+  const covers = isOpen && (view === "fullScreen" || !wide);
   const chat = useConversation(
     settings,
     isOpen || showsTeaser || settings.floatingButtonIcon === "image",
@@ -114,6 +152,7 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
         } as CSSProperties
       }
     >
+      {covers && <FocusGuard chat={chatWindow} other={-1} />}
       {view && (
         // Keeps the text in the field and the answer so far while the chat is closed.
         <Activity mode={isOpen ? "visible" : "hidden"}>
@@ -123,6 +162,7 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
             title={title}
             chat={chat}
             fullScreen={view === "fullScreen"}
+            covers={covers}
             onFullScreen={() =>
               setView(view === "fullScreen" ? "window" : "fullScreen")
             }
@@ -130,6 +170,7 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
           />
         </Activity>
       )}
+      {covers && <FocusGuard chat={chatWindow} other={0} />}
       {showsTeaser && (
         <Teaser
           settings={settings}
@@ -151,10 +192,7 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
         }
         open={isOpen}
         onClick={toggle}
-        // Covered by the window then.
-        className={
-          view === "fullScreen" ? "invisible" : isOpen ? "max-md:invisible" : ""
-        }
+        className={covers ? "invisible" : ""}
       />
     </div>
   );

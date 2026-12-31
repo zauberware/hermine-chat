@@ -131,8 +131,6 @@ beforeEach(() => {
     getTracks: () => [track],
     getAudioTracks: () => [track],
   }));
-  // Without motion, jsdom has no Web Audio.
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
   vi.stubGlobal("navigator", { language: "de-DE", mediaDevices: { getUserMedia } });
   vi.stubGlobal("RTCPeerConnection", Peer);
   vi.stubGlobal("MediaStream", class {

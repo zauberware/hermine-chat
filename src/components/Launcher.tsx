@@ -1,5 +1,5 @@
 import { Bot, ChevronDown, MessageCircle } from "lucide-react";
-import { useId, type Ref } from "react";
+import { useEffect, useId, useState, type Ref } from "react";
 import type { WidgetSettings } from "../settings";
 import { AgentImage } from "./AgentImage";
 import { HermineLogo } from "./HermineLogo";
@@ -44,10 +44,25 @@ export function Launcher({
     floatingButtonIcon: icon,
     floatingButtonTooltipShowOnMobile: tooltipOnTouch,
   } = settings;
+  /** With Escape, until the next time. */
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    if (!tooltip) return;
+    // On the document, the focus can be anywhere while the pointer is here.
+    const onKeyDown = ({ key }: KeyboardEvent) => {
+      if (key === "Escape") setDismissed(true);
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [tooltip]);
   const Icon = open ? ChevronDown : ICONS[icon];
 
   return (
-    <div className={`relative shrink-0 ${className}`}>
+    <div
+      onMouseEnter={() => setDismissed(false)}
+      onFocus={() => setDismissed(false)}
+      className={`relative shrink-0 ${className}`}
+    >
       <button
         ref={ref}
         type="button"
@@ -66,13 +81,16 @@ export function Launcher({
         </AgentImage>
       </button>
       {tooltip && (
-        // [:hover] instead of hover, which leaves out touch devices.
+        // [:hover] instead of hover, which leaves out touch devices. The padding is the way to
+        // the text, it has to stay when the pointer goes there.
         <span
           id={tooltipId}
           role="tooltip"
-          className={`pointer-events-none invisible absolute right-0 w-max max-w-[240px] rounded-md wrap-break-word bg-foreground px-3 py-1.5 text-xs text-background opacity-0 transition-opacity peer-focus-visible:visible peer-focus-visible:opacity-100 peer-[:hover]:visible peer-[:hover]:opacity-100 ${settings.location === "top" ? "top-full mt-3" : "bottom-full mb-3"} ${tooltipOnTouch === false ? "[@media(hover:none)]:hidden" : ""}`}
+          className={`invisible absolute right-0 w-max max-w-[240px] opacity-0 transition-opacity peer-focus-visible:visible peer-focus-visible:opacity-100 [:hover>&]:visible [:hover>&]:opacity-100 ${settings.location === "top" ? "top-full pt-3" : "bottom-full pb-3"} ${tooltipOnTouch === false ? "[@media(hover:none)]:hidden" : ""} ${dismissed ? "hidden" : ""}`}
         >
-          {tooltip}
+          <span className="block rounded-md wrap-break-word bg-foreground px-3 py-1.5 text-xs text-background">
+            {tooltip}
+          </span>
         </span>
       )}
     </div>

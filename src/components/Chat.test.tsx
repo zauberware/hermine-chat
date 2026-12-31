@@ -115,8 +115,6 @@ const askAndWait = async () => {
 beforeEach(() => {
   vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
   vi.stubGlobal("fetch", fetchMock);
-  // A mouse.
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
   localStorage.setItem("hermine_conversation_tokens", '{"1":"token"}');
   saved = [message({})];
   load = () => Response.json({ messages: saved, prompts: [] });

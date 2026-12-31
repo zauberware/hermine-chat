@@ -106,7 +106,7 @@ export function Composer({
             event.preventDefault();
             if (!running) submit();
           }}
-          className={`my-1.5 max-h-24 flex-1 pointer-coarse:my-2.5 resize-none text-base outline-none placeholder:text-muted-foreground md:pointer-fine:text-sm md:pointer-fine:leading-6 ${stream ? "hidden" : ""}`}
+          className={`my-1.5 max-h-24 min-w-0 flex-1 pointer-coarse:my-2.5 resize-none text-base outline-none placeholder:text-muted-foreground md:pointer-fine:text-sm md:pointer-fine:leading-6 ${stream ? "hidden" : ""}`}
         />
         {dictation && (
           <IconButton

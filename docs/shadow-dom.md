@@ -43,6 +43,10 @@ Latin only, letters such as ł come from the system font.
 - `src/components/Dialog.tsx` is the browser's own `<dialog>`. Radix' modal dialog
   locks the scrolling of the page, hides it from screen readers and adds a
   `<style>` that a strict policy refuses.
+- The chat is not modal, except where it covers the screen: `aria-modal`, and Tab stays inside.
+  It does not make the page `inert`, that would change the page, and a cookie banner above the
+  widget has to stay usable.
+- What scrolls inside of a text is a `ScrollBox`, or a keyboard cannot move it in Safari.
 - The browser gives the focus back to what had it before the dialog. A menu item
   is gone by then, so focus the button of the menu first, as
   `src/components/PrivacyMenu.tsx` does.

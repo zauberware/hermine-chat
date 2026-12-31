@@ -300,6 +300,16 @@ for (const location of ["top", "bottom"] as const) {
     await expect(tooltip).toBeHidden();
     await launcher(page).focus();
     await expect(tooltip).toBeVisible();
+
+    // It can cover something: the pointer may go there, and Escape puts it away.
+    await tooltip.hover();
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await expect(tooltip).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toBeHidden();
+    await page.mouse.move(0, 0);
+    await launcher(page).hover();
+    await expect(tooltip).toBeVisible();
   });
 }
 

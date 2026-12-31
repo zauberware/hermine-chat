@@ -162,7 +162,7 @@ export function PrivacyMenu({
             if (!exporting) onResult(undefined);
             setOpen(isOpen ? undefined : "menu");
           }}
-          className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
+          className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs focus-visible:-outline-offset-2 text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
         >
           <Shield className="size-3.5" />
           {t("privacy")}
@@ -191,6 +191,7 @@ export function PrivacyMenu({
       {open === "notice" && (
         <Dialog
           title={t("noticeTitle")}
+          toRead
           onClose={close}
           buttons={
             <Button look="outline" onClick={close}>

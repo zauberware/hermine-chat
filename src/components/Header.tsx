@@ -21,7 +21,8 @@ export function Header({
   conversation?: IConversation;
   fullScreen: boolean;
   onFullScreen: () => void;
-  onNewConversation: () => void;
+  /** Not set while there is none to leave behind. */
+  onNewConversation?: () => void;
   /** Without it there is no button, also if the agent allows calls. */
   onCall?: () => void;
   onClose: () => void;
@@ -71,6 +72,7 @@ export function Header({
         <IconButton
           icon={SquarePen}
           label={t("newConversation")}
+          disabled={!onNewConversation}
           onClick={onNewConversation}
         />
         {settings.fullScreenEnabled && (
