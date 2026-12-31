@@ -41,15 +41,10 @@ export const storeConversation = (
   write(agent, { id, token });
 };
 
-/** For a conversation the server does not have for this agent any more. */
-export const forgetConversation = (agent: AgentAddress, id: string) => {
-  // Another tab can have started the next one.
-  if (storedConversations(agent).some((stored) => stored.id === id)) write(agent, {});
-};
-
 /** Also what version 1 has stored of it. Not before the server has deleted it. */
 export const forgetDeletedConversation = (agent: AgentAddress, id: string) => {
-  forgetConversation(agent, id);
+  // Another tab can have started the next one.
+  if (storedConversations(agent).some((stored) => stored.id === id)) write(agent, {});
   usedTokens.delete(id);
   const ids: unknown = readJson(IDS_V1);
   if (Array.isArray(ids) && ids.includes(id)) {
