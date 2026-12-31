@@ -657,7 +657,7 @@ it("keeps the answer when it cannot be created again", async () => {
   show();
   server.respond = () => status(404);
   fireEvent.click(button("Antwort neu erzeugen"));
-  await screen.findByText(/konnte nicht neu erzeugt werden/);
+  await screen.findByText(/konnte keine neue Antwort erzeugt werden/);
   expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
 
   // The server asks for the limit before it empties the answer.
@@ -682,7 +682,7 @@ it("keeps the answer when it cannot be created again", async () => {
 });
 
 it.each([
-  ["failed", /konnte nicht neu erzeugt werden/],
+  ["failed", /konnte keine neue Antwort erzeugt werden/],
   ["busy", /sehr viele Fragen/],
   ["limit", /keine weiteren Fragen/],
 ] as const)("says so when the old answer is back after a new one failed: %s", async (error_reason, hint) => {
@@ -715,13 +715,14 @@ it("does not speak of a failed try from another visit", () => {
   server.saved = [message({}), question, last];
   show();
   expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
-  expect(screen.queryByText(/konnte nicht neu erzeugt werden/)).toBeNull();
+  expect(screen.queryByText(/konnte keine neue Antwort erzeugt werden/)).toBeNull();
 });
 
 it("shows the old answer when the new one is stopped", async () => {
   const last = message({ id: "a1", result: "Ab 8 Uhr.", feedback_sentiment: "positive" });
   server.saved = [message({}), question, last];
   show();
+  const heard = listen();
   fireEvent.click(button("Antwort neu erzeugen"));
   await replay(step("s1", "running", "Denkt nach"));
   await receive({ result: "Wir" });
@@ -730,7 +731,8 @@ it("shows the old answer when the new one is stopped", async () => {
   expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
   expect(button("Antwort war hilfreich").getAttribute("aria-pressed")).toBe("true");
   expect(summary()).toBeNull();
-  expect(screen.queryByText(/konnte nicht/)).toBeNull();
+  expect(screen.queryByText(/konnte/)).toBeNull();
+  expect(heard.at(-1)).toBe("Sie sehen wieder die bisherige Antwort.");
 });
 
 it("goes on with an answer that was running when the page was loaded", async () => {
@@ -1037,7 +1039,7 @@ it("does not read the last answer out again when a question is refused", async (
   ask("Und am Samstag?");
   await screen.findByText(/konnte nicht gesendet werden/);
   fireEvent.click(button("Antwort neu erzeugen"));
-  await screen.findByText(/konnte nicht neu erzeugt werden/);
+  await screen.findByText(/konnte keine neue Antwort erzeugt werden/);
   expect(heard).toEqual(["Antwort wird erstellt …", "Antwort wird erstellt …"]);
 });
 

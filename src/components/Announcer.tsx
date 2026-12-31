@@ -36,10 +36,15 @@ export function Announcer({
     } else {
       const { id, result } = known.current ?? {};
       const isNew = last?.id !== id || last?.result !== result;
-      // The same text can be written again. And a new one can come although the widget has
-      // taken the request for lost. What was said in a call has been heard.
+      // It is the same after a stop, or when the same text was written again. And a new one
+      // can come although the widget has taken the request for lost. What was said in a call
+      // has been heard.
       if (wasRunning.current ? isNew || !refused : isNew && !last?.voice_session_id) {
-        setText(answer.current?.innerText ?? "");
+        setText(
+          isNew || !last || hasFailed(last)
+            ? (answer.current?.innerText ?? "")
+            : t("sameAnswer"),
+        );
       }
       known.current = last;
     }
@@ -56,7 +61,11 @@ export function Announcer({
     <p
       role="status"
       // The text of an answer can be in any language.
-      lang={running || (last && hasFailed(last)) ? language() : undefined}
+      lang={
+        running || (last && hasFailed(last)) || text === t("sameAnswer")
+          ? language()
+          : undefined
+      }
       className="sr-only"
     >
       {running ? (step?.label ?? t("answering")) : text}

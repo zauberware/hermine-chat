@@ -14,7 +14,7 @@ import {
 } from "./api";
 import type { WidgetSettings } from "./settings";
 import { createFetchConfig } from "./utils";
-import { REASONS } from "./components/Message";
+import { hasFailed, REASONS } from "./components/Message";
 import { subscribeChannel, type AnswerEvent } from "./utils/channels/conversation_channel";
 
 /** Stands for the id of a question until the server has it. */
@@ -138,6 +138,7 @@ type Failure =
   | "stopFailed"
   | "regenerateFailed"
   | "answerBusy"
+  | "answerFailed"
   | "answerLimit"
   | "tooManyRequests"
   | "unreachable"
@@ -332,7 +333,7 @@ export function useMessages(
     }));
     const asked = await ask(
       regenerateAnswer(answer.id, ...server).finally(() => rewrites.current++),
-      "regenerateFailed",
+      hasFailed(answer) ? "answerFailed" : "regenerateFailed",
       async () => {
         const saved = (await reload())?.find(({ id }) => id === answer.id);
         if (!saved) change(answer.id, () => answer);
