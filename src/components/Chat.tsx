@@ -84,9 +84,10 @@ export function Chat({
         server={server}
         name={title}
         image={conversation.imageUrl}
-        onClose={() => {
+        onClose={(called) => {
           flushSync(onCallEnd);
           focusField();
+          if (!called) return;
           reload();
           setTimeout(reload, LAST_WORDS_MS);
         }}
@@ -130,6 +131,7 @@ export function Chat({
       {accepted ? (
         <Composer
           field={field}
+          focusField={focusField}
           value={draft}
           onChange={setDraft}
           placeholder={

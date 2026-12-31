@@ -67,7 +67,6 @@ export function useCall(server: Server) {
   /** Ends the call, whatever it is at. The microphone must not stay on. */
   const end = (next?: Result) => {
     attempt.current?.abort();
-    attempt.current = undefined;
     setState(undefined);
     setMicrophone(undefined);
     setMuted(false);
@@ -104,7 +103,6 @@ export function useCall(server: Server) {
     setState("callConnecting");
 
     const timer = setTimeout(() => finish("callFailed"), GIVE_UP_MS);
-    signal.addEventListener("abort", () => clearTimeout(timer));
     try {
       const { id, ice_servers } = await prepareCall(...server, signal);
       const peer = new RTCPeerConnection({ iceServers: ice_servers });
@@ -166,7 +164,6 @@ export function useCall(server: Server) {
     microphone,
     muted,
     start,
-    hangUp: () => end(),
     toggleMute: () => {
       microphone?.getAudioTracks().forEach((track) => (track.enabled = muted));
       setMuted(!muted);

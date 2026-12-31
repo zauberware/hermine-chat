@@ -20,13 +20,15 @@ export function Call({
   server: Server;
   name: string;
   image?: string | null;
-  onClose: () => void;
+  /** Ends the call too. The argument says whether there was one. */
+  onClose: (called: boolean) => void;
 }) {
-  const { state, result, microphone, muted, start, hangUp, toggleMute } =
-    useCall(server);
+  const { state, result, microphone, muted, start, toggleMute } = useCall(server);
   const view = useRef<HTMLDivElement>(null);
   const active = state !== undefined;
   const connected = active && TURNS.includes(state);
+  const notice = connected ? muted && "callMuted" : (state ?? result);
+  const leave = () => onClose(active || result !== undefined);
 
   // The button that was clicked is gone.
   useLayoutEffect(() => view.current?.focus({ preventScroll: true }), []);
@@ -43,22 +45,20 @@ export function Call({
       aria-label={t("call")}
       tabIndex={-1}
       lang={language()}
-      className="mx-auto flex min-h-0 w-full max-w-sm flex-1 flex-col items-center gap-4 overflow-y-auto p-6 text-center outline-none *:shrink-0"
+      className="mx-auto flex min-h-0 w-full max-w-sm flex-1 flex-col items-center justify-center-safe gap-4 overflow-y-auto p-6 text-center outline-none *:shrink-0"
     >
       <AgentAvatar
         image={image}
         name={name}
-        className={`mt-auto size-24 text-lg transition-shadow ${state === "callSpeaking" ? "ring-4 ring-primary-text" : ""}`}
+        className={`size-24 text-lg transition-shadow [@media(max-height:480px)]:hidden ${state === "callSpeaking" ? "ring-4 ring-primary-text" : ""}`}
       />
       <div role="status" className="empty:hidden">
-        {active && !connected && t(state)}
-        {result && t(result)}
-        {connected && muted && t("callMuted")}
+        {notice && t(notice)}
       </div>
       {connected && !(muted && state === "listening") && <p>{t(state)}</p>}
       {connected && microphone && <RecordingWave stream={microphone} />}
       {!active && <p className="text-sm text-muted-foreground">{t("callNotice")}</p>}
-      <div className="mb-auto flex flex-wrap justify-center gap-3">
+      <div className="flex flex-wrap justify-center gap-3">
         {/* The keys keep a button from turning into another one under the finger. */}
         {active ? (
           <Fragment key="call">
@@ -68,13 +68,7 @@ export function Call({
                 {t(muted ? "callUnmute" : "callMute")}
               </Button>
             )}
-            <Button
-              look="destructive"
-              onClick={() => {
-                hangUp();
-                onClose();
-              }}
-            >
+            <Button look="destructive" onClick={leave}>
               <PhoneOff />
               {t("callHangUp")}
             </Button>
@@ -86,7 +80,7 @@ export function Call({
               {t("callStart")}
             </Button>
             {/* Where the visitor may be about to hang up when the call ends on its own. */}
-            <Button look="outline" onClick={onClose}>
+            <Button look="outline" onClick={leave}>
               {t("callBack")}
             </Button>
           </Fragment>

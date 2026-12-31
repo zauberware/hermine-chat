@@ -46,20 +46,18 @@ export function ChatWindow({
   /** What came of a choice in the privacy menu. */
   const [result, setResult] = useState<ReactNode>();
   const clearResult = () => setResult(undefined);
-  /** Shows the call in place of the messages. */
-  const [calling, setCalling] = useState(false);
+  /** The conversation that shows a call in place of its messages. */
+  const [callIn, setCallIn] = useState<string>();
+  const calling =
+    status === "ready" && callIn !== undefined && callIn === conversation?.conversationId;
   // Old news when the chat is opened again.
   useLayoutEffect(
     () => () => {
       clearResult();
-      setCalling(false);
+      setCallIn(undefined);
     },
     [],
   );
-  const startNew = () => {
-    setCalling(false);
-    chat.startNew();
-  };
 
   return (
     <div
@@ -85,13 +83,13 @@ export function ChatWindow({
         onFullScreen={onFullScreen}
         onNewConversation={() => {
           clearResult();
-          startNew();
+          chat.startNew();
         }}
         onCall={
-          status === "ready" && consent.accepted && !calling && canCall()
+          status === "ready" && conversation && consent.accepted && !calling && canCall()
             ? () => {
                 clearResult();
-                setCalling(true);
+                setCallIn(conversation.conversationId);
               }
             : undefined
         }
@@ -112,7 +110,7 @@ export function ChatWindow({
           calling={calling}
           onCallEnd={() => {
             keepFocus();
-            setCalling(false);
+            setCallIn(undefined);
           }}
         />
       ) : (
@@ -155,7 +153,7 @@ export function ChatWindow({
               onResult={setResult}
               onDeleted={() => {
                 keepFocus();
-                startNew();
+                chat.startNew();
               }}
             />
           )}
