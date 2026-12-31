@@ -760,6 +760,10 @@ it("lets no step run on after a stop, although its end never came", async () => 
   // Overtaken by the end.
   await replay(step("late", "running", "Arbeitet an der Antwort"));
   expect(steps()).toHaveLength(4);
+  // It does not count for the next question either.
+  respond = () => new Promise(() => {});
+  ask("Und am Samstag?");
+  expect(screen.getByText("Antwort wird erstellt …")).toBeTruthy();
 });
 
 it("shows no steps as done and no sources for an answer that failed", async () => {
