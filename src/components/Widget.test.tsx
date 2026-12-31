@@ -268,7 +268,7 @@ it("says that it loads, then that it failed, and tries again", async () => {
   show();
   click("Chat");
   expect(screen.getByText("Chat wird geladen …")).toBeTruthy();
-  await screen.findByText("Der Chat konnte nicht geladen werden.");
+  await screen.findByText(/konnte nicht geladen werden/);
 
   fetchMock.mockImplementation(answer("2"));
   screen.getByRole("button", { name: "Erneut versuchen" }).focus();
@@ -277,7 +277,7 @@ it("says that it loads, then that it failed, and tries again", async () => {
   // The button is gone. Outside of the chat, Escape would not close it any more.
   expect(document.activeElement).toBe(chat());
   await screen.findByRole("dialog", { name: "Bürgerservice" });
-  expect(screen.queryByText("Der Chat konnte nicht geladen werden.")).toBeNull();
+  expect(screen.queryByText(/konnte nicht geladen werden/)).toBeNull();
 });
 
 it("tries again on opening if the picture could not be loaded with the page", async () => {
@@ -323,7 +323,7 @@ it("keeps the last conversation until there is a new one", async () => {
   // As a wrapper of the page around fetch can do.
   fetchMock.mockImplementation(() => Promise.reject());
   click("Neue Unterhaltung");
-  await screen.findByText("Der Chat konnte nicht geladen werden.");
+  await screen.findByText(/konnte nicht geladen werden/);
   expect(localStorage.getItem("hermine_conversation_ids")).toBe('["7"]');
 
   // The next try is for a new one again, not for the last one.

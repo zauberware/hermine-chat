@@ -1,8 +1,11 @@
 const de = {
   aiNotice: "Die Antworten erstellt eine KI, sie können Fehler enthalten.",
-  answerFailed:
-    "Die Antwort konnte nicht erstellt werden. Bitte stellen Sie Ihre Frage noch einmal.",
+  answerBusy:
+    "Gerade werden sehr viele Fragen gestellt. Bitte versuchen Sie es in ein paar Minuten erneut.",
+  answerFailed: "Die Antwort konnte nicht erstellt werden.",
   answering: "Antwort wird erstellt …",
+  answerLimit:
+    "Der Chat kann im Moment keine Fragen beantworten. Bitte versuchen Sie es an einem anderen Tag noch einmal.",
   callAgent: "Anrufen",
   cancel: "Abbrechen",
   close: "Schließen",
@@ -33,7 +36,8 @@ const de = {
   idCopied:
     "Chat-Kennung kopiert. Geben Sie sie bei Fragen zum Datenschutz an.",
   idToCopy: "Ihre Chat-Kennung, bitte kopieren:",
-  loadFailed: "Der Chat konnte nicht geladen werden.",
+  loadFailed:
+    "Der Chat konnte nicht geladen werden. Bitte versuchen Sie es in ein paar Minuten erneut.",
   loading: "Chat wird geladen …",
   message: "Nachricht",
   messagePlaceholder: "Nachricht eingeben …",
@@ -42,6 +46,9 @@ const de = {
   noticeTitle: "Datenschutzhinweis",
   openInNewTab: "Chat in neuem Tab öffnen",
   privacy: "Datenschutz",
+  regenerate: "Antwort neu erzeugen",
+  regenerateFailed:
+    "Die Antwort konnte nicht neu erzeugt werden. Bitte stellen Sie Ihre Frage noch einmal.",
   scrollToEnd: "Zum Ende springen",
   send: "Senden",
   sendFailed:
@@ -51,14 +58,21 @@ const de = {
   stopFailed: "Die Antwort konnte nicht angehalten werden.",
   teaserSubText: "Klicken Sie hier, um zu chatten",
   teaserText: "Hallo!",
+  tooManyRequests:
+    "Gerade kommen zu viele Anfragen auf einmal. Bitte warten Sie eine Minute und versuchen Sie es dann erneut.",
   tryAgain: "Erneut versuchen",
+  unreachable:
+    "Der Chat ist gerade nicht erreichbar. Bitte prüfen Sie Ihre Internetverbindung oder versuchen Sie es in ein paar Minuten erneut.",
 };
 
 const en: typeof de = {
   aiNotice: "The answers are written by an AI. They can contain mistakes.",
-  answerFailed:
-    "The answer could not be created. Please ask your question again.",
+  answerBusy:
+    "A lot of questions are being asked right now. Please try again in a few minutes.",
+  answerFailed: "The answer could not be created.",
   answering: "Writing an answer …",
+  answerLimit:
+    "The chat cannot answer any questions at the moment. Please try again another day.",
   callAgent: "Call",
   cancel: "Cancel",
   close: "Close",
@@ -85,7 +99,7 @@ const en: typeof de = {
   gone: "The previous chat no longer exists on the server or can no longer be reached.",
   idCopied: "Chat ID copied. Include it when you ask about data privacy.",
   idToCopy: "Your chat ID, please copy it:",
-  loadFailed: "The chat could not be loaded.",
+  loadFailed: "The chat could not be loaded. Please try again in a few minutes.",
   loading: "Loading chat …",
   message: "Message",
   messagePlaceholder: "Type a message …",
@@ -94,6 +108,9 @@ const en: typeof de = {
   noticeTitle: "Privacy notice",
   openInNewTab: "Open chat in a new tab",
   privacy: "Data privacy",
+  regenerate: "Create a new answer",
+  regenerateFailed:
+    "The answer could not be created again. Please ask your question once more.",
   scrollToEnd: "Jump to the end",
   send: "Send",
   sendFailed: "Your message could not be sent. Please try again.",
@@ -102,7 +119,11 @@ const en: typeof de = {
   stopFailed: "The answer could not be stopped.",
   teaserSubText: "Click here to chat",
   teaserText: "Hello!",
+  tooManyRequests:
+    "Too many requests are coming in at once. Please wait a minute and then try again.",
   tryAgain: "Try again",
+  unreachable:
+    "The chat cannot be reached right now. Please check your internet connection or try again in a few minutes.",
 };
 
 /**

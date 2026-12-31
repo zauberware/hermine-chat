@@ -8,6 +8,7 @@ import {
   deleteConversationRemote,
   exportConversation,
   getConversation,
+  loadOrCreateConversation,
   sendMessage,
   submitMessageFeedback,
 } from "./index";
@@ -31,7 +32,7 @@ afterEach(() => {
 });
 
 it("reports a conversation that could not be loaded without its id", async () => {
-  const fetchMock = vi.fn(async (..._args: any[]) => answer(500));
+  const fetchMock = vi.fn(async (..._args: any[]) => answer(404));
   vi.stubGlobal("fetch", fetchMock);
   vi.spyOn(Math, "random").mockReturnValue(0);
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -48,7 +49,25 @@ it("reports a conversation that could not be loaded without its id", async () =>
   expect(report).not.toContain(CONVERSATION_ID);
 });
 
-it.each([200, 500])(
+it.each([429, 503])(
+  "keeps the conversation while the server has a problem, HTTP %i",
+  async (status) => {
+    localStorage.setItem(
+      "hermine_conversation_ids",
+      JSON.stringify([CONVERSATION_ID]),
+    );
+    const fetchMock = vi.fn(async (..._args: any[]) => answer(status));
+    vi.stubGlobal("fetch", fetchMock);
+    const load = () =>
+      loadOrCreateConversation("account", "agent", TARGET, false);
+    await expect(load()).rejects.toThrow();
+
+    fetchMock.mockImplementation(async () => answer(200, { messages: [] }));
+    expect((await load())?.conversationId).toBe(CONVERSATION_ID);
+  },
+);
+
+it.each([200, 404])(
   "writes no ids and messages to the console, HTTP %i",
   async (status) => {
     const written = (["debug", "log", "info", "warn", "error"] as const).map(

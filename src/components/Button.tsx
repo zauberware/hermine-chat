@@ -10,11 +10,12 @@ const LOOKS = {
 /** A button with a text. For one with only an icon there is `IconButton`. */
 export const Button = ({
   look,
+  className = "",
   ...props
 }: ComponentProps<"button"> & { look: keyof typeof LOOKS }) => (
   <button
     type="button"
-    className={`min-h-9 cursor-pointer rounded-md px-4 font-medium transition-colors aria-disabled:opacity-40 pointer-coarse:min-h-11 ${LOOKS[look]}`}
+    className={`min-h-9 cursor-pointer rounded-md px-4 font-medium transition-colors aria-disabled:opacity-40 pointer-coarse:min-h-11 ${LOOKS[look]} ${className}`}
     {...props}
   />
 );

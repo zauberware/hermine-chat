@@ -28,6 +28,8 @@ export interface IMessage {
   result: string;
   is_finished: boolean;
   has_errors: boolean;
+  /** Why the answer failed, if there is something to tell. A limit is no matter of minutes. */
+  error_reason?: "limit" | "busy" | null;
 }
 
 export interface IConversation {
@@ -47,8 +49,16 @@ export interface IConversation {
 
 const DEFAULT_BASE_URL = "https://hermine.ai";
 
-const request = (url: string, init?: RequestInit) =>
-  reported(fetch(url, init));
+/** Somebody at this internet address asks too often. */
+export class TooManyRequests extends Error {}
+
+/** Throws while the server cannot do its work. Any other answer is for the caller. */
+const request = async (url: string, init?: RequestInit) => {
+  const response = await reported(fetch(url, init));
+  if (response.status === 429) throw new TooManyRequests();
+  if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
+  return response;
+};
 
 const readJson = (response: Response) =>
   reported(response.json(), "Could not read the response as JSON");
@@ -195,17 +205,23 @@ export const stopAnswer = async (
   return response.ok;
 };
 
-export const retry = async (
-  messageId: any,
-  baseUrl: string = DEFAULT_BASE_URL,
-  fetchConfig: RequestInit,
-  conversationId?: string
-) => {
+/** Lets the server write an answer again, in place of the one there is. */
+export const regenerateAnswer = async (
+  messageId: string,
+  conversationId: string,
+  baseUrl: string,
+  fetchConfig: RequestInit
+): Promise<boolean> => {
+  // Here the server wants the id of the message.
   const url = `${baseUrl}/chat/conversations/${messageId}/rerun`;
   const response = await request(url, {
     ...withConversationToken(fetchConfig, conversationId),
+    method: "POST",
   });
-  return response.text;
+  if (!response.ok) {
+    console.error(`HermineChat: the answer was not started again (HTTP ${response.status}).`);
+  }
+  return response.ok;
 };
 
 const getHeaders = (headers: any) => {

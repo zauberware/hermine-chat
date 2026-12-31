@@ -5,7 +5,7 @@ import { MarkdownText } from "./MarkdownText";
 
 /** A question in a bubble or an answer. What else the chat holds, for example a call, is not shown. */
 export const Message = memo(function Message({
-  message: { message_type, result, is_finished, has_errors },
+  message: { message_type, result, is_finished, has_errors, error_reason },
   target,
 }: {
   message: IMessage;
@@ -24,7 +24,13 @@ export const Message = memo(function Message({
   if (has_errors || (is_finished && isEmpty)) {
     return (
       <p lang={language()} className="text-destructive">
-        {t("answerFailed")}
+        {t(
+          error_reason === "limit"
+            ? "answerLimit"
+            : error_reason === "busy"
+              ? "answerBusy"
+              : "answerFailed",
+        )}
       </p>
     );
   }

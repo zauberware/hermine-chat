@@ -23,10 +23,8 @@ export function Chat({
   onAccept: () => void;
   onSend: () => void;
 }) {
-  const { messages, running, stopping, failure, send, stop } = useMessages(
-    settings,
-    conversation,
-  );
+  const { messages, running, stopping, failure, send, stop, regenerate } =
+    useMessages(settings, conversation);
   const [draft, setDraft] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   const { inputPlaceholderDe, inputPlaceholderEn } = conversation;
@@ -45,6 +43,10 @@ export function Chat({
         accepted={accepted}
         prompts={conversation.prompts}
         onPrompt={submit}
+        onRegenerate={(answer) => {
+          onSend();
+          regenerate(answer);
+        }}
       />
       <p
         role="status"

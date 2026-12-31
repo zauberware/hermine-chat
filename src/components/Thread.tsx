@@ -1,7 +1,8 @@
 import { ArrowDown, Sparkles } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import type { IConversation, IMessage } from "../api";
 import { language, t } from "../translations";
+import { AnswerActions } from "./AnswerActions";
 import { IconButton } from "./IconButton";
 import { Message } from "./Message";
 import { TypingIndicator } from "./TypingIndicator";
@@ -15,18 +16,21 @@ export function Thread({
   accepted,
   prompts,
   onPrompt,
+  onRegenerate,
 }: {
   messages: IMessage[];
   target: string;
-  /** Without the consent there are no examples, a click on one asks it. */
+  /** Without the consent, nothing here can be sent to the server. */
   accepted: boolean;
   prompts: IConversation["prompts"];
   onPrompt: (prompt: string) => void;
+  onRegenerate: (answer: IMessage) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [atEnd, setAtEnd] = useState(true);
   const last = messages.at(-1);
-  const started = messages.some(({ message_type }) => message_type === "user");
+  const start = messages.findIndex(({ message_type }) => message_type === "user");
+  const started = start >= 0;
   const examples = accepted ? prompts.filter((prompt) => prompt?.trim()) : [];
 
   const scrollToEnd = () => {
@@ -68,8 +72,29 @@ export function Thread({
           className={`flex min-h-full flex-col gap-6 py-6 text-[15px] leading-relaxed ${started ? "" : "justify-end"}`}
         >
           {started && notice}
-          {messages.map((message) => (
-            <Message key={message.id} message={message} target={target} />
+          {messages.map((message, index) => (
+            <Fragment key={message.id}>
+              <Message message={message} target={target} />
+              {accepted &&
+                // The welcome is no answer.
+                started &&
+                index > start &&
+                message.message_type === "ai" &&
+                message.is_finished && (
+                  <AnswerActions
+                    answer={message}
+                    onRegenerate={
+                      message === last
+                        ? () => {
+                            // The button goes away, the focus has to stay in the chat.
+                            scroller.current?.focus();
+                            onRegenerate(message);
+                          }
+                        : undefined
+                    }
+                  />
+                )}
+            </Fragment>
           ))}
           {last && !last.is_finished && (asks || !last.result.trim()) && (
             <TypingIndicator />
