@@ -15,8 +15,11 @@ export interface IMessage {
   result: string;
   is_finished: boolean;
   has_errors: boolean;
-  /** Why the answer failed, if there is something to tell. A limit is no matter of minutes. */
-  error_reason?: "limit" | "busy" | null;
+  /**
+   * Why the answer failed, if there is something to tell. A limit is no matter of minutes.
+   * Without `has_errors`, this is the old answer: writing it again has failed.
+   */
+  error_reason?: "limit" | "busy" | "failed" | null;
   /** What the visitor thinks of the answer, and why. */
   feedback_sentiment?: Sentiment | null;
   feedback?: string | null;

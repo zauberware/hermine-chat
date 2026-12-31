@@ -136,10 +136,18 @@ type Failure =
   | "sendFailed"
   | "stopFailed"
   | "regenerateFailed"
+  | "answerBusy"
   | "answerLimit"
   | "tooManyRequests"
   | "unreachable"
   | "gone";
+
+/** For an answer that is back because the new one has failed. */
+const REASONS = {
+  busy: "answerBusy",
+  failed: "regenerateFailed",
+  limit: "answerLimit",
+} as const;
 
 /** For a request that got no answer, or none that says more. */
 const outage = (error: unknown): Failure =>
@@ -163,6 +171,8 @@ export function useMessages(
   const [gone, setGone] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [failure, setFailure] = useState<Failure>();
+  /** The id of the last answer that the visitor wanted written again. */
+  const [renewed, setRenewed] = useState<string>();
   /** A request for an answer that is on its way. Resolves to nothing if it failed. */
   const sending = useRef<Promise<unknown>>(undefined);
   const asked = useRef<UnsentQuestion>(undefined);
@@ -171,6 +181,8 @@ export function useMessages(
 
   const last = messages.at(-1);
   const running = last !== undefined && !last.is_finished;
+  const back =
+    last?.id === renewed && !running && !last?.has_errors && last?.error_reason;
 
   const server = useMemo(
     () =>
@@ -212,6 +224,16 @@ export function useMessages(
     const timer = setInterval(reload, SILENCE_MS);
     return () => clearInterval(timer);
   }, [running, messages, reload]);
+
+  /** Those shown last were for the new answer. */
+  const forgetSteps = () => setMessages((shown) => withSteps(shown, undefined));
+
+  useEffect(() => {
+    if (!back) return;
+    forgetSteps();
+    // The rating is back too.
+    reload();
+  }, [back, reload]);
 
   /** Asks for an answer. Resolves to nothing if that failed. */
   const ask = async <T>(
@@ -287,6 +309,7 @@ export function useMessages(
     if (!sending.current || (await sending.current)) {
       const stopped = await stopAnswer(...server).catch(() => false);
       if (!stopped) setFailure("stopFailed");
+      else if (last?.id === renewed) forgetSteps();
       await reload();
     }
     setStopping(false);
@@ -302,12 +325,14 @@ export function useMessages(
     const setSteps = (steps: IMessage["steps"]) =>
       question && change(question.id, (shown) => ({ ...shown, steps }));
     rewrites.current++;
+    setRenewed(answer.id);
     setSteps(undefined);
     change(answer.id, () => ({
       ...answer,
       result: "",
       is_finished: false,
       has_errors: false,
+      error_reason: null,
       // They were for the last one.
       feedback_sentiment: null,
       feedback: null,
@@ -358,7 +383,7 @@ export function useMessages(
       : // An answer that ended on its own needs no stop any more.
         failure === "stopFailed" && !running
         ? undefined
-        : failure,
+        : (failure ?? (back ? REASONS[back] : undefined)),
     reload,
     send,
     stop,
