@@ -126,7 +126,10 @@ export const reported = async <T>(
   try {
     return await promise;
   } catch (error) {
-    captureException(error, "api", text);
+    // The widget has given it up itself.
+    if ((error as Error | undefined)?.name !== "AbortError") {
+      captureException(error, "api", text);
+    }
     throw error;
   }
 };

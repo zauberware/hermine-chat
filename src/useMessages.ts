@@ -110,6 +110,9 @@ const outage = (error: unknown): Failure =>
       ? "answerLimit"
       : "unreachable";
 
+/** The conversation, where it is, and what every request to it needs. */
+export type Server = ReturnType<typeof useMessages>["server"];
+
 /** The messages of a conversation, with the answer that is being written. */
 export function useMessages(
   { accountId, agentSlug, target }: WidgetSettings,
@@ -274,6 +277,7 @@ export function useMessages(
   };
 
   return {
+    server,
     messages,
     running,
     stopping,

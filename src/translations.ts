@@ -30,6 +30,17 @@ const de = {
     "Der Chat wird mit allen Nachrichten und Dateien auf dem Server gelöscht. Das lässt sich nicht rückgängig machen.",
   deleteTitle: "Chat endgültig löschen?",
   deleting: "Wird gelöscht …",
+  dictate: "Diktieren",
+  dictated: "Text eingefügt. Bitte prüfen Sie ihn vor dem Senden.",
+  dictateDiscard: "Aufnahme verwerfen",
+  dictateHint: "Mit dem Häkchen beenden. Sie können den Text vor dem Senden prüfen.",
+  dictateStop: "Aufnahme beenden",
+  dictationEmpty:
+    "Es wurde nichts verstanden. Bitte sprechen Sie etwas lauter oder näher am Mikrofon.",
+  dictationFailed:
+    "Ihre Aufnahme konnte nicht in Text umgewandelt werden. Bitte versuchen Sie es erneut oder schreiben Sie Ihre Nachricht.",
+  dictationRefused:
+    "Diktieren ist zurzeit nicht möglich. Bitte schreiben Sie Ihre Nachricht.",
   dismissTeaser: "Hinweis ausblenden",
   download: "Herunterladen",
   examples: "Beispielfragen",
@@ -46,12 +57,18 @@ const de = {
   idCopied:
     "Chat-Kennung kopiert. Geben Sie sie bei Fragen zum Datenschutz an.",
   idToCopy: "Ihre Chat-Kennung, bitte kopieren:",
+  listening: "Ich höre zu …",
   loadFailed:
     "Der Chat konnte nicht geladen werden. Bitte versuchen Sie es in ein paar Minuten erneut.",
   loading: "Chat wird geladen …",
   message: "Nachricht",
   messagePlaceholder: "Nachricht eingeben …",
+  microphoneDenied:
+    "Das Mikrofon ist für diese Website nicht freigegeben. Bitte erlauben Sie es in den Einstellungen Ihres Browsers oder schreiben Sie Ihre Nachricht.",
+  microphoneFailed:
+    "Es wurde kein Mikrofon gefunden, oder ein anderes Programm verwendet es gerade. Sie können Ihre Nachricht auch schreiben.",
   messages: "Unterhaltung",
+  microphoneWaiting: "Bitte erlauben Sie Ihrem Browser den Zugriff auf das Mikrofon.",
   newConversation: "Neue Unterhaltung",
   noticeTitle: "Datenschutzhinweis",
   openInNewTab: "Chatseite in neuem Tab öffnen, ohne diese Unterhaltung",
@@ -85,6 +102,7 @@ const de = {
   teaserText: "Hallo!",
   tooManyRequests:
     "Gerade kommen zu viele Anfragen auf einmal. Bitte warten Sie eine Minute und versuchen Sie es dann erneut.",
+  transcribing: "Ihre Aufnahme wird in Text umgewandelt …",
   tryAgain: "Erneut versuchen",
   unreachable:
     "Der Chat ist gerade nicht erreichbar. Bitte prüfen Sie Ihre Internetverbindung oder versuchen Sie es in ein paar Minuten erneut.",
@@ -120,6 +138,17 @@ const en: typeof de = {
     "The chat will be deleted on the server with all messages and files. This cannot be undone.",
   deleteTitle: "Delete chat permanently?",
   deleting: "Deleting …",
+  dictate: "Dictate",
+  dictated: "Text added. Please check it before you send it.",
+  dictateDiscard: "Discard recording",
+  dictateHint: "Finish with the check mark. You can check the text before you send it.",
+  dictateStop: "Finish recording",
+  dictationEmpty:
+    "Nothing could be understood. Please speak a little louder or closer to the microphone.",
+  dictationFailed:
+    "Your recording could not be turned into text. Please try again or type your message.",
+  dictationRefused:
+    "Dictation is not possible at the moment. Please type your message.",
   dismissTeaser: "Hide this message",
   download: "Download",
   examples: "Example questions",
@@ -133,11 +162,17 @@ const en: typeof de = {
   goodAnswer: "Answer was helpful",
   idCopied: "Chat ID copied. Include it when you ask about data privacy.",
   idToCopy: "Your chat ID, please copy it:",
+  listening: "Listening …",
   loadFailed: "The chat could not be loaded. Please try again in a few minutes.",
   loading: "Loading chat …",
   message: "Message",
   messagePlaceholder: "Type a message …",
+  microphoneDenied:
+    "The microphone is not allowed for this website. Please allow it in the settings of your browser or type your message.",
+  microphoneFailed:
+    "No microphone was found, or another program is using it right now. You can also type your message.",
   messages: "Conversation",
+  microphoneWaiting: "Please allow your browser to use the microphone.",
   newConversation: "New conversation",
   noticeTitle: "Privacy notice",
   openInNewTab: "open the chat page in a new tab, without this conversation",
@@ -169,6 +204,7 @@ const en: typeof de = {
   teaserText: "Hello!",
   tooManyRequests:
     "Too many requests are coming in at once. Please wait a minute and then try again.",
+  transcribing: "Turning your recording into text …",
   tryAgain: "Try again",
   unreachable:
     "The chat cannot be reached right now. Please check your internet connection or try again in a few minutes.",

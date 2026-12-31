@@ -6,6 +6,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IConversation, IMessage } from "../api";
 // Recorded from hermine.ai, two answers of an agent with tools.
@@ -51,8 +52,8 @@ const show = (
   conversation: Partial<IConversation> = {},
   settings: Partial<ISettings> = {},
   accepted = true,
-) =>
-  render(
+) => {
+  const chat = (
     <Chat
       settings={
         adoptSettings({
@@ -72,8 +73,16 @@ const show = (
       accepted={accepted}
       onAccept={() => {}}
       onSend={() => {}}
-    />,
+    />
   );
+  // As in the widget, which keeps the closed chat.
+  const { rerender, ...rest } = render(<Activity>{chat}</Activity>);
+  return {
+    ...rest,
+    close: () => rerender(<Activity mode="hidden">{chat}</Activity>),
+    reopen: () => rerender(<Activity>{chat}</Activity>),
+  };
+};
 
 const status = (code: number) => new Response(null, { status: code });
 const field = () => screen.getByRole<HTMLTextAreaElement>("textbox");
@@ -911,4 +920,225 @@ it("starts without steps when the answer is created again, and keeps them if tha
   fireEvent.click(button("Antwort neu erzeugen"));
   await replay(step("s2", "running", "Sucht im Internet"));
   expect(steps()).toEqual(["Sucht im Internet: läuft"]);
+});
+
+/** The recorder of the browser, and a microphone that the visitor allows or not. */
+const microphone = (error?: string) => {
+  const track = { stop: vi.fn() };
+  const getUserMedia = vi.fn(async () => {
+    if (error) throw new DOMException("", error);
+    return { getTracks: () => [track] };
+  });
+  vi.stubGlobal("navigator", {
+    language: "de-DE",
+    mediaDevices: { getUserMedia },
+  });
+  class Recorder {
+    static isTypeSupported = (type: string) => type === "audio/mp4";
+    mimeType = "audio/mp4";
+    ondataavailable?: (event: { data: Blob }) => void;
+    onstop?: () => void;
+    constructor(readonly stream: MediaStream) {}
+    start() {}
+    stop() {
+      this.ondataavailable?.({ data: new Blob(["sound"]) });
+      this.onstop?.();
+    }
+  }
+  vi.stubGlobal("MediaRecorder", Recorder);
+  return { track, getUserMedia };
+};
+const voice = { call: false, dictation: false, readAloud: false };
+const dictating = { voice: { ...voice, dictation: true } };
+const click = (target: string | HTMLElement) =>
+  act(async () => {
+    fireEvent.click(typeof target === "string" ? button(target) : target);
+  });
+const seconds = (count: number) =>
+  act(() => vi.advanceTimersByTimeAsync(count * 1000));
+
+it("offers no dictation if the agent does not allow it or the browser cannot record", () => {
+  microphone();
+  for (const conversation of [{}, { voice }]) {
+    show(conversation);
+    expect(screen.queryByRole("button", { name: "Diktieren" })).toBeNull();
+    cleanup();
+  }
+  show(dictating, {}, false);
+  expect(screen.queryByRole("button", { name: "Diktieren" })).toBeNull();
+  cleanup();
+  vi.stubGlobal("navigator", { language: "de-DE" });
+  show(dictating);
+  expect(screen.queryByRole("button", { name: "Diktieren" })).toBeNull();
+});
+
+it("puts dictated text behind what is in the field and sends nothing", async () => {
+  vi.useFakeTimers();
+  const { track, getUserMedia } = microphone();
+  let done = false;
+  respond = (path) =>
+    path.endsWith("/generate_stt")
+      ? Response.json({ status: "processing", job_id: "stt_1" })
+      : Response.json(
+          done
+            ? { status: "completed", text: "wann ist offen?" }
+            : { status: "processing" },
+        );
+  show(dictating);
+  expect(getUserMedia).not.toHaveBeenCalled();
+  fireEvent.change(field(), { target: { value: "Guten Tag, " } });
+  await click("Diktieren");
+  expect(screen.getByText(/Ich höre zu/)).toBeTruthy();
+  await click("Aufnahme beenden");
+  expect(track.stop).toHaveBeenCalled();
+  expect(screen.getByText(/in Text umgewandelt/)).toBeTruthy();
+  // The rest of the message is still to come.
+  fireEvent.keyDown(field(), { key: "Enter" });
+  await click("Senden");
+  expect(requests("POST")).toHaveLength(1);
+
+  const [url, { body, headers }] = requests("POST")[0];
+  expect(url).toBe("https://hermine.example/conversations/1/generate_stt");
+  expect((headers as Headers).get("X-Conversation-Token")).toBe("token");
+  // The browser adds the one of the form, with its boundary.
+  expect((headers as Headers).get("Content-Type")).toBeNull();
+  const file = (body as FormData).get("audio_file") as File;
+  expect(file.type).toBe("audio/mp4");
+  expect(file.name).toMatch(/\.mp4$/);
+
+  await seconds(2);
+  expect(field().value).toBe("Guten Tag, ");
+  done = true;
+  await seconds(1);
+  expect(field().value).toBe("Guten Tag, wann ist offen?");
+  expect(fetchMock.mock.lastCall![0]).toContain("/stt_status?job_id=stt_1");
+  expect(requests("POST")).toHaveLength(1);
+  expect(screen.queryByText(/in Text umgewandelt/)).toBeNull();
+  expect(screen.getByText(/Bitte prüfen/)).toBeTruthy();
+  fireEvent.change(field(), { target: { value: "Wann ist offen?" } });
+  expect(screen.queryByText(/Bitte prüfen/)).toBeNull();
+});
+
+it("asks for the microphone again when the visitor has not answered the browser", async () => {
+  const { getUserMedia } = microphone();
+  getUserMedia.mockImplementationOnce(() => new Promise(() => {}));
+  show(dictating);
+  await click("Diktieren");
+  expect(screen.getByText(/Bitte erlauben Sie/)).toBeTruthy();
+  await click("Diktieren");
+  expect(screen.getByText(/Ich höre zu/)).toBeTruthy();
+  expect(screen.queryByText(/Bitte erlauben Sie/)).toBeNull();
+});
+
+it("does not send while it records, and discards only the recording", async () => {
+  const { track } = microphone();
+  saved = [message({}), question, unwritten];
+  show(dictating);
+  await click("Diktieren");
+  // Next to the check it would look as if it ends the recording.
+  expect(screen.queryByRole("button", { name: "Antwort anhalten" })).toBeNull();
+  const onKeyDown = vi.fn();
+  document.addEventListener("keydown", onKeyDown);
+  // Closes the suggestions of an input method.
+  fireEvent.keyDown(button("Aufnahme beenden"), { key: "Escape", isComposing: true });
+  expect(track.stop).not.toHaveBeenCalled();
+  onKeyDown.mockClear();
+  fireEvent.keyDown(button("Aufnahme beenden"), { key: "Escape" });
+  document.removeEventListener("keydown", onKeyDown);
+  await act(async () => {});
+  expect(onKeyDown).not.toHaveBeenCalled();
+  expect(track.stop).toHaveBeenCalled();
+  expect(button("Diktieren")).toBeTruthy();
+  expect(button("Antwort anhalten")).toBeTruthy();
+  // A phone has no Escape.
+  await click("Diktieren");
+  await click("Aufnahme verwerfen");
+  expect(track.stop).toHaveBeenCalledTimes(2);
+  expect(button("Diktieren")).toBeTruthy();
+  expect(requests("POST")).toHaveLength(0);
+});
+
+it("says so when the microphone is refused or missing, and lets the visitor try again", async () => {
+  microphone("NotAllowedError");
+  show(dictating);
+  await click("Diktieren");
+  expect(screen.getByText(/nicht freigegeben/)).toBeTruthy();
+
+  microphone("NotFoundError");
+  await click("Diktieren");
+  expect(screen.getByText(/kein Mikrofon gefunden/)).toBeTruthy();
+  expect(requests("POST")).toHaveLength(0);
+  // Writing still works.
+  await askAndWait();
+  expect(screen.queryByText(/kein Mikrofon gefunden/)).toBeNull();
+});
+
+it.each([
+  ["a limit refuses it", 422, "", 0, /nicht möglich/],
+  ["the server has failed", 200, "failed", 1, /nicht in Text umgewandelt/],
+  ["nothing was understood", 200, "completed", 1, /nichts verstanden/],
+  ["the server never finishes", 200, "processing", 121, /nicht in Text umgewandelt/],
+])("says so when %s", async (_, code, state, wait, hint) => {
+  vi.useFakeTimers();
+  microphone();
+  respond = (path) =>
+    path.endsWith("/generate_stt")
+      ? Response.json({ job_id: "stt_1" }, { status: code })
+      : Response.json({ status: state, text: " ", error: "Provider: 500" });
+  show(dictating);
+  await click("Diktieren");
+  await click("Aufnahme beenden");
+  await seconds(wait);
+  expect(screen.getByText(hint)).toBeTruthy();
+  expect(screen.queryByText(/Provider/)).toBeNull();
+  expect(button("Diktieren")).toBeTruthy();
+  const { length } = fetchMock.mock.calls;
+  await seconds(10);
+  expect(fetchMock.mock.calls).toHaveLength(length);
+});
+
+it("gets the text although a few requests for it fail", async () => {
+  vi.useFakeTimers();
+  microphone();
+  let asked = 0;
+  respond = (path) => {
+    if (path.endsWith("/generate_stt")) return Response.json({ job_id: "1" });
+    if (++asked < 4) throw new TypeError("offline");
+    return Response.json({ status: "completed", text: "Hallo" });
+  };
+  show(dictating);
+  await click("Diktieren");
+  await click("Aufnahme beenden");
+  await seconds(4);
+  expect(field().value).toBe("Hallo");
+});
+
+it("ends a recording after 5 minutes, and discards it when the chat is closed", async () => {
+  vi.useFakeTimers();
+  const { track } = microphone();
+  show(dictating);
+  await click("Diktieren");
+  await seconds(5 * 60);
+  expect(requests("POST")).toHaveLength(1);
+  cleanup();
+
+  fetchMock.mockClear();
+  track.stop.mockClear();
+  const { close, reopen } = show(dictating);
+  await click("Diktieren");
+  close();
+  await seconds(1);
+  expect(track.stop).toHaveBeenCalled();
+  expect(requests("POST")).toHaveLength(0);
+  reopen();
+  await click("Diktieren");
+  expect(screen.getByText(/Ich höre zu/)).toBeTruthy();
+});
+
+it("does not keep the microphone when the chat is closed before the visitor allows it", async () => {
+  const { track } = microphone();
+  show(dictating);
+  fireEvent.click(button("Diktieren"));
+  cleanup();
+  await vi.waitFor(() => expect(track.stop).toHaveBeenCalled());
 });
