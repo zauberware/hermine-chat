@@ -77,6 +77,12 @@ const FocusGuard = ({
   />
 );
 
+/** Not if the page hides the widget or has taken it away. */
+const isVisible = (element: HTMLElement) =>
+  element.getClientRects().length > 0 &&
+  getComputedStyle(element).visibility === "visible";
+const LOOK_MS = 1000;
+
 const stopPropagation = (event: KeyboardEvent) => event.stopPropagation();
 
 /** What the widget puts at the edge of the page. The page stays usable between the parts. */
@@ -111,6 +117,8 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
     }
   };
   const open = () => {
+    // The page has taken the widget away, but not what opens it.
+    if (!launcher.current?.isConnected) return;
     if (showsTeaser) dismissTeaser();
     if (!isOpen) {
       consent.check();
@@ -140,6 +148,21 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
       button?.focus({ preventScroll: true });
       if (before !== document.body) before?.focus({ preventScroll: true });
     };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const look = () => isVisible(chatWindow.current!);
+    /** In a row. A page can show the widget only later, for example after its cookie banner. */
+    let missed = look() ? 0 : Infinity;
+    // Nobody could end a call or a recording. An observer sleeps while the tab is in the
+    // background.
+    const timer = setInterval(() => {
+      missed = look() ? 0 : missed + 1;
+      // Not the first time, a page can hide the widget for a moment.
+      if (missed === 2) close();
+    }, LOOK_MS);
+    return () => clearInterval(timer);
   }, [isOpen]);
 
   const onKeyDown = (event: KeyboardEvent) => {

@@ -50,6 +50,19 @@ it("starts again on a page that has replaced its content, without the old one", 
   expect(old.classList.contains("dark")).toBe(false);
 });
 
+it("can be removed by the page, and started again", async () => {
+  const remove = HermineChat(settings);
+  const old = root();
+  await vi.waitFor(() => expect(old.childElementCount).toBe(1));
+  remove();
+  expect(widgets()).toHaveLength(0);
+  expect(old.childElementCount).toBe(0);
+
+  HermineChat(settings);
+  remove();
+  expect(widgets()).toHaveLength(1);
+});
+
 it("starts next to an empty element of the page with the same id", () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   document.body.innerHTML = '<div id="hermine-chat-container"></div>';

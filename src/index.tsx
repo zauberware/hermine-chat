@@ -11,8 +11,8 @@ import { startErrorReporting } from "./utils/errorReporting";
 export type { ISettings };
 
 const ID = "hermine-chat-container";
-/** Ends the widget before, if there was one. */
-let stop: (() => void) | undefined;
+/** Removes the widget before, if there was one. */
+let removeLast: (() => void) | undefined;
 
 /** Dark on request, with `auto` as long as the system of the visitor is dark. */
 function followTheme(root: HTMLElement, theme: WidgetSettings["theme"]) {
@@ -33,10 +33,10 @@ function mount(given: ISettings) {
   const sameId = Array.from(document.querySelectorAll(`#${ID}`));
   if (sameId.some(({ shadowRoot }) => shadowRoot)) {
     console.warn("HermineChat: already on this page, the second call is ignored.");
-    return;
+    return () => {};
   }
   // The page has replaced its content since, for example with Turbo.
-  stop?.();
+  removeLast?.();
 
   const { settings, actionColours, unused } = adoptSettings(given);
   if (unused.length > 0) {
@@ -63,24 +63,29 @@ function mount(given: ISettings) {
   }
   const unfollowTheme = followTheme(root, settings.theme);
   const reactRoot = createRoot(root);
-  stop = () => {
+  const remove = () => {
     reactRoot.unmount();
     unfollowTheme();
+    host.remove();
   };
+  removeLast = remove;
   reactRoot.render(
     <StrictMode>
       <Widget settings={settings} />
     </StrictMode>,
   );
+  return remove;
 }
 
-export const HermineChat = (settings: ISettings) => {
+/** Returns how to remove the widget again. */
+export const HermineChat = (settings: ISettings): (() => void) => {
   startErrorReporting();
   try {
-    mount(settings);
+    return mount(settings);
   } catch (error) {
     // The page goes on without the widget, for example in a browser that is too old.
     console.error("HermineChat: the widget could not start.", error);
+    return () => {};
   }
 };
 
