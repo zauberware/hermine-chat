@@ -28,7 +28,7 @@ export const IconButton = ({
     aria-disabled={disabled}
     aria-pressed={pressed}
     onClick={onClick}
-    className={`grid size-9 shrink-0 cursor-pointer place-items-center transition-colors aria-disabled:opacity-40 aria-pressed:text-primary aria-pressed:*:fill-current pointer-coarse:size-11 ${look} ${className}`}
+    className={`grid size-9 shrink-0 cursor-pointer place-items-center transition-colors aria-disabled:opacity-40 aria-pressed:text-primary-text aria-pressed:*:fill-current pointer-coarse:size-11 ${look} ${className}`}
   >
     <Icon className="size-4" />
   </button>

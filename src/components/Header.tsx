@@ -47,7 +47,7 @@ export function Header({
               rel="noopener noreferrer"
               title={linkLabel}
               aria-label={linkLabel}
-              className="inline-flex max-w-full items-center gap-1.5 rounded-sm hover:underline pointer-coarse:py-1"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-sm hover:underline pointer-coarse:relative pointer-coarse:-my-2 pointer-coarse:min-h-11"
             >
               <span className="truncate">{title}</span>
               <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" />

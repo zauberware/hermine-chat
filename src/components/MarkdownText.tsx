@@ -51,7 +51,7 @@ const COMPONENTS: Components = {
 
 const LOOKS = [
   "space-y-3 wrap-break-word",
-  "[&_a]:font-semibold [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-3 [&_a:hover]:text-primary-hover",
+  "[&_a]:font-semibold [&_a]:text-primary-text [&_a]:underline [&_a]:underline-offset-3 [&_a:hover]:text-foreground",
   "[&_:is(h1,h2,h3,h4)]:font-display [&_:is(h1,h2)]:text-lg [&_:is(h1,h2,h3,h4)]:font-medium",
   "[&_li]:my-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6",
   "[&_strong]:font-semibold [&_hr]:border-border-strong",

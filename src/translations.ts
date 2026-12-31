@@ -5,8 +5,8 @@ const de = {
   answerFailed: "Die Antwort konnte nicht erstellt werden.",
   answering: "Antwort wird erstellt …",
   answerLimit:
-    "Der Chat kann im Moment keine Fragen beantworten. Bitte versuchen Sie es an einem anderen Tag noch einmal.",
-  badAnswer: "Schlechte Antwort",
+    "Der Chat kann zurzeit keine weiteren Fragen beantworten. Bitte nutzen Sie die Kontaktmöglichkeiten auf dieser Website oder versuchen Sie es an einem anderen Tag.",
+  badAnswer: "Antwort war nicht hilfreich",
   callAgent: "Anrufen",
   cancel: "Abbrechen",
   close: "Schließen",
@@ -42,7 +42,7 @@ const de = {
   fullScreen: "Vollbild",
   gone:
     "Der bisherige Chat ist auf dem Server nicht mehr vorhanden oder nicht mehr erreichbar.",
-  goodAnswer: "Gute Antwort",
+  goodAnswer: "Antwort war hilfreich",
   idCopied:
     "Chat-Kennung kopiert. Geben Sie sie bei Fragen zum Datenschutz an.",
   idToCopy: "Ihre Chat-Kennung, bitte kopieren:",
@@ -70,7 +70,7 @@ const de = {
   sending: "Wird gesendet …",
   share: "Diese Unterhaltung mit dem Kommentar teilen",
   shareHint:
-    "Das Team hinter diesem Chat und der Support von hermine.ai können dann alle Nachrichten über einen Link lesen. Ohne Häkchen werden nur Bewertung und Kommentar gesendet.",
+    "Das Team hinter diesem Chat und der Support von hermine.ai können dann alle Nachrichten über einen Link lesen, auch spätere, bis Sie den Chat löschen. Ihr Kommentar wird auch ohne Häkchen gesendet.",
   showNotice: "Datenschutzhinweis anzeigen",
   stop: "Antwort anhalten",
   stopFailed: "Die Antwort konnte nicht angehalten werden.",
@@ -90,8 +90,8 @@ const en: typeof de = {
   answerFailed: "The answer could not be created.",
   answering: "Writing an answer …",
   answerLimit:
-    "The chat cannot answer any questions at the moment. Please try again another day.",
-  badAnswer: "Bad answer",
+    "The chat cannot answer any more questions for now. Please use the contact options on this website or try again another day.",
+  badAnswer: "Answer was not helpful",
   callAgent: "Call",
   cancel: "Cancel",
   close: "Close",
@@ -123,7 +123,7 @@ const en: typeof de = {
   exporting: "Collecting your data …",
   fullScreen: "Full screen",
   gone: "The previous chat no longer exists on the server or can no longer be reached.",
-  goodAnswer: "Good answer",
+  goodAnswer: "Answer was helpful",
   idCopied: "Chat ID copied. Include it when you ask about data privacy.",
   idToCopy: "Your chat ID, please copy it:",
   loadFailed: "The chat could not be loaded. Please try again in a few minutes.",
@@ -147,7 +147,7 @@ const en: typeof de = {
   sending: "Sending …",
   share: "Share this conversation with the comment",
   shareHint:
-    "The team behind this chat and the support of hermine.ai can then read all messages through a link. Without the tick, only the rating and the comment are sent.",
+    "The team behind this chat and the support of hermine.ai can then read all messages through a link, also later ones, until you delete the chat. Your comment is sent without the tick too.",
   showNotice: "Show privacy notice",
   stop: "Stop the answer",
   stopFailed: "The answer could not be stopped.",

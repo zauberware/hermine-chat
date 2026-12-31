@@ -8,11 +8,12 @@ export function FeedbackDialog({
   onSend,
   onClose,
 }: {
-  /** The one sent before, the next takes its place. */
+  /** What to start with, for example the one sent before. The next takes its place. */
   comment: string;
   /** Resolves to false if the comment was not saved. */
   onSend: (comment: string, share: boolean) => Promise<boolean>;
-  onClose: () => void;
+  /** Gets the comment that was not sent. */
+  onClose: (comment: string) => void;
 }) {
   const [text, setText] = useState(comment);
   const [share, setShare] = useState(false);
@@ -27,7 +28,7 @@ export function FeedbackDialog({
       failed={t("commentFailed")}
       incomplete={!text.trim()}
       onConfirm={() => onSend(text.trim(), share)}
-      onClose={onClose}
+      onClose={() => onClose(text)}
     >
       <div lang={language()} className="flex flex-col gap-3">
         <textarea

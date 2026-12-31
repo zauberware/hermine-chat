@@ -26,6 +26,8 @@ export function AnswerActions({
     "ratingSaved" | "ratingFailed" | "commentSent"
   >();
   const [commenting, setCommenting] = useState(false);
+  /** A comment that was not sent yet. */
+  const [draft, setDraft] = useState<string>();
 
   if (hasFailed(answer)) {
     // Until the limit is lifted, the next try fails too.
@@ -102,8 +104,11 @@ export function AnswerActions({
       </p>
       {commenting && feedback_sentiment && (
         <FeedbackDialog
-          comment={feedback ?? ""}
-          onClose={() => setCommenting(false)}
+          comment={draft ?? feedback ?? ""}
+          onClose={(comment) => {
+            setCommenting(false);
+            setDraft(comment);
+          }}
           onSend={async (comment, share_conversation) => {
             const saved = await onRate({
               sentiment: feedback_sentiment,
@@ -112,6 +117,7 @@ export function AnswerActions({
             });
             if (saved) {
               setCommenting(false);
+              setDraft(undefined);
               setResult("commentSent");
             }
             return saved;

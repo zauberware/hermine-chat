@@ -182,7 +182,7 @@ test("rates an answer and comments on it, on a phone", async ({ page }) => {
   await chat(page).getByRole("button", { name: QUESTION }).click();
   await hermine.finish("Ab 8 Uhr.");
 
-  const bad = chat(page).getByRole("button", { name: "Schlechte Antwort" });
+  const bad = chat(page).getByRole("button", { name: "Antwort war nicht hilfreich" });
   await bad.click();
   await expect(bad).toHaveAttribute("aria-pressed", "true");
   await expect(chat(page).getByText("Danke für Ihre Bewertung.")).toBeInViewport();

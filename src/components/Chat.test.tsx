@@ -328,7 +328,7 @@ it.each([
   [undefined, /konnte nicht erstellt werden/, 1],
   ["busy", /sehr viele Fragen/, 1],
   // Trying again does not help before the limit is lifted.
-  ["limit", /im Moment keine Fragen/, 0],
+  ["limit", /keine weiteren Fragen/, 0],
 ] as const)(
   "says that an answer failed, not with the text of the server, reason: %s",
   async (error_reason, text, retries) => {
@@ -368,6 +368,13 @@ it("starts a failed answer again and shows the new one", async () => {
 
   await receive({ result: "Ab 8 Uhr.", is_finished: true, has_errors: false });
   expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
+});
+
+it("lets an answer that ended without a text be tried again", () => {
+  saved = [message({}), question, message({ id: "a1", result: "" })];
+  show();
+  expect(screen.getByText(/konnte nicht erstellt werden/)).toBeTruthy();
+  expect(button("Erneut versuchen")).toBeTruthy();
 });
 
 it("does not go back to the last answer that is loaded once more in between", async () => {
@@ -436,20 +443,20 @@ it("rates an answer, changes the rating and takes it back", async () => {
   saveFeedback();
   show();
   // Not the welcome.
-  expect(screen.getAllByRole("button", { name: "Gute Antwort" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Antwort war hilfreich" })).toHaveLength(1);
 
-  fireEvent.click(button("Gute Antwort"));
+  fireEvent.click(button("Antwort war hilfreich"));
   // A second click before the server has answered would take it back.
-  fireEvent.click(button("Gute Antwort"));
+  fireEvent.click(button("Antwort war hilfreich"));
   await screen.findByText("Danke für Ihre Bewertung.");
-  expect(pressed("Gute Antwort")).toBe(true);
-  fireEvent.click(button("Schlechte Antwort"));
+  expect(pressed("Antwort war hilfreich")).toBe(true);
+  fireEvent.click(button("Antwort war nicht hilfreich"));
   await act(async () => {});
-  expect(pressed("Gute Antwort")).toBe(false);
-  expect(pressed("Schlechte Antwort")).toBe(true);
-  fireEvent.click(button("Schlechte Antwort"));
+  expect(pressed("Antwort war hilfreich")).toBe(false);
+  expect(pressed("Antwort war nicht hilfreich")).toBe(true);
+  fireEvent.click(button("Antwort war nicht hilfreich"));
   await act(async () => {});
-  expect(pressed("Schlechte Antwort")).toBe(false);
+  expect(pressed("Antwort war nicht hilfreich")).toBe(false);
   expect(screen.queryByText(/Danke/)).toBeNull();
   expect(feedbackSent()).toEqual([
     { sentiment: "positive" },
@@ -462,11 +469,11 @@ it("does not show a rating that the server has not saved", async () => {
   saved = [message({}), question, { ...answered, feedback_sentiment: "negative" }];
   respond = () => status(422);
   show();
-  expect(pressed("Schlechte Antwort")).toBe(true);
-  fireEvent.click(button("Gute Antwort"));
+  expect(pressed("Antwort war nicht hilfreich")).toBe(true);
+  fireEvent.click(button("Antwort war hilfreich"));
   await screen.findByText(/konnte nicht gespeichert werden/);
-  expect(pressed("Gute Antwort")).toBe(false);
-  expect(pressed("Schlechte Antwort")).toBe(true);
+  expect(pressed("Antwort war hilfreich")).toBe(false);
+  expect(pressed("Antwort war nicht hilfreich")).toBe(true);
 });
 
 it("sends a comment, and shares the chat only when the visitor wants it", async () => {
@@ -474,7 +481,7 @@ it("sends a comment, and shares the chat only when the visitor wants it", async 
   saveFeedback();
   show();
   expect(screen.queryByRole("button", { name: "Kommentar schreiben" })).toBeNull();
-  fireEvent.click(button("Schlechte Antwort"));
+  fireEvent.click(button("Antwort war nicht hilfreich"));
   fireEvent.click(await screen.findByRole("button", { name: "Kommentar schreiben" }));
   const comment = () =>
     screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Ihr Kommentar" });
@@ -504,6 +511,11 @@ it("sends a comment, and shares the chat only when the visitor wants it", async 
   // The next one takes its place.
   fireEvent.click(button("Kommentar schreiben"));
   expect(comment().value).toBe("Montag fehlt.");
+  // Closed by mistake.
+  fireEvent.change(comment(), { target: { value: "Montag fehlt, bitte" } });
+  fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+  fireEvent.click(button("Kommentar schreiben"));
+  expect(comment().value).toBe("Montag fehlt, bitte");
   fireEvent.click(screen.getByRole("checkbox", { name: /teilen/ }));
   send();
   await act(async () => {});
@@ -549,6 +561,16 @@ it("creates only the last answer again, and none without a question or a consent
   expect(screen.getByText("Ab 7 Uhr.")).toBeTruthy();
 });
 
+it("does not take over the rating of the last answer", async () => {
+  const rated = { ...answered, feedback_sentiment: "negative", feedback: "Zu kurz" };
+  saved = [message({}), question, rated as IMessage];
+  show();
+  respond = () => Response.json({ status: "ok" });
+  fireEvent.click(button("Antwort neu erzeugen"));
+  await receive({ result: "Um 8.", is_finished: true, has_errors: false });
+  expect(pressed("Antwort war nicht hilfreich")).toBe(false);
+});
+
 it("keeps the answer when it cannot be created again", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const last = message({ id: "a1", result: "Ab 8 Uhr." });
@@ -557,6 +579,12 @@ it("keeps the answer when it cannot be created again", async () => {
   respond = () => status(404);
   fireEvent.click(button("Antwort neu erzeugen"));
   await screen.findByText(/konnte nicht neu erzeugt werden/);
+  expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
+
+  // The server asks for the limit before it empties the answer.
+  respond = () => status(402);
+  fireEvent.click(button("Antwort neu erzeugen"));
+  await screen.findByText(/keine weiteren Fragen/);
   expect(screen.getByText("Ab 8 Uhr.")).toBeTruthy();
 
   // Nothing at all gets through.
