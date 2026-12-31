@@ -83,14 +83,22 @@ export const storeOwnershipToken = (conversationId: string, token?: string) => {
   storage.setItem(TOKEN_KEY, JSON.stringify(tokens));
 };
 
-export const getOwnershipToken = (conversationId?: string): string | undefined =>
-  conversationId ? readTokenMap()[conversationId] : undefined;
+// Another tab can remove the token of a conversation that is still open here.
+const usedTokens = new Map<string, string>();
+
+export const getOwnershipToken = (conversationId?: string): string | undefined => {
+  if (!conversationId) return undefined;
+  const token = readTokenMap()[conversationId] ?? usedTokens.get(conversationId);
+  if (token) usedTokens.set(conversationId, token);
+  return token;
+};
 
 // Remove one conversation (and its token) from local storage, e.g. after the
 // visitor permanently deleted it on the server.
 export const removeLocalConversation = (conversationId: string) => {
   const ids = readConversationIds().filter((id) => id !== conversationId);
   storage.setItem(CONVERSATION_KEY, JSON.stringify(ids));
+  usedTokens.delete(conversationId);
   const tokens = readTokenMap();
   delete tokens[conversationId];
   storage.setItem(TOKEN_KEY, JSON.stringify(tokens));
@@ -391,7 +399,6 @@ export const deleteConversationRemote = async (
   baseUrl: string = DEFAULT_BASE_URL,
   fetchConfig: RequestInit = {}
 ): Promise<"deleted" | "gone" | undefined> => {
-  // Also without a token: another tab removes it when it deletes the conversation.
   const response = await request(`${baseUrl}/chat/conversations/${conversationId}`, {
     ...withConversationToken(fetchConfig, conversationId),
     method: "DELETE",

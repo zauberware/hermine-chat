@@ -126,7 +126,10 @@ for (const width of [1280, 375]) {
     const next = page.waitForRequest(`${HERMINE}/chat/conversations/2`);
     await question.getByText("Endgültig löschen", { exact: true }).click();
     await expect(question).toContainText("Wird gelöscht …");
+    // The browser closes it at the second try, whatever the first one was told.
     await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(100);
     await expect(question).toBeVisible();
     answer();
     await next;

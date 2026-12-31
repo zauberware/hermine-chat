@@ -653,11 +653,12 @@ it("deletes the chat only after a confirmation, then starts a new one", async ()
 it("says when the chat is no longer there, and starts a new one", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   await openMenu({}, () => new Response(null, { status: 404 }));
-  // Deleted in another tab, which has removed the token as well.
+  // Another tab has deleted the chat or started a new one. Both remove the token.
   localStorage.removeItem("hermine_conversation_tokens");
   click("Chat endgültig löschen");
   click("Endgültig löschen");
   expect(await screen.findByText(/^Diesen Chat gibt es/)).toBeTruthy();
+  expect(deletions()[0][1].headers.get("X-Conversation-Token")).toBe("token");
   expect(screen.queryByRole("alertdialog")).toBeNull();
   await screen.findByRole("textbox");
   expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/new"))).toHaveLength(2);

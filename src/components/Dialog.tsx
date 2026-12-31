@@ -51,7 +51,10 @@ export function Dialog({
       }}
       onClose={({ currentTarget }) => {
         // The event comes late. With an effect that ran twice, it is open again.
-        if (!currentTarget.open) onClose();
+        if (currentTarget.open) return;
+        // A second Escape closes it, whatever onCancel says.
+        if (locked) currentTarget.showModal();
+        else onClose();
       }}
       className="m-auto max-h-[calc(100%-32px)] w-full max-w-[calc(100%-32px)] flex-col gap-4 rounded-card border border-border bg-background p-6 text-foreground shadow-(--hermine-shadow-pop) backdrop:bg-[rgb(0_0_0/50%)] open:flex sm:max-w-lg"
     >
