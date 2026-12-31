@@ -95,6 +95,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   document.body.replaceChildren();
   window.history.replaceState(null, "", "/");
   vi.restoreAllMocks();
@@ -238,6 +239,22 @@ it("keeps what the visitor has written while the chat is closed", async () => {
   click("Chat schließen");
   click("Chat");
   expect(screen.getByDisplayValue("Wann haben Sie")).toBeTruthy();
+});
+
+it("closes the chat when the page hides the widget, but not for a moment", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await openLoaded();
+  const hide = (visibility: string) => (document.body.style.visibility = visibility);
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  hide("hidden");
+  await wait(1000);
+  hide("");
+  await wait(3000);
+  expect(chat()).toBeTruthy();
+  hide("hidden");
+  await wait(3000);
+  hide("");
+  expect(chat()).toBeNull();
 });
 
 it("asks for the consent before the first question, once", async () => {

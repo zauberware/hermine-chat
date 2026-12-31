@@ -77,6 +77,13 @@ const FocusGuard = ({
   />
 );
 
+/** Not if the page hides the widget or has taken it away. */
+const isVisible = (element: HTMLElement) =>
+  element.getClientRects().length > 0 &&
+  getComputedStyle(element).visibility === "visible";
+/** Twice in a row, because a page can hide the widget for a moment. */
+const LOOK_MS = 1000;
+
 const stopPropagation = (event: KeyboardEvent) => event.stopPropagation();
 
 /** What the widget puts at the edge of the page. The page stays usable between the parts. */
@@ -140,6 +147,19 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
       button?.focus({ preventScroll: true });
       if (before !== document.body) before?.focus({ preventScroll: true });
     };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    // Nobody could end a call or a recording. An observer sleeps while the tab is in the
+    // background.
+    let wasVisible = true;
+    const timer = setInterval(() => {
+      const visible = isVisible(chatWindow.current!);
+      if (!visible && !wasVisible) close();
+      wasVisible = visible;
+    }, LOOK_MS);
+    return () => clearInterval(timer);
   }, [isOpen]);
 
   const onKeyDown = (event: KeyboardEvent) => {

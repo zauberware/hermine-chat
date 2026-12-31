@@ -1,4 +1,4 @@
-import { expect, test, type Route } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import {
   chat,
   cors,
@@ -191,12 +191,16 @@ test("shows the source of an answer, rates it and comments on it, on a phone", a
 
 /** Runs in the page. A tone in place of the microphone, the browser asks no one. */
 const toneAsMicrophone = () => {
+  const given: MediaStream[] = [];
+  // The first one is for the visitor.
+  Object.assign(window, { isRecorded: () => given[0]?.active });
   navigator.mediaDevices.getUserMedia = async () => {
     const context = new AudioContext();
     const tone = new OscillatorNode(context);
     const microphone = new MediaStreamAudioDestinationNode(context);
     tone.connect(microphone);
     tone.start();
+    given.push(microphone.stream);
     return microphone.stream;
   };
 };
@@ -379,3 +383,58 @@ test("calls the assistant and shows afterwards what was said, on a phone", async
   await expect(chat(page).getByText("Sprachanruf")).toBeVisible();
   await page.waitForFunction(() => (window as any).assistant.said.includes('{"type":"bye"}'));
 });
+
+for (const [change, act] of [
+  ["replaces its content", () => document.body.replaceChildren()],
+  [
+    "hides the widget",
+    () =>
+      document
+        .getElementById("hermine-chat-container")!
+        .style.setProperty("display", "none"),
+  ],
+] as const) {
+  const isRecorded = (page: Page) => page.evaluate(() => (window as any).isRecorded());
+
+  test(`hangs up when the page ${change}`, async ({ page, browserName }) => {
+    test.skip(browserName === "webkit", "Without WebRTC on Linux");
+    await startHermine(page, { call: true });
+    await page.route(`${HERMINE}/conversations/1/voice_session`, (route) =>
+      route.fulfill({ json: { id: "7", ice_servers: [] }, headers: cors }),
+    );
+    await page.route(
+      `${HERMINE}/conversations/1/voice_session/7/connect?locale=de`,
+      async (route) => {
+        if (route.request().method() === "OPTIONS") return route.fallback();
+        const { sdp } = route.request().postDataJSON();
+        const answer = await page.evaluate(answerCall, sdp);
+        return route.fulfill({ json: { type: "answer", sdp: answer }, headers: cors });
+      },
+    );
+    await page.addInitScript(toneAsMicrophone);
+    await openCustomerPage(page);
+    await openAndAccept(page);
+    await chat(page).getByRole("button", { name: "Anrufen" }).click();
+    await chat(page).getByRole("button", { name: "Anruf starten" }).click();
+    await expect(chat(page).getByText("Der Assistent spricht …")).toBeVisible();
+    expect(await isRecorded(page)).toBe(true);
+
+    await page.evaluate(act);
+    await expect.poll(() => isRecorded(page)).toBe(false);
+    await page.waitForFunction(() => (window as any).assistant.said.includes('{"type":"bye"}'));
+  });
+
+  test(`ends a dictation when the page ${change}`, async ({ page, browserName }) => {
+    test.skip(browserName === "webkit", "Without MediaRecorder on Linux");
+    await startHermine(page, { dictation: true });
+    await page.addInitScript(toneAsMicrophone);
+    await openCustomerPage(page);
+    await openAndAccept(page);
+    await chat(page).getByRole("button", { name: "Diktieren" }).click();
+    await expect(chat(page).getByText("Ich höre zu …")).toBeVisible();
+    expect(await isRecorded(page)).toBe(true);
+
+    await page.evaluate(act);
+    await expect.poll(() => isRecorded(page)).toBe(false);
+  });
+}
