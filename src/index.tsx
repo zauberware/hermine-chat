@@ -7,6 +7,7 @@ import { actionColourTokens } from "./styles/actionColour";
 import { loadFonts } from "./styles/fonts";
 import { createWidgetStyles } from "./styles/widgetStyles";
 import { captureCrash, startErrorReporting } from "./utils/errorReporting";
+import { chooseLanguage } from "./translations";
 
 export type { ISettings };
 
@@ -50,6 +51,8 @@ function mount(given: ISettings) {
       `HermineChat: settings without effect in version 2: ${unused.join(", ")}.`,
     );
   }
+
+  chooseLanguage(settings.language);
 
   const host = document.createElement("div");
   host.id = ID;

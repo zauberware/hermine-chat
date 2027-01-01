@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import HermineChat from "./index";
 import { captureCrash } from "./utils/errorReporting";
+import { language } from "./translations";
 
 // jsdom reads none of the rules and has no fonts, the browser tests cover them.
 vi.mock("./styles/widgetStyles", () => ({ createWidgetStyles: () => new CSSStyleSheet() }));
@@ -93,6 +94,18 @@ it("asks for the colour of the account only if the page names none", async () =>
 
   HermineChat(settings);
   await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+});
+
+it.each([
+  ["en-US", "de", "de"],
+  ["de-DE", "en", "en"],
+  ["de-DE", "auto", "de"],
+  ["en-US", undefined, "en"],
+  ["en-US", "fr" as never, "en"],
+] as const)("in a browser with %s and the setting %s speaks %s", (browser, setting, spoken) => {
+  vi.spyOn(navigator, "language", "get").mockReturnValue(browser);
+  HermineChat({ ...settings, language: setting });
+  expect(language()).toBe(spoken);
 });
 
 it("can be removed by the page, and started again", async () => {

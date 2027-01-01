@@ -32,6 +32,7 @@ const ADOPTED = {
   teaserSubText: "Teaser subtitle",
   // New in version 2.
   theme: "dark",
+  language: "de",
 } as const;
 
 const ACTION_COLOURS = {
