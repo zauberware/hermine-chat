@@ -55,6 +55,10 @@ export interface IAgent {
   welcomeMessage?: string | null;
   imageUrl?: string | null;
   prompts?: (string | null)[];
+  /** Of the account. Not set if it has no design of its own. */
+  actionColor?: string | null;
+  logoUrl?: string | null;
+  logoDarkUrl?: string | null;
   inputPlaceholderDe?: string | null;
   inputPlaceholderEn?: string | null;
   /** Markdown. The server has a default for agents without one, empty means there is nothing to agree to. */

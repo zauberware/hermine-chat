@@ -83,7 +83,7 @@ If your page is shown in an `<iframe>`, that element needs `allow="microphone"` 
 
 | When | What happens |
 | --- | --- |
-| Your page opens | The browser loads the widget from `cdn.zauberware.com`. With `teaserEnabled` or `floatingButtonIcon: "image"` it also loads the name, the texts and the picture of the agent from hermine.ai. No chat is created for that. |
+| Your page opens | The browser loads the widget from `cdn.zauberware.com`. With `teaserEnabled` or `floatingButtonIcon: "image"`, or without an [action color](#colors), it also loads the name, the texts and the picture of the agent and the color and logo of your account from hermine.ai. No chat is created for that. |
 | The visitor opens the chat | The name, the texts, the picture and the privacy notice of the agent are loaded, if they are not there yet. |
 | The visitor agrees to the privacy notice | Only now hermine.ai creates a chat, which holds the IP address of the visitor, and the widget opens a live connection (WebSocket) for the answers. A chat from an earlier visit is loaded instead of creating one. |
 | The visitor closes the chat or withdraws the consent | The live connection ends. The chat stays on hermine.ai until the visitor deletes it or its storage time there is over. |
@@ -152,7 +152,7 @@ removeChat();
 
 ### Colors
 
-Version 2 has one color of yours, the action color for buttons, links and focus. Everything else comes from the hermine design. These settings of version 1 set it, the first one with a valid value that is not transparent, white or nearly white wins. Without one it is the wine red `#a01f53`, in version 1 it was the gray `#6B7280`. A value such as `var(--brand)` is read once, when the widget starts.
+Version 2 has one color of yours, the action color for buttons, links and focus. Everything else comes from the hermine design. These settings of version 1 set it, the first one with a valid value that is not transparent, white or nearly white wins. Without one it is the main color of your account on hermine.ai, which the widget loads with your page, so the button changes its color when it is there. Without that one too, it is the wine red `#a01f53`, in version 1 it was the gray `#6B7280`. A value such as `var(--brand)` is read once, when the widget starts.
 
 The widget keeps texts readable (4.5:1, WCAG 2.1 AA). A light action color stays as it is on buttons, with dark text on it, but links and small icons on a light surface get a darker shade. A color that neither white nor dark text can be read on, for example `#ff0000`, gets a little darker on buttons too.
 
@@ -190,7 +190,7 @@ Yes, in two ways:
 
 ### How to change the picture of the chat?
 
-The header of the chat, and the button with `floatingButtonIcon: "image"`, show the picture of the agent. Change it at the agent in hermine.ai.
+The header of the chat shows the logo of your account. Without a logo it shows the picture of the agent, as does the button with `floatingButtonIcon: "image"`. Change the logo in the settings of your account in hermine.ai, the picture at the agent.
 
 ## Development
 

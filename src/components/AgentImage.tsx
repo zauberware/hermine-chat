@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from "react";
 
-/** The picture of the agent. The children take its place until it is there, or if the page refuses it. */
+/** The picture of the agent or a logo. The children take its place until it is there, or if the page refuses it. */
 export function AgentImage({
   src,
+  className = "size-full object-cover",
   children,
 }: {
   src?: string | null;
+  className?: string;
   children: ReactNode;
 }) {
   const [loaded, setLoaded] = useState<string>();
@@ -17,7 +19,7 @@ export function AgentImage({
           src={src}
           alt=""
           onLoad={() => setLoaded(src)}
-          className={ready ? "size-full object-cover" : "hidden"}
+          className={ready ? className : "hidden"}
         />
       )}
       {!ready && children}

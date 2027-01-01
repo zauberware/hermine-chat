@@ -1,6 +1,7 @@
 import {
   Activity,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -88,7 +89,14 @@ const LOOK_MS = 1000;
 const stopPropagation = (event: KeyboardEvent) => event.stopPropagation();
 
 /** What the widget puts at the edge of the page. The page stays usable between the parts. */
-export function Widget({ settings }: { settings: WidgetSettings }) {
+export function Widget({
+  settings,
+  onColour,
+}: {
+  settings: WidgetSettings;
+  /** Set if the page names no action colour. Gets the one of the account, if it has one. */
+  onColour?: (colour: string) => void;
+}) {
   /** Not set until the first opening. */
   const [view, setView] = useState<"closed" | "window" | "fullScreen">();
   const [showsTeaser, setShowsTeaser] = useState(() => wantsTeaser(settings));
@@ -99,7 +107,7 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
   /** Nobody may get lost in a page that cannot be seen. */
   const covers = isOpen && (view === "fullScreen" || !wide);
   const agent = useLoaded(
-    isOpen || showsTeaser || settings.floatingButtonIcon === "image",
+    isOpen || showsTeaser || settings.floatingButtonIcon === "image" || !!onColour,
     () => loadAgent(settings),
   );
   const consent = useConsent(settings, agent.value?.privacyDisclaimer);
@@ -108,6 +116,10 @@ export function Widget({ settings }: { settings: WidgetSettings }) {
     loadOrCreateConversation(settings, left, consent.isAccepted),
   );
   const image = agent.value?.imageUrl;
+  const colour = agent.value?.actionColor;
+  useLayoutEffect(() => {
+    if (colour) onColour?.(colour);
+  }, [colour, onColour]);
   const title = settings.chatTitle || agent.value?.agentName || "Chat";
 
   const dismissTeaser = () => {

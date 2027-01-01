@@ -3,7 +3,23 @@ import type { IAgent } from "../api";
 import type { WidgetSettings } from "../settings";
 import { t } from "../translations";
 import { AgentAvatar } from "./AgentAvatar";
+import { AgentImage } from "./AgentImage";
 import { IconButton } from "./IconButton";
+
+/** The logo of the account, or the agent. */
+const Logo = ({
+  src,
+  agent,
+  title,
+}: {
+  src?: string | null;
+  agent?: IAgent;
+  title: string;
+}) => (
+  <AgentImage src={src} className="h-8 max-w-20 shrink-0 object-contain">
+    <AgentAvatar image={agent?.imageUrl} name={title} className="size-8" />
+  </AgentImage>
+);
 
 /** The top of the chat window: the agent and what a visitor can do. */
 export function Header({
@@ -33,11 +49,18 @@ export function Header({
 
   return (
     <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
-      <AgentAvatar
-        image={agent?.imageUrl}
-        name={title}
-        className="size-8"
-      />
+      {agent?.logoDarkUrl ? (
+        <>
+          <span className="contents dark:hidden">
+            <Logo src={agent.logoUrl} agent={agent} title={title} />
+          </span>
+          <span className="hidden dark:contents">
+            <Logo src={agent.logoDarkUrl} agent={agent} title={title} />
+          </span>
+        </>
+      ) : (
+        <Logo src={agent?.logoUrl} agent={agent} title={title} />
+      )}
       <div className="min-w-0 flex-1">
         <p className="font-semibold">
           {settings.withConversationManagement && agent ? (

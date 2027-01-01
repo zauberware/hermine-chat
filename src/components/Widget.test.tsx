@@ -53,9 +53,10 @@ const answer = (id: string) => async (url: string) =>
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
-const show = (settings: Partial<ISettings> = {}) =>
+const show = (settings: Partial<ISettings> = {}, onColour?: (colour: string) => void) =>
   render(
     <Widget
+      onColour={onColour}
       settings={
         adoptSettings({
           accountId: "account",
@@ -211,6 +212,30 @@ it("keeps the button when the chat crashes, says so and loads it again on reques
   expect(document.activeElement).toBe(chat());
   expect(await screen.findByRole("textbox")).toBeTruthy();
   expect(screen.queryByText(/Im Chat ist ein Fehler aufgetreten/)).toBeNull();
+});
+
+it("asks for the colour of the account with the page if the code names none", async () => {
+  fetchMock.mockImplementation(async () =>
+    Response.json({ ...AGENT, actionColor: "#047857" }),
+  );
+  const onColour = vi.fn();
+  show({}, onColour);
+  await vi.waitFor(() => expect(onColour).toHaveBeenCalledWith("#047857"));
+  expect(requested()).toEqual(["/chat/agent"]);
+});
+
+it("shows the logo of the account, or the agent where the page refuses it", async () => {
+  const logo = "https://hermine.example/logo.svg";
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/chat/agent")
+      ? Response.json({ ...AGENT, imageUrl: null, logoUrl: logo })
+      : answer("1")(url),
+  );
+  await openLoaded();
+  const image = chat()!.querySelector<HTMLImageElement>(`img[src="${logo}"]`)!;
+  expect(screen.getByText("B")).toBeTruthy();
+  fireEvent.load(image);
+  expect(screen.queryByText("B")).toBeNull();
 });
 
 it("shows the picture of the agent as soon as it is loaded", async () => {

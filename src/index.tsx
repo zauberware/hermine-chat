@@ -61,12 +61,17 @@ function mount(given: ISettings) {
   loadFonts();
 
   document.body.append(host);
-  const tokens = actionColourTokens(actionColours, shadow);
   const root = shadow.appendChild(document.createElement("div"));
   root.className = "widget-root";
-  for (const [name, value] of Object.entries(tokens)) {
-    root.style.setProperty(name, value);
-  }
+  /** Returns whether one of them fits. */
+  const applyColour = (colours: string[]) => {
+    const tokens = Object.entries(actionColourTokens(colours, shadow));
+    for (const [name, value] of tokens) root.style.setProperty(name, value);
+    return tokens.length > 0;
+  };
+  const onColour = applyColour(actionColours)
+    ? undefined
+    : (colour: string) => void applyColour([colour]);
   const unfollowTheme = followTheme(root, settings.theme);
   const reactRoot = createRoot(root, { onCaughtError: onCrash, onUncaughtError: onCrash });
   const remove = () => {
@@ -77,7 +82,7 @@ function mount(given: ISettings) {
   removeLast = remove;
   reactRoot.render(
     <StrictMode>
-      <Widget settings={settings} />
+      <Widget settings={settings} onColour={onColour} />
     </StrictMode>,
   );
   return remove;

@@ -77,6 +77,24 @@ it("reports a crash itself, without an error in the page", async () => {
   expect(log.mock.calls).toEqual([["HermineChat: the chat has crashed.", "TypeError"]]);
 });
 
+it("asks for the colour of the account only if the page names none", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ privacyDisclaimer: "" }));
+  vi.stubGlobal("fetch", fetchMock);
+  // jsdom cannot mix colours.
+  const styles = vi
+    .spyOn(window, "getComputedStyle")
+    .mockReturnValue({ color: "color(srgb 1 0 0)" } as CSSStyleDeclaration);
+  const remove = HermineChat({ ...settings, buttonBackgroundColor: "red" });
+  await vi.waitFor(() => expect(root().childElementCount).toBe(1));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(fetchMock).not.toHaveBeenCalled();
+  remove();
+  styles.mockRestore();
+
+  HermineChat(settings);
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+});
+
 it("can be removed by the page, and started again", async () => {
   const remove = HermineChat(settings);
   const old = root();
