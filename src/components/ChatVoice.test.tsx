@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi, type Mock } from "vitest";
+import { captureMessage } from "../utils/errorReporting";
 import {
   askAndWait,
   button,
@@ -15,6 +16,11 @@ import {
 
 vi.mock("../utils/channels/conversation_channel", () => ({
   subscribeChannel: vi.fn(() => () => {}),
+}));
+// What reaches Sentry.
+vi.mock("../utils/errorReporting", async (original) => ({
+  ...(await original<typeof import("../utils/errorReporting")>()),
+  captureMessage: vi.fn(),
 }));
 
 /** The recorder of the browser, and a microphone that the visitor allows or not. */
@@ -205,11 +211,11 @@ it("says so when the microphone is refused or missing, and lets the visitor try 
 });
 
 it.each([
-  ["a limit refuses it", 422, "", 0, /nicht möglich/],
-  ["the server has failed", 200, "failed", 1, /nicht in Text umgewandelt/],
-  ["nothing was understood", 200, "completed", 1, /nichts verstanden/],
-  ["the server never finishes", 200, "processing", 121, /nicht in Text umgewandelt/],
-])("says so when %s", async (_, code, state, wait, hint) => {
+  ["a limit refuses it", 422, "", 0, /nicht möglich/, 0],
+  ["the server has failed", 200, "failed", 1, /nicht in Text umgewandelt/, 1],
+  ["nothing was understood", 200, "completed", 1, /nichts verstanden/, 0],
+  ["the server never finishes", 200, "processing", 121, /nicht in Text umgewandelt/, 1],
+])("says so when %s, and reports only failures", async (_, code, state, wait, hint, reports) => {
   vi.useFakeTimers();
   microphone();
   server.respond = (path) =>
@@ -221,6 +227,9 @@ it.each([
   await click("Aufnahme beenden");
   await seconds(wait);
   expect(screen.getByText(hint)).toBeTruthy();
+  expect(vi.mocked(captureMessage).mock.calls).toEqual(
+    Array(reports).fill(["Dictation failed"]),
+  );
   expect(screen.queryByText(/Provider/)).toBeNull();
   expect(button("Diktieren")).toBeTruthy();
   const { length } = fetchMock.mock.calls;

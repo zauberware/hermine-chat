@@ -3,11 +3,17 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IMessage } from "../api";
 import { adoptSettings } from "../settings";
 import { subscribeChannel } from "../utils/channels/conversation_channel";
+import { captureMessage } from "../utils/errorReporting";
 import { Widget } from "./Widget";
 
 // Nothing leaves the test.
 vi.mock("../utils/channels/conversation_channel", () => ({
   subscribeChannel: vi.fn(() => () => {}),
+}));
+// What reaches Sentry.
+vi.mock("../utils/errorReporting", async (original) => ({
+  ...(await original<typeof import("../utils/errorReporting")>()),
+  captureMessage: vi.fn(),
 }));
 
 const HERMINE = "https://hermine.example";
@@ -460,6 +466,51 @@ it("takes no line when the microphone is gone before the server answers", async 
   await act(async () => answer(Response.json({ id: "7", ice_servers: [] })));
   expect(screen.getByText(/Mikrofon ist nicht mehr verfügbar/)).toBeTruthy();
   expect(calls(`${CALL}/7/connect`)).toHaveLength(0);
+});
+
+it.each([
+  ["the microphone is lost", "microphone lost", () => track.onended!()],
+  ["the line is closed", "connection lost", () => Peer.last.channel.onclose!()],
+  ["the connection is lost", "connection lost", () => Peer.last.becomes("failed")],
+])("reports once when %s", async (_, text, happens) => {
+  await dial();
+  await Peer.last.becomes("connected");
+  await act(async () => happens());
+  await act(async () => Peer.last.channel.onclose!());
+  expect(vi.mocked(captureMessage).mock.calls).toEqual([[`Voice call: ${text}`]]);
+});
+
+it("reports a call that does not come about", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await dial();
+  await Peer.last.becomes("failed");
+  await click("Anruf starten");
+  await seconds(46);
+  answers[`${CALL}/7/connect`] = () => new Response(null, { status: 502 });
+  await click("Anruf starten");
+  expect(vi.mocked(captureMessage).mock.calls).toEqual([
+    ["Voice call: connection failed"],
+    ["Voice call: no connection in time"],
+    ["Voice call: could not be set up"],
+  ]);
+});
+
+it("reports nothing that people or limits decide", async () => {
+  getUserMedia.mockRejectedValueOnce(new DOMException("", "NotAllowedError"));
+  await dial();
+  for (const status of [402, 404, 429, 503]) {
+    answers[CALL] = () => new Response(null, { status });
+    await click("Anruf starten");
+  }
+  answers[CALL] = () => Response.json({ id: "7", ice_servers: [] });
+  await click("Anruf starten");
+  await Peer.last.becomes("connected");
+  await click("Auflegen");
+  await act(async () => {
+    Peer.last.channel.onclose!();
+    track.onended!();
+  });
+  expect(captureMessage).not.toHaveBeenCalled();
 });
 
 it("does not speak of a lost connection when there never was one", async () => {
