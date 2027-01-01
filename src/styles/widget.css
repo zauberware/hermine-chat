@@ -1,0 +1,204 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) theme(inline);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../components";
+
+/* The setting of the page decides, not the system. */
+@custom-variant dark (&:where(.dark *));
+
+/* px, because the page decides what a rem is. The scales are reset, so that a
+   class with a rem value does not exist.
+   inline, because a rule of the page on * would win over variables on :host. */
+@theme inline {
+  --spacing: 4px;
+
+  --breakpoint-*: initial;
+  --breakpoint-xs: 481px;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+
+  --container-*: initial;
+  --container-xs: 320px;
+  --container-sm: 384px;
+  --container-md: 448px;
+  --container-lg: 512px;
+  --container-2xl: 672px;
+
+  --text-*: initial;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+
+  --radius-*: initial;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-card: 18px;
+  --radius-panel: 20px;
+  --radius-pill: 999px;
+
+  --font-sans:
+    "Hermine Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Hermine Onest", ui-sans-serif, system-ui, sans-serif;
+
+  --animate-wand: hermine-wand 2.4s ease-out infinite;
+  @keyframes hermine-wand {
+    0%,
+    100% {
+      transform: rotate(-8deg);
+    }
+    35% {
+      transform: rotate(6deg) translateY(-1px);
+    }
+    70% {
+      transform: rotate(-3deg) translateY(0.5px);
+    }
+  }
+
+  --color-*: initial;
+  --color-background: var(--hermine-background);
+  --color-foreground: var(--hermine-foreground);
+  --color-card: var(--hermine-card);
+  --color-card-foreground: var(--hermine-card-foreground);
+  --color-popover: var(--hermine-popover);
+  --color-popover-foreground: var(--hermine-popover-foreground);
+  --color-muted: var(--hermine-muted);
+  --color-muted-foreground: var(--hermine-muted-foreground);
+  --color-border: var(--hermine-border);
+  --color-border-strong: var(--hermine-border-strong);
+  --color-input: var(--hermine-input);
+  --color-primary: var(--hermine-primary);
+  --color-primary-foreground: var(--hermine-primary-foreground);
+  --color-primary-hover: var(--hermine-primary-hover);
+  --color-primary-soft: var(--hermine-primary-soft);
+  --color-primary-text: var(--hermine-primary-text);
+  --color-accent: var(--hermine-accent);
+  --color-destructive: var(--hermine-destructive);
+  --color-destructive-foreground: var(--hermine-destructive-foreground);
+  --color-destructive-hover: var(--hermine-destructive-hover);
+  --color-success-soft: var(--hermine-success-soft);
+  --color-success-soft-foreground: var(--hermine-success-soft-foreground);
+  --color-brand: var(--hermine-brand);
+}
+
+/* A shadow at the lower edge while there is more to read, on a surface of the
+   given colour. The first layer moves with the text and covers it at the end. */
+@utility scroll-hint-* {
+  background-image:
+    linear-gradient(transparent, --value(--color-*) 24px),
+    linear-gradient(
+      transparent,
+      color-mix(in srgb, var(--hermine-foreground) 20%, transparent)
+    );
+  background-position: bottom;
+  background-repeat: no-repeat;
+  background-size:
+    100% 32px,
+    100% 12px;
+  background-attachment: local, scroll;
+}
+
+@layer base {
+  /* One ring for everything, also where a customer has a light action colour. */
+  :focus-visible {
+    outline: 2px solid var(--hermine-foreground);
+  }
+}
+
+/* A wrapper instead of :host, because rules of the page win over :host.
+   Fixed, so that it takes no room in the page. */
+.widget-root {
+  all: initial;
+  visibility: inherit;
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 9999;
+  font: 400 14px/1.5 --theme(--font-sans);
+  color: var(--hermine-foreground);
+
+  /* Set by the widget. A variable of the same name on the page must not get here. */
+  --hermine-spacing-top: initial;
+  --hermine-spacing-right: initial;
+  --hermine-spacing-bottom: initial;
+
+  /* Light colours of the hermine design system. */
+  --hermine-background: #ffffff;
+  --hermine-foreground: #1c1c1c;
+  --hermine-card: #fdfcf8;
+  --hermine-card-foreground: #1c1c1c;
+  --hermine-popover: #fdfcf8;
+  --hermine-popover-foreground: #1c1c1c;
+  --hermine-muted: #f7f4ef;
+  --hermine-muted-foreground: #6b6b66;
+  --hermine-border: #eee8de;
+  --hermine-border-strong: #ddd8cf;
+  /* The frame of a field, 3:1 against its surroundings. */
+  --hermine-input: #8f8a82;
+  --hermine-primary: #a01f53;
+  --hermine-primary-foreground: #ffffff;
+  --hermine-primary-hover: #931548;
+  --hermine-primary-soft: rgb(160 31 83 / 8%);
+  /* The action colour as a text, for example of a link. */
+  --hermine-primary-on-light: var(--hermine-primary);
+  --hermine-primary-text: var(--hermine-primary-on-light);
+  --hermine-accent: #f7f4ef;
+  --hermine-destructive: #b3261e;
+  --hermine-destructive-foreground: #ffffff;
+  --hermine-destructive-hover: #a2211a;
+  --hermine-success-soft: #e8f2e4;
+  --hermine-success-soft-foreground: #4c8a3f;
+  /* The logo of hermine, whatever the action colour is. */
+  --hermine-brand: #a01f53;
+  --hermine-shadow-panel:
+    0 18px 50px rgb(76 64 50 / 10%), 0 2px 8px rgb(76 64 50 / 5%);
+  --hermine-shadow-pop:
+    0 18px 50px rgb(76 64 50 / 14%), 0 2px 8px rgb(76 64 50 / 6%);
+  --hermine-shadow-bubble: 0 10px 30px rgb(76 64 50 / 8%);
+  --hermine-shadow-float: 0 12px 28px rgb(76 64 50 / 14%);
+  --hermine-shadow-menu: 0 22px 60px rgb(76 64 50 / 16%);
+}
+
+/* Dark colours of the hermine design system. The action colour of the customer stays. */
+.widget-root.dark {
+  --hermine-background: #141413;
+  --hermine-foreground: #f2f0ec;
+  --hermine-card: #1e1d1b;
+  --hermine-card-foreground: #f2f0ec;
+  --hermine-popover: #1e1d1b;
+  --hermine-popover-foreground: #f2f0ec;
+  --hermine-muted: #26241f;
+  --hermine-muted-foreground: #a5a19a;
+  --hermine-border: #2e2b26;
+  --hermine-border-strong: #3a362f;
+  --hermine-input: #757067;
+  --hermine-primary: #c23a6f;
+  --hermine-primary-hover: #cb4377;
+  --hermine-primary-soft: rgb(194 58 111 / 16%);
+  /* A dark action colour could not be read here. */
+  --hermine-primary-text: color-mix(
+    in srgb,
+    var(--hermine-primary) 45%,
+    white
+  );
+  --hermine-accent: #2b2823;
+  --hermine-destructive: #e0574d;
+  --hermine-destructive-foreground: #141413;
+  --hermine-destructive-hover: #e56c63;
+  --hermine-success-soft: #21301d;
+  --hermine-success-soft-foreground: #7cc067;
+  --hermine-brand: #ffffff;
+  --hermine-shadow-panel:
+    0 16px 44px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 30%);
+  --hermine-shadow-pop:
+    0 18px 50px rgb(0 0 0 / 55%), 0 2px 8px rgb(0 0 0 / 35%);
+  --hermine-shadow-bubble: 0 10px 30px rgb(0 0 0 / 35%);
+  --hermine-shadow-float: 0 12px 28px rgb(0 0 0 / 45%);
+  --hermine-shadow-menu: 0 22px 60px rgb(0 0 0 / 55%);
+}

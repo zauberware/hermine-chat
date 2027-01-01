@@ -9,12 +9,30 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions: write-all
+    permissions:
+      contents: write # for the release on GitHub, everything else has a secret of its own
     steps:
       - uses: actions/checkout@v4
+      # Before anything is published. Only a plain v1.2.3 reaches `current` and npm's
+      # `latest`, every other version is a prerelease.
+      - name: Check the tag
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ "$TAG" != "v$(jq -r .version package.json)" ]; then
+            echo "::error::The tag $TAG does not name the version in package.json."
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
         with:
-          node-version: '18.x'
+          node-version-file: .nvmrc
           registry-url: 'https://registry.npmjs.org'
       - uses: actions/cache@v4
         with:
@@ -29,14 +47,14 @@ jobs:
 
       - name: Build esm package
         run: |
-          npm run rollup
+          npm run build
 
       - name: release
         uses: actions/create-release@v1
         id: create_release
         with:
           draft: false
-          prerelease: false
+          prerelease: ${{ steps.tag.outputs.prerelease }}
           release_name: ${{ github.ref }}
           tag_name: ${{ github.ref }}
         env:
@@ -55,7 +73,8 @@ jobs:
           sourcemaps: './dist/esm/'
           ignore_missing: true
           ignore_empty: true
-          version: ${{ github.ref_name }}
+          # As the widget reports it, so that Sentry finds the source maps.
+          version: ${{ steps.tag.outputs.version }}
 
       - name: Deploy to cdn (version)
         uses: Creepios/sftp-action@v1.0.3
@@ -70,6 +89,7 @@ jobs:
           release_name: ${{ github.ref_name }}
 
       - name: Deploy to cdn (current)
+        if: steps.tag.outputs.prerelease == 'false'
         uses: Creepios/sftp-action@v1.0.3
         with:
           host: ${{ secrets.FTP_SERVER_URL }}
@@ -80,7 +100,7 @@ jobs:
           remotePath: "hermine-chat/current/"
 
       - name: Deploy to npm
-        run: npm publish
+        run: npm publish --tag ${{ steps.tag.outputs.prerelease == 'false' && 'latest' || 'beta' }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 

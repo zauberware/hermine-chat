@@ -1,82 +1,113 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import * as Sentry from "@sentry/react";
-import FloatingContainer from "./components/floatingContainer";
-import SettingsContextProvider, { ISettings } from "./context";
-import "./styles.css";
-import "./utils/i18n";
-import packageJson from "../package.json";
+import { Widget } from "./components/Widget";
+// With .js, or TypeScript projects with "nodenext" do not find our types.
+import { adoptSettings, type ISettings, type WidgetSettings } from "./settings.js";
+import { actionColourTokens } from "./styles/actionColour";
+import { loadFonts } from "./styles/fonts";
+import { createWidgetStyles } from "./styles/widgetStyles";
+import { captureCrash, startErrorReporting } from "./utils/errorReporting";
+import { chooseLanguage } from "./translations";
 
-const HermineChat = (settings: ISettings) => {
-  if (!Sentry.getCurrentHub().getClient()) {
-    Sentry.init({
-      dsn: "https://0792746c0b33b1c795864f17e7fefa45@sentry.zauberware.com/32",
-      replaysOnErrorSampleRate: 1.0,
-      replaysSessionSampleRate: 0.5,
-      sampleRate: 0.5,
-      enableTracing: true,
-      release: packageJson.version,
-      tracePropagationTargets: [/hermine.ai/, /localhost/],
-      integrations: [
-        new Sentry.BrowserTracing({
-          traceFetch: false,
-          traceXHR: true,
-          tracePropagationTargets: [/hermine.ai/, /localhost/],
-        }),
-        new Sentry.Replay({
-          // Additional SDK configuration goes in here, for example:
-          maskAllText: false,
-          blockAllMedia: false,
-        }),
-      ],
-    });
-  }
-  const defaultSettings = {
-    location: "bottom",
-    target: "https://app.hermine.ai",
-    buttonColor: "white",
-    buttonBackgroundColor: "#6B7280",
-    floatingButtonBackgroundColor: "#6B7280",
-    floatingButtonIconColor: "white",
-    messageColor: "white",
-    messageBackgroundColor: "#6B7280",
-    aiMessageBackgroundColor: "#F3F4F6",
-    aiMessageTextColor: "#374151",
-    messageTextColor: "#374151",
-    chatBackgroundColor: "white",
-    chatTitleColor: "#1F2937",
-    chatSubTitleColor: "#6B7280",
-    chatDescriptionColor: "#6B7280",
-    shadow: "large" as const,
-    fullScreenEnabled: true,
+export type { ISettings };
+
+const ID = "hermine-chat-container";
+/** Removes the widget before, if there was one. */
+let removeLast: (() => void) | undefined;
+
+/** Dark on request, with `auto` as long as the system of the visitor is dark. */
+function followTheme(root: HTMLElement, theme: WidgetSettings["theme"]) {
+  const system = window.matchMedia("(prefers-color-scheme: dark)");
+  const apply = () => {
+    const dark = theme === "dark" || (theme === "auto" && system.matches);
+    root.classList.toggle("dark", dark);
+    // For scrollbars. Not in the stylesheet, Tailwind adds variables of its own to it there.
+    root.style.colorScheme = dark ? "dark" : "light";
   };
-  const mergedSettings = {
-    ...defaultSettings,
-    ...settings,
-  } as ISettings;
+  apply();
+  system.addEventListener("change", apply);
+  return () => system.removeEventListener("change", apply);
+}
 
+/** By default, React raises an error in the page or writes the text of the error, which can name the chat. */
+const onCrash = (error: unknown) => {
+  captureCrash(error);
+  console.error("HermineChat: the chat has crashed.", error instanceof Error ? error.name : "");
+};
+
+function mount(given: ISettings) {
+  // An element of the page may have the same id, it has no shadow root.
+  const sameId = Array.from(document.querySelectorAll(`#${ID}`));
+  if (sameId.some(({ shadowRoot }) => shadowRoot)) {
+    console.warn("HermineChat: already on this page, the second call is ignored.");
+    return () => {};
+  }
+  // The page has replaced its content since, for example with Turbo.
+  removeLast?.();
+
+  const { settings, actionColours, unused } = adoptSettings(given);
+  if (unused.length > 0) {
+    console.info(
+      `HermineChat: settings without effect in version 2: ${unused.join(", ")}.`,
+    );
+  }
+
+  chooseLanguage(settings.language);
+
+  const host = document.createElement("div");
+  host.id = ID;
+  host.className = ID;
+  // Not rendered. Without it, a rule of the page for div:empty would hide the widget.
+  host.textContent = " ";
+  const shadow = host.attachShadow({ mode: "open" });
+  shadow.adoptedStyleSheets = [createWidgetStyles()];
+  loadFonts();
+
+  document.body.append(host);
+  const root = shadow.appendChild(document.createElement("div"));
+  root.className = "widget-root";
+  /** Returns whether one of them fits. */
+  const applyColour = (colours: string[]) => {
+    const tokens = Object.entries(actionColourTokens(colours, shadow));
+    for (const [name, value] of tokens) root.style.setProperty(name, value);
+    return tokens.length > 0;
+  };
+  const onColour = applyColour(actionColours)
+    ? undefined
+    : (colour: string) => void applyColour([colour]);
+  const unfollowTheme = followTheme(root, settings.theme);
+  const reactRoot = createRoot(root, { onCaughtError: onCrash, onUncaughtError: onCrash });
+  const remove = () => {
+    reactRoot.unmount();
+    unfollowTheme();
+    host.remove();
+  };
+  removeLast = remove;
+  reactRoot.render(
+    <StrictMode>
+      <Widget settings={settings} onColour={onColour} />
+    </StrictMode>,
+  );
+  return remove;
+}
+
+/** Returns how to remove the widget again. */
+export const HermineChat = (settings: ISettings): (() => void) => {
+  startErrorReporting();
   try {
-    const div = document.createElement("div");
-    div.id = "hermine-chat-container";
-    div.className = "hermine-chat-container";
-    document.body.appendChild(div);
-    const root = createRoot(div);
-    root.render(
-      <StrictMode>
-        <SettingsContextProvider settings={mergedSettings}>
-          <FloatingContainer />
-        </SettingsContextProvider>
-      </StrictMode>
-    );
-  } catch {
-    console.error(
-      "Could not mount react component. Add an element with id 'hermine-chat-container'."
-    );
+    return mount(settings);
+  } catch (error) {
+    // The page goes on without the widget, for example in a browser that is too old.
+    console.error("HermineChat: the widget could not start.", error);
+    return () => {};
   }
 };
 
-declare const window: any;
+declare global {
+  interface Window {
+    HermineChat: typeof HermineChat;
+  }
+}
 window.HermineChat = HermineChat;
 
-export { HermineChat };
 export default HermineChat;
