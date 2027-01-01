@@ -51,7 +51,7 @@ Do not load the widget in the `<head>` if your page uses an import map (`<script
 
 #### Versions
 
-This README describes version 2. `current` still serves version 1, where the options marked as new have no effect. The README of version 1 is on [`main`](https://github.com/zauberware/hermine-chat/tree/main).
+This README describes version 2, which `current` serves. The options marked as new have no effect in version 1. The README of version 1 is on [`main`](https://github.com/zauberware/hermine-chat/tree/main).
 
 The example above always fetches the most recent version (`current`). Be aware that there might be some breaking changes. To use a specific version number, load the widget from this address instead:
 
@@ -232,17 +232,15 @@ Every tag starts `.github/workflows/release.yml`. The tag has to name the versio
 
 | Tag | `versions/<tag>/` on the CDN | `current` on the CDN | npm | GitHub |
 |---|---|---|---|---|
-| `v2.0.0-beta.1`, any prerelease | yes | untouched | `beta` | prerelease |
-| `v2.0.0` | yes | **replaced, on the pages of all customers** | `latest` | release |
-
-Do not tag `v2.0.0` before `current` may serve version 2.
+| `v2.1.0-beta.0`, any prerelease | yes | untouched | `beta` | prerelease |
+| `v2.1.0` | yes | **replaced, on the pages of all customers** | `latest` | release |
 
 Version 2 needs a hermine.ai that has `GET /chat/agent`. The platform goes live first, without it the chat does not open.
 
-`package.json` holds a prerelease of 2.0.0. The widget reports its errors under this version. Raise it without creating a tag:
+The widget reports its errors under the version in `package.json`. Raise it without creating a tag:
 
 ```bash
-npm version prerelease --no-git-tag-version
+npm version patch --no-git-tag-version
 ```
 
 Version 1 is released from `main`, the README there says how.
