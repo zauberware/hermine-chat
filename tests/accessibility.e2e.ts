@@ -138,6 +138,13 @@ for (const width of [1280, 375]) {
     const notice = page.getByRole("dialog", { name: "Datenschutzhinweis" });
     // Not at the first link, which comes after the text.
     await expect(notice.getByRole("heading")).toBeFocused();
+    if (width !== 1280) {
+      // Nobody gets to the chat behind it, nor to the page.
+      const close = notice.getByRole("button", { name: "Schließen" });
+      await press(page, "Tab", close);
+      await page.keyboard.press("Tab");
+      await expect(notice.locator("a, button").first()).toBeFocused();
+    }
     await page.keyboard.press("Escape");
     await expect(notice).toBeHidden();
     await expect(button("Datenschutz")).toBeFocused();

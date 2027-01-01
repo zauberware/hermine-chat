@@ -1124,7 +1124,11 @@ it("shows the privacy notice again on request", async () => {
   expect(notice.textContent).toContain("Es antwortet eine KI.");
   // Closes the notice, not the chat.
   fireEvent.keyDown(notice, { key: "Escape" });
+  expect(notice.isConnected).toBe(false);
   expect(screen.getByRole("dialog", { name: "Bürgerservice" })).toBeTruthy();
+  expect(document.activeElement?.textContent).toBe("Datenschutz");
+  click("Datenschutz");
+  click("Datenschutzhinweis anzeigen");
   click("Schließen");
   expect(screen.queryByText("Mehr dazu")).toBeNull();
   expect(document.activeElement?.textContent).toBe("Datenschutz");

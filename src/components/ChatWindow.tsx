@@ -28,6 +28,7 @@ import { Header } from "./Header";
 import { HermineCredit } from "./HermineCredit";
 import { NewConversationDialog } from "./NewConversationDialog";
 import { PrivacyMenu } from "./PrivacyMenu";
+import { PrivacyNotice } from "./PrivacyNotice";
 import { hasStarted } from "./Thread";
 import { Welcome } from "./Welcome";
 
@@ -42,7 +43,7 @@ export const windowLook = ({ shadow }: WidgetSettings, fullScreen: boolean) =>
   `fixed inset-0 z-10 flex flex-col overflow-x-hidden overflow-y-auto bg-background outline-none ${
     fullScreen
       ? ""
-      : `md:static md:h-[640px] md:max-h-full md:w-[400px] md:rounded-panel md:border md:border-border ${SHADOWS[shadow]}`
+      : `md:relative md:h-[640px] md:max-h-full md:w-[400px] md:rounded-panel md:border md:border-border ${SHADOWS[shadow]}`
   }`;
 
 /** The open chat. Below md and on request it fills the screen. */
@@ -84,6 +85,9 @@ export function ChatWindow({
     agent !== undefined && (!accepted || (starting && status === "loading"));
   /** For a button that goes away. The focus has to stay in the chat. */
   const keepFocus = () => ref.current?.focus();
+  /** The visitor reads the privacy notice again. */
+  const [reading, setReading] = useState(false);
+  const privacyButton = useRef<HTMLButtonElement>(null);
   /** What came of a choice in the privacy menu. */
   const [result, setResult] = useState<ReactNode>();
   const clearResult = () => setResult(undefined);
@@ -184,6 +188,10 @@ export function ChatWindow({
   // Also withdrawn in another tab.
   useLayoutEffect(() => {
     if (accepted) return;
+    if (reading) {
+      setReading(false);
+      keepFocus();
+    }
     setCallIn(undefined);
     setStarting(false);
   }, [accepted]);
@@ -193,6 +201,7 @@ export function ChatWindow({
     return () => {
       isShown.current = false;
       clearResult();
+      setReading(false);
       setCallIn(undefined);
       setStarting(false);
     };
@@ -211,131 +220,147 @@ export function ChatWindow({
         event.stopPropagation();
         escape.current?.();
       }}
-      className={windowLook(settings, fullScreen)}
+      // The notice fills what can be seen of the window, so nothing may scroll behind it.
+      className={`${windowLook(settings, fullScreen)} ${reading ? "overflow-y-hidden!" : ""}`}
     >
-      <Header
-        settings={settings}
-        title={title}
-        agent={agent}
-        fullScreen={fullScreen}
-        onFullScreen={onFullScreen}
-        onNewConversation={
-          // Not before the visitor has the copy.
-          accepted && status !== "loading" && !exporting ? askForNew : undefined
-        }
-        onCall={
-          ready && conversation.voice?.call && !calling && canCall()
-            ? () => {
-                clearResult();
-                setCallIn(conversation.conversationId);
-              }
-            : undefined
-        }
-        onClose={onClose}
-      />
-      {/* Always there: a screen reader only tells what changes in it. */}
-      <div
-        role="status"
-        lang={language()}
-        className={
-          welcomes
-            ? "sr-only"
-            : "flex flex-col items-center justify-center gap-3 text-center text-muted-foreground not-empty:flex-1 not-empty:p-4"
-        }
-      >
-        {status === "loading" && t("loading")}
-        {status === "failed" && (
-          <>
-            {t("loadFailed")}
-            <Button
-              look="outline"
-              onClick={() => {
-                keepFocus();
-                tryAgain();
-              }}
-            >
-              {t("tryAgain")}
-            </Button>
-          </>
-        )}
-      </div>
-      {welcomes && (
-        <Welcome
+      {/* Out of reach while the notice covers it. */}
+      <div inert={reading} className="contents">
+        <Header
+          settings={settings}
+          title={title}
           agent={agent}
-          target={settings.target}
-          starting={starting}
-          onAccept={() => {
-            keepFocus();
-            clearResult();
-            setStarting(true);
-            consent.accept();
-            if (chat.status === "failed") chat.tryAgain();
+          fullScreen={fullScreen}
+          onFullScreen={onFullScreen}
+          onNewConversation={
+            // Not before the visitor has the copy.
+            accepted && status !== "loading" && !exporting ? askForNew : undefined
+          }
+          onCall={
+            ready && conversation.voice?.call && !calling && canCall()
+              ? () => {
+                  clearResult();
+                  setCallIn(conversation.conversationId);
+                }
+              : undefined
+          }
+          onClose={onClose}
+        />
+        {/* Always there: a screen reader only tells what changes in it. */}
+        <div
+          role="status"
+          lang={language()}
+          className={
+            welcomes
+              ? "sr-only"
+              : "flex flex-col items-center justify-center gap-3 text-center text-muted-foreground not-empty:flex-1 not-empty:p-4"
+          }
+        >
+          {status === "loading" && t("loading")}
+          {status === "failed" && (
+            <>
+              {t("loadFailed")}
+              <Button
+                look="outline"
+                onClick={() => {
+                  keepFocus();
+                  tryAgain();
+                }}
+              >
+                {t("tryAgain")}
+              </Button>
+            </>
+          )}
+        </div>
+        {welcomes && (
+          <Welcome
+            agent={agent}
+            target={settings.target}
+            starting={starting}
+            onAccept={() => {
+              keepFocus();
+              clearResult();
+              setStarting(true);
+              consent.accept();
+              if (chat.status === "failed") chat.tryAgain();
+            }}
+          />
+        )}
+        {agent && conversation && chat.status === "ready" && (
+          // Without the consent, it keeps what is in the field but has no connection.
+          <Activity mode={accepted && !checking ? "visible" : "hidden"}>
+            <Chat
+              key={conversation.conversationId}
+              settings={settings}
+              agent={agent}
+              conversation={conversation}
+              isAccepted={consent.isAccepted}
+              starting={starting}
+              onStarted={() => setStarting(false)}
+              onSend={clearResult}
+              takeAlong={takeAlong}
+              onStartNew={() => {
+                keepFocus();
+                startNew();
+              }}
+              title={title}
+              calling={calling}
+              escape={escape}
+              atStake={atStake}
+              onCallEnd={() => {
+                keepFocus();
+                setCallIn(undefined);
+              }}
+            />
+          </Activity>
+        )}
+        <div className="mx-auto w-full max-w-2xl shrink-0 px-3">
+          <p
+            role="status"
+            lang={language()}
+            className="px-2 text-xs text-muted-foreground not-empty:pb-1"
+          >
+            {result}
+          </p>
+          <div className="flex flex-wrap items-center">
+            {agent && (!accepted || status !== "loading") && (
+              <PrivacyMenu
+                conversationId={withActions ? conversationId : undefined}
+                ref={privacyButton}
+                withNotice={accepted && !!agent.privacyDisclaimer.trim()}
+                exporting={exporting}
+                onResult={setResult}
+                onShowNotice={() => setReading(true)}
+                onWithdraw={() => {
+                  keepFocus();
+                  setResult(
+                    t(
+                      !hasContent()
+                        ? "withdrawn"
+                        : withActions && conversationId
+                          ? "withdrawnChatStays"
+                          : "withdrawnChatStored",
+                    ),
+                  );
+                  consent.withdraw();
+                }}
+                onExport={() => download(conversationId!)}
+                onDelete={() => ask("delete")}
+              />
+            )}
+            <HermineCredit />
+          </div>
+        </div>
+      </div>
+      {reading && agent && (
+        <PrivacyNotice
+          notice={agent.privacyDisclaimer}
+          onClose={() => {
+            // First, because the button takes no focus before.
+            flushSync(() => setReading(false));
+            privacyButton.current?.focus();
           }}
         />
       )}
-      {agent && conversation && chat.status === "ready" && (
-        // Without the consent, it keeps what is in the field but has no connection.
-        <Activity mode={accepted && !checking ? "visible" : "hidden"}>
-          <Chat
-            key={conversation.conversationId}
-            settings={settings}
-            agent={agent}
-            conversation={conversation}
-            isAccepted={consent.isAccepted}
-            starting={starting}
-            onStarted={() => setStarting(false)}
-            onSend={clearResult}
-            takeAlong={takeAlong}
-            onStartNew={() => {
-              keepFocus();
-              startNew();
-            }}
-            title={title}
-            calling={calling}
-            escape={escape}
-            atStake={atStake}
-            onCallEnd={() => {
-              keepFocus();
-              setCallIn(undefined);
-            }}
-          />
-        </Activity>
-      )}
-      <div className="mx-auto w-full max-w-2xl shrink-0 px-3">
-        <p
-          role="status"
-          lang={language()}
-          className="px-2 text-xs text-muted-foreground not-empty:pb-1"
-        >
-          {result}
-        </p>
-        <div className="flex flex-wrap items-center">
-          {agent && (!accepted || status !== "loading") && (
-            <PrivacyMenu
-              conversationId={withActions ? conversationId : undefined}
-              notice={accepted ? agent.privacyDisclaimer.trim() : undefined}
-              exporting={exporting}
-              onResult={setResult}
-              onWithdraw={() => {
-                keepFocus();
-                setResult(
-                  t(
-                    !hasContent()
-                      ? "withdrawn"
-                      : withActions && conversationId
-                        ? "withdrawnChatStays"
-                        : "withdrawnChatStored",
-                  ),
-                );
-                consent.withdraw();
-              }}
-              onExport={() => download(conversationId!)}
-              onDelete={() => ask("delete")}
-            />
-          )}
-          <HermineCredit />
-        </div>
-      </div>
       {question?.about === "delete" && (
         <DeleteDialog
           endsCall={question.endsCall && calling}
