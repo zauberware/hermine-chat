@@ -5,9 +5,16 @@ on:
   push:
     tags:
       - '*'
+  # Publishes a version to npm that is missing there, and nothing else.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to publish to npm only. A plain v1.2.3 becomes `latest` there.'
+        required: true
 
 jobs:
   build:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write # for the release on GitHub, everything else has a secret of its own
@@ -99,8 +106,36 @@ jobs:
           localPath: "dist"
           remotePath: "hermine-chat/current/"
 
+  # On its own, so that it can run again without the release and the CDN.
+  npm:
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm trusts this workflow, there is no token
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      - name: Check the tag
+        run: |
+          if [ "$TAG" != "v$(jq -r .version package.json)" ]; then
+            echo "::error::The tag $TAG does not name the version in package.json."
+            exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          registry-url: 'https://registry.npmjs.org'
+      - run: npm ci
+      - run: npm run build
       - name: Deploy to npm
-        run: npm publish --tag ${{ steps.tag.outputs.prerelease == 'false' && 'latest' || 'beta' }}
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
+        run: |
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            npm publish --tag latest
+          else
+            npm publish --tag beta
+          fi
