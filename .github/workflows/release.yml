@@ -9,7 +9,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions: write-all
+    permissions:
+      contents: write # for the release on GitHub, everything else has a secret of its own
     steps:
       - uses: actions/checkout@v4
       # Before anything is published. Only a plain v1.2.3 reaches `current` and npm's
@@ -23,6 +24,7 @@ jobs:
             echo "::error::The tag $TAG does not name the version in package.json."
             exit 1
           fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
           if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           else
@@ -71,7 +73,8 @@ jobs:
           sourcemaps: './dist/esm/'
           ignore_missing: true
           ignore_empty: true
-          version: ${{ github.ref_name }}
+          # As the widget reports it, so that Sentry finds the source maps.
+          version: ${{ steps.tag.outputs.version }}
 
       - name: Deploy to cdn (version)
         uses: Creepios/sftp-action@v1.0.3
