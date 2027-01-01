@@ -169,6 +169,11 @@ for (const width of [1280, 375]) {
     await choose("Datenschutzhinweis anzeigen");
     const notice = page.getByRole("dialog", { name: "Datenschutzhinweis" });
     await expect(notice).toContainText("Es antwortet eine KI.");
+    // It stays in the window and covers the chat, not the page.
+    const inside = (await notice.boundingBox())!;
+    const around = (await chat(page).first().boundingBox())!;
+    expect(Math.abs(inside.width - around.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(inside.height - around.height)).toBeLessThanOrEqual(2);
     await page.keyboard.press("Escape");
     await expect(notice).toBeHidden();
     await expect(trigger).toBeFocused();

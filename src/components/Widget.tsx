@@ -73,7 +73,9 @@ const FocusGuard = ({
     className="fixed"
     onFocus={({ relatedTarget }) => {
       const { current } = chat;
-      const controls = [...current!.querySelectorAll<HTMLElement>("a, button")];
+      const controls = [
+        ...current!.querySelectorAll<HTMLElement>(":is(a, button):not([inert] *)"),
+      ];
       // Whoever comes from the page starts at the beginning.
       (current!.contains(relatedTarget) ? controls.at(other) : current)?.focus();
     }}
