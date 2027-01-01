@@ -187,6 +187,8 @@ it("keeps the messages when the server sends none later on", async () => {
   );
   await openLoaded();
   await screen.findByText("Guten Tag");
+  // Only after the message is on the screen.
+  await vi.waitFor(() => expect(subscribeChannel).toHaveBeenCalled());
   fetchMock.mockImplementation(async () => Response.json({}));
   await act(async () => vi.mocked(subscribeChannel).mock.lastCall![2].connected());
   expect(screen.getByText("Guten Tag")).toBeTruthy();
