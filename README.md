@@ -235,6 +235,8 @@ Every tag starts `.github/workflows/release.yml`. The tag has to name the versio
 | `v2.1.0-beta.0`, any prerelease | yes | untouched | `beta` | prerelease |
 | `v2.1.0` | yes | **replaced, on the pages of all customers** | `latest` | release |
 
+npm trusts this workflow ([trusted publishing](https://docs.npmjs.com/trusted-publishers)), so there is no token. The settings of the package on npmjs.com name the repository and `release.yml`: a renamed file cannot publish. If only the `npm` job fails, run that job again. It touches neither the CDN nor the release.
+
 Version 2 needs a hermine.ai that has `GET /chat/agent`. The platform goes live first, without it the chat does not open.
 
 The widget reports its errors under the version in `package.json`. Raise it without creating a tag:
